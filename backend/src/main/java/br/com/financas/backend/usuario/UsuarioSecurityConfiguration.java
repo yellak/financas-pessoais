@@ -26,6 +26,7 @@ import org.springframework.security.web.authentication.logout.HttpStatusReturnin
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 @Configuration(proxyBeanMethods = false)
@@ -71,7 +72,8 @@ public class UsuarioSecurityConfiguration {
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver erros) throws Exception {
         var caminhos = PathPatternRequestMatcher.withDefaults();
         var sair = caminhos.matcher(HttpMethod.DELETE, "/api/sessao");
-        var categorias = caminhos.matcher("/api/categorias/**");
+        var recursosDaConta = new OrRequestMatcher(caminhos.matcher("/api/categorias/**"),
+                caminhos.matcher("/api/transacoes/**"));
         var invalidarSessao = new SecurityContextLogoutHandler();
         AuthenticationEntryPoint autenticacaoObrigatoria = (requisicao, resposta, erro) -> {
             if (erro instanceof CredentialsExpiredException) {
@@ -80,9 +82,9 @@ public class UsuarioSecurityConfiguration {
             responderErro(erros, requisicao, resposta, HttpStatus.UNAUTHORIZED, erro);
         };
 
-        return http.securityMatcher("/api/sessao/**", "/api/categorias/**")
+        return http.securityMatcher("/api/sessao/**", "/api/categorias/**", "/api/transacoes/**")
                 .authorizeHttpRequests(acesso -> acesso.requestMatchers(HttpMethod.GET, "/api/sessao/csrf")
-                        .permitAll().requestMatchers(categorias).access((autenticacao, contexto) -> {
+                        .permitAll().requestMatchers(recursosDaConta).access((autenticacao, contexto) -> {
                             if (!(autenticacao.get().getPrincipal() instanceof UsuarioAutenticado usuario)) {
                                 return new AuthorizationDecision(false);
                             }
@@ -103,7 +105,7 @@ public class UsuarioSecurityConfiguration {
                 .exceptionHandling(excecoes -> excecoes.authenticationEntryPoint(autenticacaoObrigatoria)
                         .accessDeniedHandler((requisicao, resposta, erro) -> {
                             var autenticacao = SecurityContextHolder.getContext().getAuthentication();
-                            if (categorias.matches(requisicao)
+                            if (recursosDaConta.matches(requisicao)
                                     && (autenticacao == null || !(autenticacao.getPrincipal() instanceof UsuarioAutenticado))) {
                                 autenticacaoObrigatoria.commence(requisicao, resposta, new InsufficientAuthenticationException(null));
                             } else {

@@ -15,6 +15,9 @@
 # Integração local do Codex com o IntelliJ
 /.codex/config.toml
 
+# Atalho local para gerar o APK
+/atualizar_apk.sh
+
 # Backend (Java / Maven)
 target/
 

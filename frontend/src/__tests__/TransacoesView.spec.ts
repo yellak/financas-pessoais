@@ -1,0 +1,232 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { i18n } from '@/i18n'
+import type { Transacao } from '../services/transacoes'
+import TransacoesView from '../views/TransacoesView.vue'
+
+const compra: Transacao = {
+  id: 2,
+  usuarioId: 1,
+  descricao: 'Compra no mercado',
+  categoriaId: 7,
+  data: '2026-11-30',
+  valor: -125.9,
+}
+const receita: Transacao = {
+  id: 1,
+  usuarioId: 1,
+  descricao: 'Pagamento recebido',
+  categoriaId: 8,
+  data: '2026-11-29',
+  valor: 1500,
+}
+const categorias = [
+  { id: 7, nome: 'Mercado', descricao: null, ativa: true },
+  { id: 8, nome: 'Trabalho', descricao: null, ativa: false },
+]
+const requisitar = vi.fn<typeof fetch>()
+let wrapper: VueWrapper | undefined
+
+function rotaPagina(pagina: number) {
+  return `/api/transacoes?pagina=${pagina}&ordenarPor=DATA&direcao=DESC`
+}
+
+function respostaPagina(itens: Transacao[], pagina = 0, totalPaginas = 1) {
+  return Response.json({ itens, pagina, tamanho: 20, totalElementos: itens.length, totalPaginas })
+}
+
+async function montar() {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/transacoes', component: TransacoesView },
+      { path: '/categorias', component: { template: '<div />' } },
+      { path: '/login', name: 'login', component: { template: '<div />' } },
+    ],
+  })
+  await router.push('/transacoes')
+  wrapper = mount(TransacoesView, { attachTo: document.body, global: { plugins: [router, i18n] } })
+  await flushPromises()
+  return wrapper
+}
+
+beforeAll(() => {
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = true
+      },
+    },
+    close: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = false
+      },
+    },
+  })
+})
+
+beforeEach(() => {
+  requisitar.mockReset()
+  requisitar.mockImplementation(async (rota, opcoes) => {
+    if (rota === '/api/categorias') return Response.json(categorias)
+    if (rota === '/api/sessao/csrf')
+      return Response.json({ headerName: 'X-CSRF-TOKEN', token: 'token-teste' })
+    if (rota === rotaPagina(0)) return respostaPagina([compra, receita])
+    if (rota === '/api/transacoes/2') return Response.json(compra)
+    if (rota === '/api/transacoes/1') return Response.json(receita)
+    if (rota === '/api/transacoes' && opcoes?.method === 'POST') {
+      return Response.json(compra, { status: 201 })
+    }
+    return new Response(null, { status: 404 })
+  })
+  vi.stubGlobal('fetch', requisitar)
+})
+
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = undefined
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('Transações', () => {
+  it('lista o extrato por data decrescente e mostra categoria, data e valor com sinal', async () => {
+    const pagina = await montar()
+    expect(requisitar).toHaveBeenCalledWith(rotaPagina(0), expect.any(Object))
+    expect(pagina.findAll('.transaction-item h3').map((item) => item.text())).toEqual([
+      compra.descricao,
+      receita.descricao,
+    ])
+    expect(pagina.get('.transaction-list').text()).toContain('Mercado')
+    expect(pagina.get('time[datetime="2026-11-30"]').text()).toBe('30/11/2026')
+    expect(pagina.get('.transaction-amount.negative').text()).toMatch(/^-R\$\s*125,90$/)
+    expect(pagina.get('.transaction-amount:not(.negative)').text()).toMatch(/^\+R\$\s*1\.500,00$/)
+  })
+
+  it('cadastra uma despesa por padrão e ignora o sinal digitado no campo', async () => {
+    const pagina = await montar()
+    await pagina.get('.page-heading button').trigger('click')
+    await pagina.get('#transacao-data').setValue(compra.data)
+    await pagina.get('#transacao-categoria').setValue('7')
+    await pagina.get('#transacao-descricao').setValue(compra.descricao)
+    const sinal = pagina.get('.value-sign')
+    expect(sinal.text()).toBe('-')
+    expect(sinal.attributes('aria-pressed')).toBe('false')
+    const valor = pagina.get<HTMLInputElement>('#transacao-valor')
+    await valor.setValue('+125,90')
+    expect(valor.element.value).toBe('125,90')
+    expect(sinal.text()).toBe('-')
+    await pagina.get('dialog form').trigger('submit')
+    await flushPromises()
+
+    expect(requisitar).toHaveBeenCalledWith(
+      '/api/transacoes',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ 'X-CSRF-TOKEN': 'token-teste' }),
+        body: JSON.stringify({
+          data: compra.data,
+          categoriaId: 7,
+          descricao: compra.descricao,
+          valor: -125.9,
+        }),
+      }),
+    )
+    expect(pagina.find('dialog').exists()).toBe(false)
+    expect(pagina.get('.notice.success').text()).toBe('Transação cadastrada com sucesso.')
+    expect(requisitar.mock.calls.filter(([rota]) => rota === rotaPagina(0))).toHaveLength(2)
+  })
+
+  it('consulta os detalhes da transação e preenche o formulário de edição', async () => {
+    const pagina = await montar()
+    await pagina.get('[aria-label="Visualizar Compra no mercado"]').trigger('click')
+    await flushPromises()
+
+    expect(requisitar).toHaveBeenCalledWith('/api/transacoes/2', expect.any(Object))
+    expect(pagina.get('dialog dl').text()).toContain('Mercado')
+    expect(pagina.get('dialog dl').text()).toContain('30/11/2026')
+    await pagina.get('dialog [aria-label="Fechar janela"]').trigger('click')
+    await pagina.get('[aria-label="Editar Compra no mercado"]').trigger('click')
+    await flushPromises()
+
+    const valor = pagina.get<HTMLInputElement>('#transacao-valor')
+    const sinal = pagina.get('.value-sign')
+    expect(valor.element.value).toBe('125,90')
+    expect(pagina.find('.signed-value.negative').exists()).toBe(true)
+    await sinal.trigger('click')
+    expect(sinal.text()).toBe('+')
+    expect(sinal.attributes('aria-pressed')).toBe('true')
+    expect(valor.element.value).toBe('125,90')
+    expect(pagina.find('.signed-value.negative').exists()).toBe(false)
+    await valor.setValue('-20.50')
+    expect(valor.element.value).toBe('20.50')
+    await pagina.get('#transacao-categoria').setValue('8')
+    await pagina.get('dialog form').trigger('submit')
+    await flushPromises()
+
+    expect(requisitar).toHaveBeenCalledWith(
+      '/api/transacoes/2',
+      expect.objectContaining({
+        method: 'PUT',
+        headers: expect.objectContaining({ 'X-CSRF-TOKEN': 'token-teste' }),
+        body: JSON.stringify({
+          data: compra.data,
+          categoriaId: 8,
+          descricao: compra.descricao,
+          valor: 20.5,
+        }),
+      }),
+    )
+    expect(pagina.get('.notice.success').text()).toBe('Transação atualizada com sucesso.')
+  })
+
+  it('abre uma receita com sinal positivo e permite voltar para negativo', async () => {
+    const pagina = await montar()
+    await pagina.get('[aria-label="Editar Pagamento recebido"]').trigger('click')
+    await flushPromises()
+
+    const sinal = pagina.get('.value-sign')
+    expect(sinal.text()).toBe('+')
+    await sinal.trigger('click')
+    expect(sinal.text()).toBe('-')
+    expect(pagina.get<HTMLInputElement>('#transacao-valor').element.value).toBe('1500,00')
+  })
+
+  it('confirma a exclusão, recarrega a lista e volta quando a última página fica vazia', async () => {
+    let excluida = false
+    const responderPadrao = requisitar.getMockImplementation()!
+    requisitar.mockImplementation(async (rota, opcoes) => {
+      if (rota === rotaPagina(0)) return respostaPagina([compra], 0, excluida ? 1 : 2)
+      if (rota === rotaPagina(1))
+        return respostaPagina(excluida ? [] : [receita], 1, excluida ? 1 : 2)
+      if (rota === '/api/transacoes/1' && opcoes?.method === 'DELETE') {
+        excluida = true
+        return new Response(null, { status: 204 })
+      }
+      return responderPadrao(rota, opcoes)
+    })
+
+    const pagina = await montar()
+    await pagina.get('nav button:last-child').trigger('click')
+    await flushPromises()
+    expect(pagina.get('nav [aria-live]').text()).toBe('Página 2 de 2')
+    await pagina.get('[aria-label="Excluir Pagamento recebido"]').trigger('click')
+    expect(excluida).toBe(false)
+    await pagina.get('.delete-confirmation .danger').trigger('click')
+    await flushPromises()
+
+    expect(requisitar).toHaveBeenCalledWith(
+      '/api/transacoes/1',
+      expect.objectContaining({
+        method: 'DELETE',
+        headers: expect.objectContaining({ 'X-CSRF-TOKEN': 'token-teste' }),
+      }),
+    )
+    expect(pagina.find('nav').exists()).toBe(false)
+    expect(pagina.get('.transaction-item').text()).toContain(compra.descricao)
+    expect(pagina.get('.notice.success').text()).toBe('Transação excluída com sucesso.')
+  })
+})

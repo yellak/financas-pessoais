@@ -3,19 +3,26 @@ import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router
 import { sessaoApi } from '@/services/sessao'
 import CategoriasView from '../views/CategoriasView.vue'
 import LoginView from '../views/LoginView.vue'
+import TransacoesView from '../views/TransacoesView.vue'
 
 const router = createRouter({
   history: Capacitor.isNativePlatform()
     ? createWebHashHistory(import.meta.env.BASE_URL)
     : createWebHistory(import.meta.env.BASE_URL),
   routes: [
-    { path: '/', redirect: '/categorias' },
+    { path: '/', redirect: { name: 'transacoes' } },
     { path: '/login', name: 'login', component: LoginView },
     {
       path: '/categorias',
       name: 'categorias',
       component: CategoriasView,
-      meta: { requerSessao: true },
+      meta: { requerSessao: true, tituloPagina: 'categorias.tituloPagina' },
+    },
+    {
+      path: '/transacoes',
+      name: 'transacoes',
+      component: TransacoesView,
+      meta: { requerSessao: true, tituloPagina: 'transacoes.tituloPagina' },
     },
   ],
 })

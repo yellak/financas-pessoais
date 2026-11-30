@@ -21,12 +21,21 @@ async function montar(caminho: string) {
   return wrapper
 }
 
-it('permite cadastrar, entrar nas categorias com a sessão e sair', async () => {
+it('permite cadastrar, entrar nas transações com a sessão e sair', async () => {
   let autenticada = false
   const buscar = vi.fn<typeof fetch>(async (rota, opcoes) => {
     if (rota === '/api/usuarios') return Response.json(usuario, { status: 201 })
     if (rota === '/api/sessao/csrf') return Response.json(token)
     if (rota === '/api/categorias') return Response.json([])
+    if (typeof rota === 'string' && rota.startsWith('/api/transacoes?')) {
+      return Response.json({
+        itens: [],
+        pagina: 0,
+        tamanho: 20,
+        totalElementos: 0,
+        totalPaginas: 0,
+      })
+    }
     if (rota === '/api/sessao' && opcoes?.method) {
       autenticada = opcoes.method === 'POST'
       return new Response(null, { status: 204 })
@@ -80,7 +89,8 @@ it('permite cadastrar, entrar nas categorias com a sessão e sair', async () => 
       body: 'email=ana%40example.com&senha=Senha%2B17',
     }),
   )
-  expect(pagina.get('h1').text()).toBe('Categorias')
+  expect(router.currentRoute.value.path).toBe('/transacoes')
+  expect(pagina.get('h1').text()).toBe('Transações')
 
   await pagina.get('.header-actions .sair').trigger('click')
   await flushPromises()

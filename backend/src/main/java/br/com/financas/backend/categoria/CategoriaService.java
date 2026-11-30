@@ -46,7 +46,15 @@ public class CategoriaService {
     @Transactional
     public void excluir(Long usuarioId, Long id) {
         repository.delete(encontrar(usuarioId, id));
-        repository.flush();
+        try {
+            repository.flush();
+        } catch (DataIntegrityViolationException exception) {
+            if (exception.getCause() instanceof ConstraintViolationException violacao
+                    && "fk_transacoes_categoria_usuario".equals(violacao.getConstraintName())) {
+                throw new CategoriaEmUsoException();
+            }
+            throw exception;
+        }
     }
 
     private void verificarNomeDisponivel(Long usuarioId, String nome, Long id) {

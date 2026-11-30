@@ -9,6 +9,8 @@
   --cor-borda-erro: #f0cec9;
   --cor-fundo-confirmacao-exclusao: #fcf3f1;
   --cor-borda-confirmacao-exclusao: #f0d7d0;
+  --cor-valor-negativo: var(--cor-perigo);
+  --cor-valor-positivo: #245c48;
 }
 
 /* Azul bebê também é aplicado quando data-tema não está definido. */

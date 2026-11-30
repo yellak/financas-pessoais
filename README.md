@@ -92,11 +92,13 @@ npm ci
 npm run dev
 ```
 
-Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`. A página inicial abre `/categorias` quando há uma sessão válida e redireciona para `/login` quando é preciso entrar. Na tela de acesso, use **Criar conta** para cadastrar e-mail e senha. Depois do cadastro, digite a senha para entrar. Use **Sair** no cabeçalho para encerrar a sessão. O proxy de desenvolvimento encaminha `/api` para `http://localhost:8080`.
+Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`. A página inicial abre `/transacoes` quando há uma sessão válida e redireciona para `/login` quando é preciso entrar. Na tela de acesso, use **Criar conta** para cadastrar e-mail e senha. Depois do cadastro, digite a senha para entrar. Use **Sair** no cabeçalho para encerrar a sessão. O proxy de desenvolvimento encaminha `/api` para `http://localhost:8080`.
 
-A navegação fica no botão de três pontos no canto direito do cabeçalho, com “Categorias” e, ao final, “Tema”. A opção “Tema” expande as escolhas Azul bebê e Verde e indica a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao acessar Categorias, clicar fora, sair dele pelo teclado ou pressionar Esc.
+A navegação fica no botão de três pontos no canto direito do cabeçalho, com “Categorias”, “Transações” e “Tema”. A opção “Tema” expande as escolhas Azul bebê e Verde e indica a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
 
 A interface lista as categorias e abre janelas modais para cadastrar, editar ou visualizar os detalhes. Os formulários permitem ativar/desativar categorias e exibem os erros dentro da janela; ao salvar com sucesso, a janela fecha e a lista é atualizada. As janelas podem ser fechadas pelo botão de fechar, por Cancelar ou pela tecla Esc, e ficam bloqueadas durante o salvamento. A exclusão continua exigindo confirmação na lista. Há estados de lista vazia, carregamento, sucesso, erros de validação e falhas de conexão.
+
+Em `/transacoes`, o extrato paginado mostra os lançamentos mais recentes primeiro. Use **Nova transação** para cadastrar e as ações de cada linha para visualizar, editar ou excluir. No formulário, digite o valor e use o botão de sinal para alternar entre despesa (`-` em vermelho) e receita (`+` em verde). Novas transações começam como despesas.
 
 ### Rodar no Android com Capacitor
 
@@ -287,7 +289,7 @@ Corpo de criação e atualização:
 - `nome` é obrigatório, tem no máximo 100 caracteres e recebe remoção de espaços nas extremidades. Nomes são únicos por conta sem distinguir maiúsculas de minúsculas. `Mercado` e `mercado` conflitam na mesma conta, inclusive se a categoria estiver inativa.
 - `descricao` é opcional, tem no máximo 500 caracteres e fica `null` quando vazia.
 - `ativa` tem padrão `true` quando omitida ou `null`, tanto no POST quanto no PUT. Envie `false` explicitamente para manter uma categoria inativa em uma atualização.
-- PUT substitui os campos da categoria; DELETE faz exclusão definitiva.
+- PUT substitui os campos da categoria. DELETE faz exclusão definitiva e retorna `409` com código `CATEGORIA_EM_USO` se houver transações vinculadas.
 - Entradas inválidas retornam `400`, sessão ausente ou expirada `401`, token CSRF inválido ou ausente em sessão autenticada `403`, categoria inexistente ou de outra conta `404` e nome duplicado `409`. Erros usam Problem Details com `title` e `detail` traduzidos, `codigo` estável e `erros` por campo quando aplicável.
 
 Exemplo com o cookie da sessão em `cookies.txt` e o token CSRF atualizado em `token_csrf`.
@@ -300,6 +302,53 @@ curl -i -X POST http://localhost:8080/api/categorias \
   -d '{"nome":"Alimentação","descricao":"Mercado e refeições"}'
 ```
 
+## API de transações
+
+| Método | Endpoint | Resposta de sucesso |
+| --- | --- | --- |
+| GET | `/api/transacoes` | `200`, extrato paginado da própria conta |
+| GET | `/api/transacoes/{id}` | `200`, transação da própria conta |
+| POST | `/api/transacoes` | `201`, transação criada e cabeçalho `Location` |
+| PUT | `/api/transacoes/{id}` | `200`, transação atualizada |
+| DELETE | `/api/transacoes/{id}` | `204`, transação excluída definitivamente |
+
+Envie `data`, `categoriaId`, `descricao` e `valor` no POST e no PUT. O PUT substitui esses quatro campos. As respostas incluem `id` e `usuarioId`, definidos pelo servidor a partir do banco e da sessão.
+
+```json
+{
+  "data": "2026-11-30",
+  "categoriaId": 1,
+  "descricao": "Compra no mercado",
+  "valor": -125.90
+}
+```
+
+A data segue o formato `AAAA-MM-DD`. A categoria deve pertencer à conta da sessão. A descrição é obrigatória e tem até 500 caracteres. O valor tem até 17 dígitos inteiros e duas casas decimais. Despesas têm valor negativo e receitas têm valor positivo. O valor zero retorna `400`.
+
+| Parâmetro do extrato | Comportamento |
+| --- | --- |
+| `pagina`, `tamanho` | Página iniciada em `0`, tamanho padrão `20` e máximo `100` |
+| `dataInicio`, `dataFim` | Limites inclusivos no formato `AAAA-MM-DD`, que podem ser enviados separadamente |
+| `categoriaId` | Identificador da categoria |
+| `descricao` | Trecho literal da descrição, ignorando a diferença entre maiúsculas e minúsculas |
+| `operadorValor`, `valor`, `valorFinal` | `MENOR` e `MAIOR` usam limites estritos. `IGUAL` compara o valor exato. `ENTRE` exige `valorFinal` e inclui as duas extremidades |
+| `ordenarPor` | `DATA` (padrão), `CATEGORIA`, `DESCRICAO` ou `VALOR`. Categoria usa o nome cadastrado. Nome e descrição são ordenados sem distinguir maiúsculas de minúsculas |
+| `direcao` | `ASC` para crescente ou `DESC` para decrescente. O padrão é `DESC` para data e `ASC` para os demais campos |
+
+Os filtros são combinados entre si. O extrato retorna `itens`, `pagina`, `tamanho`, `totalElementos` e `totalPaginas`. Empates no campo de ordenação são resolvidos pelo ID da transação, na mesma direção.
+
+Todas as rotas exigem sessão. POST, PUT e DELETE também exigem o token CSRF. Dados inválidos retornam `400`, sessão ausente ou expirada retorna `401` e token CSRF ausente ou inválido em sessão autenticada retorna `403`. Consultar, editar ou excluir uma transação inexistente ou de outra conta retorna `404`. Criar ou editar com uma categoria inexistente ou de outra conta também retorna `404`.
+
+```bash
+curl -G http://localhost:8080/api/transacoes -b cookies.txt \
+  --data-urlencode 'dataInicio=2026-11-01' \
+  --data-urlencode 'descricao=mercado' \
+  --data-urlencode 'operadorValor=MENOR' \
+  --data-urlencode 'valor=0' \
+  --data-urlencode 'ordenarPor=CATEGORIA' \
+  --data-urlencode 'direcao=ASC'
+```
+
 ## API de usuários
 
 | Método | Endpoint | Resposta de sucesso |
@@ -307,7 +356,7 @@ curl -i -X POST http://localhost:8080/api/categorias \
 | POST | `/api/usuarios` | `201`, conta criada e cabeçalho `Location` |
 | GET | `/api/usuarios/{id}` | `200`, dados da própria conta |
 | PUT | `/api/usuarios/{id}` | `200`, dados atualizados da própria conta |
-| DELETE | `/api/usuarios/{id}` | `204`, conta e suas categorias excluídas definitivamente |
+| DELETE | `/api/usuarios/{id}` | `204`, conta, categorias e transações excluídas definitivamente |
 | GET | `/api/usuarios/csrf` | `200`, token CSRF para a atualização e a exclusão |
 
 Envie `email` e `senha` em JSON no cadastro. Na atualização, envie `email` e inclua `senha` para trocá-la. Se a senha for omitida ou `null`, a senha atual permanece válida. Senhas novas devem ter entre 8 e 128 caracteres e incluir pelo menos uma letra maiúscula, um número e um símbolo. O e-mail é único sem distinguir maiúsculas de minúsculas, inclusive no banco. As respostas de conta contêm `id`, `email` e `criadoEm`. A senha é armazenada como hash Argon2id.
@@ -325,7 +374,7 @@ Erros usam Problem Details. Dados inválidos retornam `400`, credenciais ausente
 | GET | `/api/sessao` | `200`, dados da conta autenticada |
 | DELETE | `/api/sessao` | `204`, sessão encerrada |
 
-O `POST` recebe `email` e `senha` como `application/x-www-form-urlencoded`. Para entrar, sair ou gravar categorias, preserve o cookie de sessão `JSESSIONID` recebido pelo cliente e envie o `token` de `/api/sessao/csrf` no cabeçalho indicado por `headerName`. Faça uma nova consulta de CSRF após entrar. A API retorna `401` para credenciais inválidas ou consulta sem sessão válida e `403` para token CSRF ausente ou inválido nas operações de sessão.
+O `POST` recebe `email` e `senha` como `application/x-www-form-urlencoded`. Para entrar, sair ou gravar categorias e transações, preserve o cookie de sessão `JSESSIONID` recebido pelo cliente e envie o `token` de `/api/sessao/csrf` no cabeçalho indicado por `headerName`. Faça uma nova consulta de CSRF após entrar. A API retorna `401` para credenciais inválidas ou consulta sem sessão válida e `403` para token CSRF ausente ou inválido nas operações de sessão.
 
 ## Testes e builds
 
@@ -342,10 +391,12 @@ Os testes de service verificam as regras de negócio; os de controller verificam
 
 `UsuarioIntegrationTest` verifica o cadastro, as operações sobre a própria conta e a sessão com PostgreSQL 18 via Testcontainers, incluindo o hash de senha, a unicidade do e-mail e a proteção da API.
 
+`TransacaoIntegrationTest` verifica gravação, isolamento entre contas, paginação, filtros e integridade dos vínculos com PostgreSQL 18 via Testcontainers.
+
 Sem acesso ao Docker, os testes de integração são marcados como **pulados**, enquanto os demais continuam executando. Para executar apenas a integração com Docker disponível:
 
 ```bash
-./mvnw -Dtest=CategoriaIntegrationTest,UsuarioIntegrationTest test
+./mvnw -Dtest=CategoriaIntegrationTest,UsuarioIntegrationTest,TransacaoIntegrationTest test
 ```
 
 Frontend, a partir de `frontend/`:
@@ -358,6 +409,6 @@ npm run lint
 
 Os testes usam Vitest e Vue Test Utils, com HTTP simulado, cobrindo o fluxo de acesso e as operações de categorias. O build verifica TypeScript e gera arquivos em `dist/`. O script de lint existente aplica correções automáticas.
 
-O proxy Vite é uma configuração de desenvolvimento. Ao hospedar `dist/`, configure o servidor para encaminhar `/api` ao backend na mesma origem e servir `index.html` para rotas do Vue Router, como `/login` e `/categorias`.
+O proxy Vite é uma configuração de desenvolvimento. Ao hospedar `dist/`, configure o servidor para encaminhar `/api` ao backend na mesma origem e servir `index.html` para rotas do Vue Router, como `/login`, `/categorias` e `/transacoes`.
 
 Se aparecer `Non-resolvable parent POM` junto de `maven.logusinfo.com.br: Name or service not known`, o Maven está tentando acessar um espelho corporativo cujo domínio não foi encontrado. Confirme que o comando foi executado dentro de `backend/`, usando a configuração `.mvn/` deste projeto. No IntelliJ, caso a importação Maven ignore `maven.config`, selecione `backend/.mvn/settings.xml` como arquivo de configurações do Maven deste projeto e recarregue-o.

@@ -1,8 +1,9 @@
 {
   "app": {
     "nome": "Finanças pessoais",
-    "titulo": "Categorias · Finanças pessoais",
-    "descricao": "Organize suas categorias de receitas e despesas nas Finanças pessoais."
+    "titulo": "Finanças pessoais",
+    "chamada": "SEU DINHEIRO, MAIS ORGANIZADO",
+    "descricao": "Acompanhe suas transações e organize suas categorias nas Finanças pessoais."
   },
   "comum": {
     "visualizar": "Visualizar",
@@ -59,13 +60,13 @@
       "senhaObrigatoria": "Informe sua senha.",
       "credenciais": "E-mail ou senha inválidos.",
       "sessao": "Não foi possível confirmar sua sessão. Tente entrar novamente.",
-      "sessaoExpirada": "Sua sessão expirou. Entre novamente para acessar suas categorias.",
+      "sessaoExpirada": "Sua sessão expirou. Entre novamente para acessar sua conta.",
       "tentativaExpirada": "A tentativa expirou. Tente novamente."
     }
   },
   "categorias": {
-    "chamada": "SEU DINHEIRO, MAIS ORGANIZADO",
     "titulo": "Categorias",
+    "tituloPagina": "Categorias · Finanças pessoais",
     "subtitulo": "Use as mesmas categorias para organizar suas receitas e despesas.",
     "nova": "Nova categoria",
     "editar": "Editar categoria",
@@ -106,6 +107,59 @@
       "criada": "Categoria cadastrada com sucesso.",
       "atualizada": "Categoria atualizada com sucesso.",
       "excluida": "Categoria excluída com sucesso."
+    }
+  },
+  "transacoes": {
+    "titulo": "Transações",
+    "tituloPagina": "Transações · Finanças pessoais",
+    "nova": "Nova transação",
+    "editar": "Editar transação",
+    "detalhes": "Detalhes da transação",
+    "extrato": "Extrato",
+    "atualizarExtrato": "Atualizar extrato",
+    "carregando": "Carregando transações…",
+    "carregandoDetalhes": "Carregando transação…",
+    "falhaCarregamento": "Não foi possível carregar o extrato",
+    "listaVazia": "Nenhuma transação cadastrada",
+    "data": "Data",
+    "categoria": "Categoria",
+    "categoriaIndisponivel": "Categoria indisponível",
+    "descricao": "Descrição",
+    "valor": "Valor",
+    "visualizarDescricao": "Visualizar {descricao}",
+    "editarDescricao": "Editar {descricao}",
+    "excluirDescricao": "Excluir {descricao}",
+    "confirmarExclusaoDescricao": "Confirmar exclusão de {descricao}",
+    "avisoExclusao": "Excluir “{descricao}”? Esta ação é definitiva.",
+    "excluindo": "Excluindo…",
+    "confirmarExclusao": "Confirmar exclusão",
+    "paginacao": {
+      "rotulo": "Páginas do extrato",
+      "anterior": "Anterior",
+      "proxima": "Próxima",
+      "pagina": "Página {atual} de {total}"
+    },
+    "formulario": {
+      "valorExemplo": "125,90",
+      "orientacaoValor": "Use o botão de sinal para alternar entre despesa e receita.",
+      "sinalDespesa": "-",
+      "sinalReceita": "+",
+      "sinalRotulo": "Valor positivo (receita)",
+      "selecionarCategoria": "Selecione uma categoria",
+      "categoriaInativa": "{nome} (inativa)",
+      "semCategorias": "Cadastre uma categoria para criar sua primeira transação.",
+      "abrirCategorias": "Ir para Categorias",
+      "cadastrar": "Cadastrar transação",
+      "dataObrigatoria": "Informe a data da transação.",
+      "categoriaObrigatoria": "Selecione uma categoria.",
+      "descricaoObrigatoria": "Informe a descrição da transação.",
+      "valorInvalido": "Informe um valor diferente de zero com até duas casas decimais.",
+      "valorMuitoAlto": "O valor excede o limite de precisão em centavos do formulário."
+    },
+    "sucesso": {
+      "criada": "Transação cadastrada com sucesso.",
+      "atualizada": "Transação atualizada com sucesso.",
+      "excluida": "Transação excluída com sucesso."
     }
   }
 }

@@ -29,9 +29,12 @@ async function sair() {
 <template>
   <header class="app-header">
     <div class="header-content">
-      <RouterLink :to="rota.name === 'login' ? '/login' : '/categorias'" class="brand">
-        {{ t('app.nome') }}
-      </RouterLink>
+      <div class="brand-group">
+        <RouterLink :to="rota.name === 'login' ? '/login' : '/'" class="brand">
+          {{ t('app.nome') }}
+        </RouterLink>
+        <p class="brand-tagline">{{ t('app.chamada') }}</p>
+      </div>
       <div v-if="rota.matched.length && rota.name !== 'login'" class="header-actions">
         <button
           v-if="rota.meta.requerSessao"

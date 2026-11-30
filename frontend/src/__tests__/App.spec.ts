@@ -3,21 +3,34 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '../App.vue'
 import CategoriasView from '../views/CategoriasView.vue'
+import TransacoesView from '../views/TransacoesView.vue'
 import { inicializarTema } from '../theme'
 import { i18n } from '@/i18n'
 
 let wrapper: VueWrapper | undefined
 
-async function montar() {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('[]')))
+async function montar(caminho = '/') {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((rota: string) =>
+      Promise.resolve(
+        Response.json(
+          rota.startsWith('/api/transacoes')
+            ? { itens: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 }
+            : [],
+        ),
+      ),
+    ),
+  )
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/', redirect: '/categorias' },
+      { path: '/', redirect: '/transacoes' },
       { path: '/categorias', component: CategoriasView },
+      { path: '/transacoes', component: TransacoesView },
     ],
   })
-  await router.push('/')
+  await router.push(caminho)
   await router.isReady()
   wrapper = mount(App, { attachTo: document.body, global: { plugins: [router, i18n] } })
   await flushPromises()
@@ -42,7 +55,8 @@ describe('App', () => {
   it('abre categorias a partir da página inicial', async () => {
     const pagina = await montar()
 
-    expect(pagina.get('h1').text()).toBe('Categorias')
+    expect(pagina.get('h1').text()).toBe('Transações')
+    expect(pagina.get('.brand + .brand-tagline').text()).toBe('SEU DINHEIRO, MAIS ORGANIZADO')
     expect(pagina.find('nav').exists()).toBe(false)
     const botao = pagina.get('[aria-label="Menu principal"]')
     expect(botao.attributes('aria-expanded')).toBe('false')
@@ -58,6 +72,16 @@ describe('App', () => {
     expect(pagina.find('nav').exists()).toBe(false)
     expect(botao.element).toBe(document.activeElement)
     expect(pagina.get('h1').text()).toBe('Categorias')
+    expect(pagina.text().match(/SEU DINHEIRO, MAIS ORGANIZADO/g)).toHaveLength(1)
+  })
+
+  it('volta para a tela inicial de transações pelo nome do aplicativo', async () => {
+    const pagina = await montar('/categorias')
+    await pagina.get('a.brand').trigger('click')
+    await flushPromises()
+
+    expect(pagina.get('h1').text()).toBe('Transações')
+    expect(pagina.text()).toContain('Nenhuma transação cadastrada')
   })
 
   it('permite fechar o menu pelo próprio botão', async () => {
@@ -97,7 +121,7 @@ describe('App', () => {
   it('fecha quando o teclado leva o foco para fora do menu', async () => {
     const pagina = await montar()
     await pagina.get('[aria-label="Menu principal"]').trigger('click')
-    const atualizar = pagina.get('.list-panel .panel-heading button')
+    const atualizar = pagina.get('.panel .panel-heading button')
 
     ;(atualizar.element as HTMLButtonElement).focus()
     await flushPromises()
@@ -106,12 +130,12 @@ describe('App', () => {
     expect(atualizar.element).toBe(document.activeElement)
   })
 
-  it('lista Categorias antes da opção Tema e expande as escolhas', async () => {
+  it('lista Categorias e Transações antes da opção Tema e expande as escolhas', async () => {
     const pagina = await montar()
     await pagina.get('[aria-label="Menu principal"]').trigger('click')
 
     const opcoes = pagina.findAll('nav > ul > li').map((item) => item.get('a, button').text())
-    expect(opcoes).toEqual(['Categorias', 'Tema'])
+    expect(opcoes).toEqual(['Categorias', 'Transações', 'Tema'])
     expect(pagina.find('fieldset').exists()).toBe(false)
     const tema = pagina.get('nav button')
     await tema.trigger('click')
@@ -142,7 +166,7 @@ describe('App', () => {
     expect(localStorage.getItem('financas-pessoais:tema')).toBe('verde')
     expect((pagina.get('input[value="azul-bebe"]').element as HTMLInputElement).checked).toBe(false)
     expect(pagina.find('nav').exists()).toBe(true)
-    expect(pagina.get('h1').text()).toBe('Categorias')
+    expect(pagina.get('h1').text()).toBe('Transações')
 
     await pagina.get('input[value="verde"]').trigger('keydown', { key: 'Escape' })
     await menu.trigger('click')

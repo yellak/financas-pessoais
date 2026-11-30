@@ -148,7 +148,6 @@ onMounted(carregar)
   <main class="page">
     <div class="page-heading">
       <div>
-        <p class="eyebrow">{{ t('categorias.chamada') }}</p>
         <h1>{{ t('categorias.titulo') }}</h1>
         <p class="subtitle">{{ t('categorias.subtitulo') }}</p>
       </div>

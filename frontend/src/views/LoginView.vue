@@ -83,7 +83,7 @@ async function enviar() {
     } else {
       await sessaoApi.entrar(credenciais)
       senha.value = ''
-      await router.replace({ name: 'categorias' })
+      await router.replace('/')
       if (rota.name === 'login') erro.value = t('autenticacao.erros.sessao')
     }
   } catch (falha) {

@@ -6,9 +6,11 @@ import { i18n, inicializarIdioma } from './i18n'
 import { registrarErro } from './logger'
 
 inicializarTema()
-inicializarIdioma(() =>
-  router.currentRoute.value.name === 'login' ? 'autenticacao.tituloPagina' : 'app.titulo',
-)
+inicializarIdioma(() => {
+  const rota = router.currentRoute.value
+  if (rota.name === 'login') return 'autenticacao.tituloPagina'
+  return typeof rota.meta.tituloPagina === 'string' ? rota.meta.tituloPagina : 'app.titulo'
+})
 
 const app = createApp(App)
 

@@ -13,6 +13,8 @@ public interface CategoriaRepository extends JpaRepository<Categoria, Long> {
 
     Optional<Categoria> findByIdAndUsuarioId(Long id, Long usuarioId);
 
+    boolean existsByIdAndUsuarioId(Long id, Long usuarioId);
+
     @Query("select c.id from Categoria c where c.usuarioId = :usuarioId and lower(c.nome) = lower(:nome)")
     Optional<Long> buscarIdPorUsuarioENome(Long usuarioId, String nome);
 }

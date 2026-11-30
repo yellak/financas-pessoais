@@ -4,8 +4,10 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
+import br.com.financas.backend.categoria.CategoriaEmUsoException;
 import br.com.financas.backend.categoria.CategoriaNaoEncontradaException;
 import br.com.financas.backend.categoria.NomeCategoriaDuplicadoException;
+import br.com.financas.backend.transacao.TransacaoNaoEncontradaException;
 import br.com.financas.backend.usuario.EmailUsuarioDuplicadoException;
 import br.com.financas.backend.usuario.UsuarioNaoEncontradoException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -47,6 +49,17 @@ public class ApiExceptionHandler {
         return problema(HttpStatus.CONFLICT, "CATEGORIA_NOME_DUPLICADO", "categoria.nomeDuplicado", locale);
     }
 
+    @ExceptionHandler(CategoriaEmUsoException.class)
+    public ProblemDetail categoriaEmUso(Locale locale) {
+        return problema(HttpStatus.CONFLICT, "CATEGORIA_EM_USO", "categoria.emUso", locale);
+    }
+
+    @ExceptionHandler(TransacaoNaoEncontradaException.class)
+    public ProblemDetail transacaoNaoEncontrada(TransacaoNaoEncontradaException exception, Locale locale) {
+        return problema(HttpStatus.NOT_FOUND, "TRANSACAO_NAO_ENCONTRADA", "transacao.naoEncontrada",
+                locale, exception.getId().toString());
+    }
+
     @ExceptionHandler(UsuarioNaoEncontradoException.class)
     public ProblemDetail usuarioNaoEncontrado(Locale locale) {
         return problema(HttpStatus.NOT_FOUND, "USUARIO_NAO_ENCONTRADO", "usuario.naoEncontrado", locale);
@@ -78,7 +91,8 @@ public class ApiExceptionHandler {
         ProblemDetail problema = problema(HttpStatus.BAD_REQUEST, "DADOS_INVALIDOS", "erro.validacao", locale);
         Map<String, String> erros = new LinkedHashMap<>();
         exception.getBindingResult().getFieldErrors()
-                .forEach(erro -> erros.putIfAbsent(erro.getField(), erro.getDefaultMessage()));
+                .forEach(erro -> erros.putIfAbsent(erro.getField(), erro.isBindingFailure()
+                        ? mensagens.getMessage("erro.campoTipoInvalido", null, locale) : erro.getDefaultMessage()));
         problema.setProperty("erros", erros);
         return problema;
     }

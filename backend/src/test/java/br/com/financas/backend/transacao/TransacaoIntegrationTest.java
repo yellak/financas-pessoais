@@ -1,0 +1,242 @@
+package br.com.financas.backend.transacao;
+
+import java.util.List;
+
+import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Testcontainers(disabledWithoutDocker = true)
+class TransacaoIntegrationTest {
+
+    private static final String EXTRATO = "/api/transacoes";
+    private static final String ITEM = EXTRATO + "/{id}";
+    private static final String SENHA = "credencial temporária de teste";
+
+    @Container
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18");
+
+    @DynamicPropertySource
+    static void banco(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.username", POSTGRES::getUsername);
+        registry.add("spring.datasource.password", POSTGRES::getPassword);
+        registry.add("spring.config.import", () -> "");
+    }
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private PasswordEncoder senhas;
+
+    @BeforeEach
+    void limpar() {
+        jdbc.update("DELETE FROM usuarios");
+    }
+
+    @Test
+    void criaConsultaEAtualizaSomenteNaContaDaSessao() throws Exception {
+        Conta ana = entrar("ana@example.com");
+        Conta bia = entrar("bia@example.com");
+        long mercado = categoria(ana, "Mercado");
+        long trabalho = categoria(ana, "Trabalho");
+        long categoriaBia = categoria(bia, "Mercado");
+        long id = criar(ana, mercado, "2026-11-04", "Mercado", "-52.90");
+
+        requisitar(get(ITEM, id), ana).andExpect(status().isOk()).andExpect(jsonPath("$.usuarioId").value(ana.id()))
+                .andExpect(jsonPath("$.data").value("2026-11-04")).andExpect(jsonPath("$.valor").value(-52.90));
+        requisitar(get(ITEM, id), bia).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("TRANSACAO_NAO_ENCONTRADA"));
+        requisitar(get(EXTRATO), bia).andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(0));
+        requisitar(put(ITEM, id).contentType(APPLICATION_JSON).content(json(categoriaBia, "2026-11-05", "Compra", "-3")), bia)
+                .andExpect(status().isNotFound());
+        requisitar(post(EXTRATO).contentType(APPLICATION_JSON).content(json(categoriaBia, "2026-11-05", "Compra", "-3")), ana)
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.codigo").value("CATEGORIA_NAO_ENCONTRADA"));
+        requisitar(put(ITEM, id).contentType(APPLICATION_JSON).content(json(categoriaBia, "2026-11-05", "Compra", "-3")), ana)
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.codigo").value("CATEGORIA_NAO_ENCONTRADA"));
+
+        requisitar(put(ITEM, id).contentType(APPLICATION_JSON).content(json(trabalho, "2026-11-06", "Projeto", "130.10")), ana)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.valor").value(130.10));
+        requisitar(get(ITEM, id), ana).andExpect(status().isOk()).andExpect(jsonPath("$.categoriaId").value(trabalho))
+                .andExpect(jsonPath("$.data").value("2026-11-06")).andExpect(jsonPath("$.descricao").value("Projeto"));
+    }
+
+    @Test
+    void excluiSomenteTransacaoDaPropriaContaComCsrf() throws Exception {
+        Conta ana = entrar("ana@example.com");
+        Conta bia = entrar("bia@example.com");
+        long mercado = categoria(ana, "Mercado");
+        long id = criar(ana, mercado, "2026-11-04", "Mercado", "-52.90");
+
+        mvc.perform(delete(ITEM, id)).andExpect(status().isUnauthorized());
+        mvc.perform(delete(ITEM, id).session(ana.sessao())).andExpect(status().isForbidden());
+        requisitar(delete(ITEM, id), bia).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("TRANSACAO_NAO_ENCONTRADA"));
+        requisitar(delete(ITEM, id), ana).andExpect(status().isNoContent()).andExpect(content().string(""));
+        requisitar(get(ITEM, id), ana).andExpect(status().isNotFound());
+        requisitar(delete(ITEM, id), ana).andExpect(status().isNotFound());
+        requisitar(get(EXTRATO), ana).andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(0));
+        requisitar(get("/api/categorias/{id}", mercado), ana).andExpect(status().isOk());
+    }
+
+    @Test
+    void paginaECombinaFiltrosComLimitesEComparacoesExatos() throws Exception {
+        Conta ana = entrar("ana@example.com");
+        Conta bia = entrar("bia@example.com");
+        long mercado = categoria(ana, "Mercado");
+        long trabalho = categoria(ana, "Trabalho");
+        criar(ana, mercado, "2026-11-03", "Mercado", "-40");
+        long inicio = criar(ana, mercado, "2026-11-04", "Compra MERCADO 10%_", "-40");
+        long fim = criar(ana, mercado, "2026-11-05", "Compra mercado 10ab", "-20");
+        long receita = criar(ana, trabalho, "2026-11-05", "Serviço", "30");
+        criar(bia, categoria(bia, "Mercado"), "2026-11-06", "Mercado", "-30");
+
+        requisitar(get(EXTRATO).param("tamanho", "1"), ana).andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens[0].id").value(receita)).andExpect(jsonPath("$.totalPaginas").value(4));
+        requisitar(get(EXTRATO).param("tamanho", "1").param("pagina", "1"), ana).andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens[0].id").value(fim)).andExpect(jsonPath("$.totalElementos").value(4));
+
+        requisitar(get(EXTRATO).param("dataInicio", "2026-11-04").param("dataFim", "2026-11-05")
+                        .param("categoriaId", Long.toString(mercado)).param("descricao", "MeRcAdO")
+                        .param("operadorValor", "ENTRE").param("valor", "-40").param("valorFinal", "-20"), ana)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(2))
+                .andExpect(jsonPath("$.itens[0].id").value(fim)).andExpect(jsonPath("$.itens[1].id").value(inicio));
+        requisitar(get(EXTRATO).param("descricao", " 10%_"), ana).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElementos").value(1)).andExpect(jsonPath("$.itens[0].id").value(inicio));
+        requisitar(get(EXTRATO).param("operadorValor", "MENOR").param("valor", "-20"), ana)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(2));
+        requisitar(get(EXTRATO).param("operadorValor", "MAIOR").param("valor", "-20"), ana)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.itens[0].id").value(receita))
+                .andExpect(jsonPath("$.totalElementos").value(1));
+        requisitar(get(EXTRATO).param("operadorValor", "IGUAL").param("valor", "-20.00"), ana)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.itens[0].id").value(fim))
+                .andExpect(jsonPath("$.totalElementos").value(1));
+    }
+
+    @Test
+    void ordenaTodasAsTransacoesAntesDePaginar() throws Exception {
+        Conta ana = entrar("ana@example.com");
+        long zulu = categoria(ana, "Zulu");
+        long alfa = categoria(ana, "alfa");
+        long primeira = criar(ana, zulu, "2026-11-04", "Compra ALFA", "50");
+        long segunda = criar(ana, alfa, "2026-11-03", "Compra Zulu", "-10");
+        long terceira = criar(ana, alfa, "2026-11-05", "Compra beta", "-100");
+
+        assertThat(ordenar(ana, "DATA", "ASC")).containsExactly(segunda, primeira, terceira);
+        assertThat(ordenar(ana, "DATA", "DESC")).containsExactly(terceira, primeira, segunda);
+        assertThat(ordenar(ana, "CATEGORIA", "ASC")).containsExactly(segunda, terceira, primeira);
+        assertThat(ordenar(ana, "CATEGORIA", "DESC")).containsExactly(primeira, terceira, segunda);
+        assertThat(ordenar(ana, "DESCRICAO", "ASC")).containsExactly(primeira, terceira, segunda);
+        assertThat(ordenar(ana, "DESCRICAO", "DESC")).containsExactly(segunda, terceira, primeira);
+        assertThat(ordenar(ana, "VALOR", "ASC")).containsExactly(terceira, segunda, primeira);
+        assertThat(ordenar(ana, "VALOR", "DESC")).containsExactly(primeira, segunda, terceira);
+
+        requisitar(get(EXTRATO).param("ordenarPor", "CATEGORIA").param("descricao", "COMPRA")
+                        .param("pagina", "1").param("tamanho", "1"), ana)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.itens[0].id").value(terceira))
+                .andExpect(jsonPath("$.totalElementos").value(3));
+    }
+
+    @Test
+    void bancoProtegeVinculosEntreContasEPreservaACascataDaConta() throws Exception {
+        Conta ana = entrar("ana@example.com");
+        Conta bia = entrar("bia@example.com");
+        long mercado = categoria(ana, "Mercado");
+        long id = criar(ana, mercado, "2026-11-04", "Compra", "-50");
+
+        assertThatThrownBy(() -> jdbc.update("UPDATE transacoes SET usuario_id = ? WHERE id = ?", bia.id(), id))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        requisitar(delete("/api/categorias/{id}", mercado), ana).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("CATEGORIA_EM_USO"));
+        jdbc.update("DELETE FROM usuarios WHERE id = ?", ana.id());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM transacoes WHERE id = ?", Long.class, id)).isZero();
+        requisitar(get(EXTRATO), ana).andExpect(status().isUnauthorized());
+        assertThat(ana.sessao().isInvalid()).isTrue();
+    }
+
+    private List<Long> ordenar(Conta conta, String campo, String direcao) throws Exception {
+        String resposta = requisitar(get(EXTRATO).param("ordenarPor", campo).param("direcao", direcao), conta)
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        List<Number> ids = JsonPath.read(resposta, "$.itens[*].id");
+        return ids.stream().map(Number::longValue).toList();
+    }
+
+    private Conta entrar(String email) throws Exception {
+        Long id = jdbc.queryForObject("INSERT INTO usuarios (email, senha_hash) VALUES (?, ?) RETURNING id",
+                Long.class, email, senhas.encode(SENHA));
+        var sessao = new MockHttpSession();
+        var csrf = csrf(sessao);
+        mvc.perform(post("/api/sessao").session(sessao).header(csrf.cabecalho(), csrf.token())
+                        .contentType(APPLICATION_FORM_URLENCODED).param("email", email).param("senha", SENHA))
+                .andExpect(status().isNoContent());
+        return new Conta(id, sessao, csrf(sessao));
+    }
+
+    private Csrf csrf(MockHttpSession sessao) throws Exception {
+        String resposta = mvc.perform(get("/api/sessao/csrf").session(sessao)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return new Csrf(JsonPath.read(resposta, "$.headerName"), JsonPath.read(resposta, "$.token"));
+    }
+
+    private long categoria(Conta conta, String nome) {
+        return jdbc.queryForObject("INSERT INTO categorias (usuario_id, nome) VALUES (?, ?) RETURNING id",
+                Long.class, conta.id(), nome);
+    }
+
+    private long criar(Conta conta, long categoria, String data, String descricao, String valor) throws Exception {
+        var resposta = requisitar(post(EXTRATO).contentType(APPLICATION_JSON).content(json(categoria, data, descricao, valor)), conta)
+                .andExpect(status().isCreated()).andExpect(header().exists("Location")).andReturn().getResponse();
+        Number id = JsonPath.read(resposta.getContentAsString(), "$.id");
+        return id.longValue();
+    }
+
+    private String json(long categoria, String data, String descricao, String valor) {
+        return """
+                {"categoriaId":%d,"data":"%s","descricao":"%s","valor":%s}
+                """.formatted(categoria, data, descricao, valor);
+    }
+
+    private ResultActions requisitar(MockHttpServletRequestBuilder requisicao, Conta conta) throws Exception {
+        return mvc.perform(requisicao.session(conta.sessao()).header(conta.csrf().cabecalho(), conta.csrf().token()));
+    }
+
+    private record Conta(Long id, MockHttpSession sessao, Csrf csrf) {
+    }
+
+    private record Csrf(String cabecalho, String token) {
+    }
+}

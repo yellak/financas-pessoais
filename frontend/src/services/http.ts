@@ -11,6 +11,7 @@ interface OpcoesRequisicao {
   method?: string
   body?: string
   headers?: Record<string, string>
+  parametros?: Record<string, string>
 }
 
 export class ErroApi extends Error {
@@ -25,8 +26,9 @@ export class ErroApi extends Error {
 export async function requisitar<T>(
   operacao: string,
   rota: string,
-  opcoes: OpcoesRequisicao = {},
+  { parametros, ...opcoes }: OpcoesRequisicao = {},
 ): Promise<T> {
+  const consulta = new URLSearchParams(parametros)
   const headers = {
     Accept: 'application/json',
     'Accept-Language': i18n.global.locale.value,
@@ -38,6 +40,7 @@ export async function requisitar<T>(
     if (Capacitor.isNativePlatform()) {
       const url = new URL(import.meta.env.VITE_API_URL ?? '')
       url.pathname = `${url.pathname.replace(/\/+$/, '')}${rota}`
+      url.search = consulta.toString()
 
       const {
         status,
@@ -55,7 +58,8 @@ export async function requisitar<T>(
         headers: headersResposta,
       })
     } else {
-      resposta = await fetch(rota, { ...opcoes, headers })
+      const endereco = consulta.size ? `${rota}?${consulta}` : rota
+      resposta = await fetch(endereco, { ...opcoes, headers })
     }
   } catch {
     registrarErro({ evento: 'falha_rede', operacao })
