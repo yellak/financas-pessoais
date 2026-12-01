@@ -20,6 +20,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -32,12 +33,15 @@ public class TransacaoService {
 
     private final TransacaoRepository repository;
     private final CategoriaRepository categorias;
+    private final SaldoService saldos;
 
-    public TransacaoService(TransacaoRepository repository, CategoriaRepository categorias) {
+    public TransacaoService(TransacaoRepository repository, CategoriaRepository categorias, SaldoService saldos) {
         this.repository = repository;
         this.categorias = categorias;
+        this.saldos = saldos;
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PaginaTransacoesResponse listar(Long usuarioId, ConsultaTransacoes consulta) {
         var direcao = consulta.direcao();
         var ordem = switch (consulta.ordenarPor()) {
@@ -47,7 +51,17 @@ public class TransacaoService {
             case VALOR -> new Sort.Order(direcao, "valor");
         };
         var pagina = PageRequest.of(consulta.pagina(), consulta.tamanho(), Sort.by(ordem, new Sort.Order(direcao, "id")));
-        return PaginaTransacoesResponse.de(repository.findAll(filtrar(usuarioId, consulta.filtros()), pagina));
+        var resultado = repository.findAll(filtrar(usuarioId, consulta.filtros()), pagina);
+        return PaginaTransacoesResponse.de(resultado, calcularSaldo(usuarioId, consulta.filtros()));
+    }
+
+    private PaginaTransacoesResponse.Saldo calcularSaldo(Long usuarioId, List<FiltroTransacao> filtros) {
+        var dataSaldo = DataSaldo.dosFiltros(filtros);
+        if (dataSaldo == null) {
+            return null;
+        }
+        var valor = saldos.calcular(usuarioId, dataSaldo.data());
+        return new PaginaTransacoesResponse.Saldo(dataSaldo.data(), valor.setScale(2).toPlainString(), dataSaldo.atual());
     }
 
     public TransacaoResponse buscar(Long usuarioId, Long id) {

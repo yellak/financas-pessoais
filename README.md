@@ -102,6 +102,8 @@ Em `/transacoes`, o extrato paginado mostra os lançamentos mais recentes primei
 
 No extrato, use **Adicionar filtro** para montar as condições e **Aplicar filtros** para atualizar a lista. Cada condição pode ser negada individualmente. Para voltar à lista completa, remova os filtros e aplique novamente.
 
+**Saldo atual** soma o saldo inicial aos lançamentos da conta até hoje, no horário de São Paulo. Use **Editar saldo atual** no cartão para informar o total desejado. O aplicativo recalcula o saldo inicial e esse ajuste também entra nos saldos históricos. Quando os filtros deslocam a referência para outra data, **Saldo em** mostra o total acumulado nessa data e a edição fica desabilitada. Filtros de categoria, descrição e valor alteram as linhas do extrato.
+
 ### Rodar no Android com Capacitor
 
 O app roda em Android 7.0 (API 24) ou superior. No Linux, você pode preparar o SDK com a Android CLI e gerar o APK de debug pelo terminal com um JDK 21, sem instalar o Android Studio. Os comandos usam caminhos locais e dispensam a configuração de `PATH`, `JAVA_HOME` e `ANDROID_HOME`.
@@ -309,6 +311,8 @@ curl -i -X POST http://localhost:8080/api/categorias \
 | Método | Endpoint | Resposta de sucesso |
 | --- | --- | --- |
 | GET | `/api/transacoes` | `200`, extrato paginado da própria conta |
+| GET | `/api/transacoes/saldo-atual` | `200`, saldo atual da própria conta |
+| PUT | `/api/transacoes/saldo-atual` | `200`, saldo atual ajustado |
 | GET | `/api/transacoes/{id}` | `200`, transação da própria conta |
 | POST | `/api/transacoes/busca` | `200`, extrato paginado com filtros combinados |
 | POST | `/api/transacoes` | `201`, transação criada e cabeçalho `Location` |
@@ -334,7 +338,11 @@ A data segue o formato `AAAA-MM-DD`. A categoria deve pertencer à conta da sess
 | `ordenarPor` | `DATA` (padrão), `CATEGORIA`, `DESCRICAO` ou `VALOR`. Categoria usa o nome cadastrado. Nome e descrição são ordenados sem distinguir maiúsculas de minúsculas |
 | `direcao` | `ASC` para crescente ou `DESC` para decrescente. O padrão é `DESC` para data e `ASC` para os demais campos |
 
-O extrato retorna `itens`, `pagina`, `tamanho`, `totalElementos` e `totalPaginas`. Empates no campo de ordenação são resolvidos pelo ID da transação, na mesma direção.
+O extrato retorna `itens`, `pagina`, `tamanho`, `totalElementos`, `totalPaginas` e `saldo`. Empates no campo de ordenação são resolvidos pelo ID da transação, na mesma direção.
+
+O objeto `saldo` traz `data` (data de referência), `valor` (decimal em texto, por exemplo `"125.90"`) e `atual` (indica o uso da data de hoje). O banco soma o saldo inicial a todos os lançamentos da conta até a data de referência, independentemente da página e dos filtros em outros campos. Quando as condições de data são incompatíveis, `saldo` é `null`.
+
+Para ajustar o saldo atual, envie o total desejado em `PUT /api/transacoes/saldo-atual`, com o token CSRF e um corpo como `{"valor":"-250.40"}`. O banco grava como saldo inicial a diferença entre o total informado e a soma dos lançamentos até hoje. GET e PUT devolvem `valor` em texto com duas casas decimais.
 
 Para filtrar, envie `filtros` no corpo JSON do `POST /api/transacoes/busca`. Envie também paginação e ordenação no corpo quando quiser trocar os padrões. Cada filtro recebe `campo`, `operacao`, `valor` como texto e `negar` opcional, com padrão `false`. O banco aplica todas as condições com `AND`, antes de ordenar e paginar. `negar: true` inverte somente a condição da linha.
 

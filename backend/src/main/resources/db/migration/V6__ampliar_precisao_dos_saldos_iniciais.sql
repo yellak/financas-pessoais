@@ -1,0 +1,1 @@
+ALTER TABLE saldos_iniciais ALTER COLUMN valor TYPE NUMERIC(40, 2);

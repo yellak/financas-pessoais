@@ -1,5 +1,8 @@
 package br.com.financas.backend.transacao;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 import com.jayway.jsonpath.JsonPath;
@@ -40,6 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class TransacaoIntegrationTest {
 
     private static final String EXTRATO = "/api/transacoes";
+    private static final String SALDO_ATUAL = EXTRATO + "/saldo-atual";
     private static final String ITEM = EXTRATO + "/{id}";
     private static final String SENHA = "credencial temporária de teste";
 
@@ -167,6 +171,121 @@ class TransacaoIntegrationTest {
                 ]}
                 """).andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(1))
                 .andExpect(jsonPath("$.itens[0].id").value(fim));
+    }
+
+    @Test
+    void calculaSaldoAteDataDeReferenciaComTodosOsLancamentosDaPropriaConta() throws Exception {
+        Conta ana = entrar("ana@example.com");
+        Conta bia = entrar("bia@example.com");
+        LocalDate hoje = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
+        LocalDate inicio = hoje.minusDays(3);
+        LocalDate fim = hoje.minusDays(2);
+        long mercado = categoria(ana, "Mercado");
+        long trabalho = categoria(ana, "Trabalho");
+
+        requisitar(get(EXTRATO), ana).andExpect(status().isOk()).andExpect(jsonPath("$.saldo.valor").value("0.00"));
+        criar(ana, trabalho, hoje.minusDays(5).toString(), "Recebimento anterior", "100.50");
+        criar(ana, mercado, inicio.toString(), "Compra", "-25.15");
+        criar(ana, mercado, hoje.toString(), "Compra de hoje", "-100.25");
+        criar(ana, mercado, hoje.plusDays(1).toString(), "Lançamento futuro", "1000");
+        criar(bia, categoria(bia, "Mercado"), inicio.toString(), "Outro usuário", "10000");
+
+        requisitar(get(EXTRATO).param("tamanho", "1"), ana).andExpect(status().isOk())
+                .andExpect(jsonPath("$.saldo.atual").value(true))
+                .andExpect(jsonPath("$.saldo.data").value(hoje.toString()))
+                .andExpect(jsonPath("$.saldo.valor").value("-24.90"));
+        buscar(ana, """
+                {"filtros":[
+                  {"campo":"DATA","operacao":"MAIOR_OU_IGUAL","valor":"%s"},
+                  {"campo":"DATA","operacao":"MENOR","valor":"%s"},
+                  {"campo":"CATEGORIA","operacao":"IGUAL","valor":"Mercado"}
+                ]}
+                """.formatted(inicio, fim.plusDays(1)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(1))
+                .andExpect(jsonPath("$.saldo.atual").value(false))
+                .andExpect(jsonPath("$.saldo.data").value(fim.toString()))
+                .andExpect(jsonPath("$.saldo.valor").value("75.35"));
+        buscar(ana, """
+                {"filtros":[
+                  {"campo":"DATA","operacao":"MAIOR_OU_IGUAL","valor":"%s","negar":true},
+                  {"campo":"DATA","operacao":"IGUAL","valor":"%s","negar":true}
+                ]}
+                """.formatted(hoje, hoje.minusDays(1)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.saldo.data").value(fim.toString()));
+        buscar(ana, """
+                {"filtros":[{"campo":"DATA","operacao":"MAIOR","valor":"%s"}]}
+                """.formatted(hoje))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.saldo.atual").value(true))
+                .andExpect(jsonPath("$.saldo.valor").value("-24.90"));
+        buscar(ana, """
+                {"filtros":[{"campo":"DATA","operacao":"IGUAL","valor":"%s"}]}
+                """.formatted(hoje))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.saldo.atual").value(true))
+                .andExpect(jsonPath("$.saldo.valor").value("-24.90"));
+        buscar(ana, """
+                {"filtros":[
+                  {"campo":"DATA","operacao":"IGUAL","valor":"%s"},
+                  {"campo":"DATA","operacao":"IGUAL","valor":"%s","negar":true}
+                ]}
+                """.formatted(hoje, hoje))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.saldo").hasJsonPath())
+                .andExpect(jsonPath("$.saldo").isEmpty());
+    }
+
+    @Test
+    void ajustaSaldoInicialParaAtingirSaldoAtualDesejado() throws Exception {
+        Conta ana = entrar("ana@example.com");
+        Conta bia = entrar("bia@example.com");
+        long mercado = categoria(ana, "Mercado");
+
+        mvc.perform(get(SALDO_ATUAL)).andExpect(status().isUnauthorized());
+        mvc.perform(put(SALDO_ATUAL).session(ana.sessao()).contentType(APPLICATION_JSON).content("{\"valor\":\"330.27\"}"))
+                .andExpect(status().isForbidden());
+        requisitar(get(SALDO_ATUAL), ana).andExpect(status().isOk()).andExpect(jsonPath("$.valor").value("0.00"));
+
+        criar(ana, mercado, "2020-01-02", "Recebimento", "100.12");
+        criar(ana, mercado, "2020-01-03", "Compra", "-20.25");
+        criar(ana, mercado, DataSaldo.hoje().plusDays(1).toString(), "Compra futura", "-5.00");
+        requisitar(get(SALDO_ATUAL), ana).andExpect(status().isOk()).andExpect(jsonPath("$.valor").value("79.87"));
+        requisitar(put(SALDO_ATUAL).contentType(APPLICATION_JSON).content("{\"valor\":\"330.27\"}"), ana)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.valor").value("330.27"));
+        requisitar(get(SALDO_ATUAL), bia).andExpect(status().isOk()).andExpect(jsonPath("$.valor").value("0.00"));
+        assertThat(jdbc.queryForObject("SELECT valor FROM saldos_iniciais WHERE usuario_id = ?", BigDecimal.class, ana.id()))
+                .isEqualByComparingTo("250.40");
+        requisitar(get(EXTRATO), ana).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElementos").value(3))
+                .andExpect(jsonPath("$.saldo.valor").value("330.27"));
+        buscar(ana, """
+                {"filtros":[{"campo":"DATA","operacao":"IGUAL","valor":"2020-01-02"}]}
+                """).andExpect(status().isOk()).andExpect(jsonPath("$.saldo.valor").value("350.52"));
+
+        requisitar(put(SALDO_ATUAL).contentType(APPLICATION_JSON).content("{\"valor\":\"50.001\"}"), ana)
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.erros.valor").exists());
+        requisitar(put(SALDO_ATUAL).contentType(APPLICATION_JSON).content("{\"valor\":\"-12345678901234567.89\"}"), ana)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.valor").value("-12345678901234567.89"));
+        requisitar(get(SALDO_ATUAL), ana).andExpect(status().isOk())
+                .andExpect(jsonPath("$.valor").value("-12345678901234567.89"));
+        requisitar(put(SALDO_ATUAL).contentType(APPLICATION_JSON).content("{\"valor\":\"0\"}"), ana)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.valor").value("0.00"));
+        requisitar(get(EXTRATO), ana).andExpect(status().isOk()).andExpect(jsonPath("$.saldo.valor").value("0.00"));
+        criar(ana, mercado, "2020-01-04", "Lançamento novo", "10.00");
+        requisitar(get(EXTRATO), ana).andExpect(status().isOk()).andExpect(jsonPath("$.saldo.valor").value("10.00"));
+
+        jdbc.update("DELETE FROM usuarios WHERE id = ?", ana.id());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM saldos_iniciais WHERE usuario_id = ?", Long.class, ana.id())).isZero();
+    }
+
+    @Test
+    void ajustaSaldoQuandoASomaSuperaAPrecisaoDeUmaTransacao() throws Exception {
+        Conta ana = entrar("ana@example.com");
+        long categoria = categoria(ana, "Trabalho");
+        criar(ana, categoria, "2020-01-01", "Recebimento", "99999999999999999.99");
+        criar(ana, categoria, "2020-01-02", "Recebimento", "99999999999999999.99");
+        requisitar(get(SALDO_ATUAL), ana).andExpect(status().isOk())
+                .andExpect(jsonPath("$.valor").value("199999999999999999.98"));
+        requisitar(put(SALDO_ATUAL).contentType(APPLICATION_JSON).content("{\"valor\":\"0.05\"}"), ana)
+                .andExpect(status().isOk());
+        requisitar(get(SALDO_ATUAL), ana).andExpect(status().isOk()).andExpect(jsonPath("$.valor").value("0.05"));
     }
 
     @Test

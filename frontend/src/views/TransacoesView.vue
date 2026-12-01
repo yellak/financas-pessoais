@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
 import AppModal from '../components/AppModal.vue'
+import EditarSaldo from '../components/EditarSaldo.vue'
 import FiltrosTransacoes from '../components/FiltrosTransacoes.vue'
 import { categoriasApi, type Categoria } from '../services/categorias'
 import { ErroApi } from '../services/http'
@@ -30,9 +31,11 @@ const erro = ref('')
 const sucesso = ref('')
 const erroModal = ref('')
 const modoModal = ref<ModoModal | null>(null)
+const editandoSaldo = ref(false)
 const transacaoSelecionada = ref<Transacao | null>(null)
 const confirmarExclusaoId = ref<number | null>(null)
 const tituloExtrato = ref<HTMLHeadingElement | null>(null)
+const tituloSaldo = ref<HTMLHeadingElement | null>(null)
 const formularioElemento = ref<HTMLFormElement | null>(null)
 const formulario = reactive({ data: '', categoriaId: 0, descricao: '', valor: '', receita: false })
 
@@ -56,6 +59,22 @@ const formatoValor = computed(
       signDisplay: 'always',
     }),
 )
+const saldo = computed(() => {
+  const dados = extrato.value?.saldo
+  if (!dados) return null
+
+  const [inteiro = '0', centavos = '00'] = dados.valor.split('.')
+  const reais = BigInt(inteiro)
+  const negativo = dados.valor.startsWith('-')
+  const base = negativo && reais === 0n ? -0 : reais
+  const formatado = formatoValor.value
+    .formatToParts(base)
+    .filter((parte) => parte.type !== 'plusSign')
+    .map((parte) => (parte.type === 'fraction' ? centavos : parte.value))
+    .join('')
+  return { ...dados, formatado, negativo, zero: reais === 0n && centavos === '00' }
+})
+const podeEditarSaldo = computed(() => !ocupado.value && saldo.value?.atual === true)
 
 function nomeCategoria(id: number) {
   return categoriasPorId.value.get(id) ?? t('transacoes.categoriaIndisponivel')
@@ -100,6 +119,20 @@ function aplicarFiltros(filtros: FiltroTransacao[]) {
   if (ocupado.value) return
   filtrosAplicados.value = filtros
   return carregar(0)
+}
+
+function abrirEditorSaldo() {
+  if (!podeEditarSaldo.value) return
+  erro.value = ''
+  sucesso.value = ''
+  editandoSaldo.value = true
+}
+
+async function atualizarDepoisDeSalvarSaldo() {
+  editandoSaldo.value = false
+  sucesso.value = t('transacoes.saldo.sucesso')
+  await carregar()
+  tituloSaldo.value?.focus()
 }
 
 async function abrirModal(modo: ModoModal, id?: number) {
@@ -254,6 +287,49 @@ onMounted(() => carregar(0, true))
 
     <div v-if="erro" class="notice error" role="alert">{{ erro }}</div>
     <div v-if="sucesso" class="notice success" role="status">{{ sucesso }}</div>
+
+    <section
+      v-if="extrato?.saldo !== undefined && !falhaCarregamento"
+      class="panel balance-panel"
+      aria-labelledby="titulo-saldo"
+      :aria-busy="carregando"
+    >
+      <div class="balance-summary" aria-live="polite">
+        <h2 id="titulo-saldo" ref="tituloSaldo" tabindex="-1">
+          {{
+            !saldo
+              ? t('transacoes.saldo.titulo')
+              : saldo.atual
+                ? t('transacoes.saldo.atual')
+                : t('transacoes.saldo.emData', { data: formatarData(saldo.data) })
+          }}
+        </h2>
+        <strong
+          v-if="saldo"
+          class="balance-value"
+          :class="{ negative: saldo.negativo, positive: !saldo.negativo && !saldo.zero }"
+        >
+          {{ saldo.formatado }}
+        </strong>
+        <p v-else class="balance-unavailable">{{ t('transacoes.saldo.semData') }}</p>
+      </div>
+      <button
+        class="button secondary"
+        :class="{ 'balance-edit-unavailable': !saldo?.atual }"
+        type="button"
+        :disabled="!podeEditarSaldo"
+        :title="saldo?.atual ? undefined : t('transacoes.saldo.edicaoSomenteAtual')"
+        @click="abrirEditorSaldo"
+      >
+        {{ t('transacoes.saldo.editar') }}
+      </button>
+    </section>
+
+    <EditarSaldo
+      v-if="editandoSaldo"
+      @fechar="editandoSaldo = false"
+      @salvo="atualizarDepoisDeSalvarSaldo"
+    />
 
     <section class="panel" aria-labelledby="titulo-extrato" :aria-busy="carregando">
       <div class="panel-heading">
@@ -571,6 +647,39 @@ onMounted(() => carregar(0, true))
 </template>
 
 <style scoped>
+.balance-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  margin-bottom: 16px;
+  padding: 16px 24px;
+}
+.balance-summary {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.balance-value {
+  font-size: clamp(22px, 3vw, 28px);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.balance-value.negative {
+  color: var(--cor-valor-negativo);
+}
+.balance-value.positive {
+  color: var(--cor-valor-positivo);
+}
+.balance-unavailable {
+  margin: 0;
+  color: var(--cor-texto-secundario);
+  font-size: 13px;
+}
+.balance-edit-unavailable:disabled {
+  cursor: not-allowed;
+}
 .transaction-list {
   list-style: none;
   margin: 0;
@@ -693,6 +802,9 @@ onMounted(() => carregar(0, true))
 }
 
 @media (max-width: 760px) {
+  .balance-panel {
+    padding-inline: 18px;
+  }
   .transaction-row {
     grid-template-columns: minmax(0, 1fr) minmax(0, auto);
     grid-template-areas: 'resumo valor' 'data valor' 'acoes acoes';

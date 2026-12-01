@@ -91,11 +91,13 @@ class TransacaoControllerTest {
     @Test
     void aplicaPaginacaoPadraoEValidaParametros() throws Exception {
         var padrao = new ConsultaTransacoes(null, null, null, null, null);
-        when(service.listar(USUARIO_ID, padrao)).thenReturn(new PaginaTransacoesResponse(List.of(), 0, 20, 0, 0));
+        when(service.listar(USUARIO_ID, padrao)).thenReturn(new PaginaTransacoesResponse(List.of(), 0, 20, 0, 0,
+                new PaginaTransacoesResponse.Saldo(LocalDate.of(2026, 11, 30), "0.00", true)));
         mvc.perform(get(EXTRATO).with(user(usuario)).param("usuarioId", "99"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pagina").value(0))
-                .andExpect(jsonPath("$.tamanho").value(20));
+                .andExpect(jsonPath("$.tamanho").value(20))
+                .andExpect(jsonPath("$.saldo.valor").value("0.00"));
         verify(service).listar(USUARIO_ID, padrao);
 
         mvc.perform(get(EXTRATO).with(user(usuario)).param("pagina", "-1").param("tamanho", "101"))

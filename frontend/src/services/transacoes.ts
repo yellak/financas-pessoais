@@ -19,6 +19,7 @@ export interface PaginaTransacoes {
   tamanho: number
   totalElementos: number
   totalPaginas: number
+  saldo: { data: string; valor: string; atual: boolean } | null
 }
 
 export type CampoFiltroTransacao = 'DATA' | 'DESCRICAO' | 'CATEGORIA' | 'VALOR'
@@ -33,6 +34,7 @@ export interface FiltroTransacao {
 }
 
 const rota = '/api/transacoes'
+const rotaSaldoAtual = `${rota}/saldo-atual`
 const ordemExtrato = { ordenarPor: 'DATA', direcao: 'DESC' }
 
 export const transacoesApi = {
@@ -48,6 +50,13 @@ export const transacoesApi = {
       body: JSON.stringify({ pagina, ...ordemExtrato, filtros }),
     })
   },
+  saldoAtual: () => requisitar<{ valor: string }>('transacoes.saldoAtual.buscar', rotaSaldoAtual),
+  atualizarSaldoAtual: async (valor: string) =>
+    requisitar<{ valor: string }>('transacoes.saldoAtual.atualizar', rotaSaldoAtual, {
+      method: 'PUT',
+      headers: await cabecalhoCsrf(),
+      body: JSON.stringify({ valor }),
+    }),
   buscar: (id: number) => requisitar<Transacao>('transacoes.buscar', `${rota}/${id}`),
   criar: async (dados: TransacaoInput) =>
     requisitar<Transacao>('transacoes.criar', rota, {

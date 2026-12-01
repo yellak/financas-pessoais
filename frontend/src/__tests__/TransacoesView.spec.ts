@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { i18n } from '@/i18n'
-import type { Transacao } from '../services/transacoes'
+import type { PaginaTransacoes, Transacao } from '../services/transacoes'
 import TransacoesView from '../views/TransacoesView.vue'
 
 const compra: Transacao = {
@@ -32,8 +32,20 @@ function rotaPagina(pagina: number) {
   return `/api/transacoes?pagina=${pagina}&ordenarPor=DATA&direcao=DESC`
 }
 
-function respostaPagina(itens: Transacao[], pagina = 0, totalPaginas = 1) {
-  return Response.json({ itens, pagina, tamanho: 20, totalElementos: itens.length, totalPaginas })
+function respostaPagina(
+  itens: Transacao[],
+  pagina = 0,
+  totalPaginas = 1,
+  saldo: PaginaTransacoes['saldo'] = { data: '2026-11-30', valor: '1374.10', atual: true },
+) {
+  return Response.json({
+    itens,
+    pagina,
+    tamanho: 20,
+    totalElementos: itens.length,
+    totalPaginas,
+    saldo,
+  })
 }
 
 async function montar() {
@@ -181,6 +193,104 @@ describe('Transações', () => {
     expect(filtros.get('[role="alert"]').text()).toBe('Preencha o valor do filtro.')
     expect(filtros.get('input[aria-invalid="true"]').element).toBe(document.activeElement)
     expect(requisitar).not.toHaveBeenCalledWith('/api/transacoes/busca', expect.anything())
+  })
+
+  it('exibe o saldo retornado pela API e troca a data de referência com os filtros', async () => {
+    const responderPadrao = requisitar.getMockImplementation()!
+    requisitar.mockImplementation(async (rota, opcoes) => {
+      if (rota === rotaPagina(0)) {
+        return respostaPagina([compra, receita], 0, 1, {
+          data: '2026-11-30',
+          valor: '99999999999999999.91',
+          atual: true,
+        })
+      }
+      if (rota === '/api/transacoes/busca') {
+        return respostaPagina([], 0, 0, { data: '2026-11-28', valor: '-0.05', atual: false })
+      }
+      return responderPadrao(rota, opcoes)
+    })
+    const pagina = await montar()
+
+    expect(pagina.get('#titulo-saldo').text()).toBe('Saldo atual')
+    expect(pagina.get<HTMLButtonElement>('.balance-panel button').element.disabled).toBe(false)
+    expect(pagina.get('.balance-value.positive').text()).toMatch(
+      /^R\$\s*99\.999\.999\.999\.999\.999,91$/,
+    )
+
+    const filtros = pagina.get('form.filters')
+    await filtros.get('button[type="button"]').trigger('click')
+    await filtros.get('input[type="date"]').setValue('2026-11-28')
+    await filtros.trigger('submit')
+    await flushPromises()
+
+    expect(pagina.get('#titulo-saldo').text()).toBe('Saldo em 28/11/2026')
+    expect(pagina.get('.balance-value.negative').text()).toMatch(/^-R\$\s*0,05$/)
+    const editar = pagina.get<HTMLButtonElement>('.balance-panel button')
+    expect(editar.element.disabled).toBe(true)
+    await editar.trigger('click')
+    expect(pagina.find('dialog').exists()).toBe(false)
+    expect(pagina.text()).toContain('Nenhuma transação atende aos filtros')
+
+    await filtros.get('[aria-label="Remover filtro 1"]').trigger('click')
+    await filtros.trigger('submit')
+    await flushPromises()
+    expect(pagina.get<HTMLButtonElement>('.balance-panel button').element.disabled).toBe(false)
+  })
+
+  it('edita o saldo atual com centavos exatos e mantém filtros que não mudam a data de referência', async () => {
+    let saldoAtual = '330.27'
+    const responderPadrao = requisitar.getMockImplementation()!
+    requisitar.mockImplementation(async (rota, opcoes) => {
+      if (rota === '/api/transacoes/saldo-atual') {
+        if (opcoes?.method === 'PUT') saldoAtual = JSON.parse(String(opcoes.body)).valor
+        return Response.json({ valor: saldoAtual })
+      }
+      if (rota === '/api/transacoes/busca') {
+        return respostaPagina([], 0, 0, { data: '2026-11-30', valor: saldoAtual, atual: true })
+      }
+      return responderPadrao(rota, opcoes)
+    })
+    const pagina = await montar()
+    const filtros = pagina.get('form.filters')
+    await filtros.get('button[type="button"]').trigger('click')
+    await filtros.get('select').setValue('CATEGORIA')
+    await filtros.get('input[type="text"]').setValue('Mercado')
+    await filtros.trigger('submit')
+    await flushPromises()
+
+    await pagina.get('.balance-panel button').trigger('click')
+    await flushPromises()
+    const campo = pagina.get<HTMLInputElement>('dialog input')
+    expect(campo.element.value).toBe('330,27')
+    await campo.setValue('12,005')
+    await pagina.get('dialog form').trigger('submit')
+    expect(pagina.get('dialog [role="alert"]').text()).toContain('duas casas decimais')
+    expect(requisitar).not.toHaveBeenCalledWith(
+      '/api/transacoes/saldo-atual',
+      expect.objectContaining({ method: 'PUT' }),
+    )
+
+    await campo.setValue('-12345678901234567,89')
+    await pagina.get('dialog form').trigger('submit')
+    await flushPromises()
+
+    expect(requisitar).toHaveBeenCalledWith(
+      '/api/transacoes/saldo-atual',
+      expect.objectContaining({
+        method: 'PUT',
+        headers: expect.objectContaining({ 'X-CSRF-TOKEN': 'token-teste' }),
+        body: '{"valor":"-12345678901234567.89"}',
+      }),
+    )
+    expect(pagina.find('dialog').exists()).toBe(false)
+    expect(requisitar.mock.calls.filter(([rota]) => rota === '/api/transacoes/busca')).toHaveLength(
+      2,
+    )
+    expect(pagina.get('#titulo-saldo').text()).toBe('Saldo atual')
+    expect(pagina.get('.balance-value.negative').text()).toMatch(
+      /^-R\$\s*12\.345\.678\.901\.234\.567,89$/,
+    )
   })
 
   it('cadastra uma despesa por padrão e ignora o sinal digitado no campo', async () => {
