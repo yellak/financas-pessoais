@@ -106,6 +106,83 @@ describe('Transações', () => {
     expect(pagina.get('.transaction-amount:not(.negative)').text()).toMatch(/^\+R\$\s*1\.500,00$/)
   })
 
+  it('aplica vários filtros, mantém as condições na paginação e permite limpar a busca', async () => {
+    const responderPadrao = requisitar.getMockImplementation()!
+    requisitar.mockImplementation(async (rota, opcoes) => {
+      if (rota === '/api/transacoes/busca') {
+        const { pagina } = JSON.parse(String(opcoes?.body))
+        return respostaPagina(pagina === 0 ? [compra] : [receita], pagina, 2)
+      }
+      return responderPadrao(rota, opcoes)
+    })
+    const pagina = await montar()
+    const filtros = pagina.get('form.filters')
+    const adicionar = filtros.get('button[type="button"]')
+
+    await adicionar.trigger('click')
+    const primeira = filtros.get('[aria-label="Filtro 1"]')
+    expect(primeira.find('input[type="date"]').exists()).toBe(true)
+    await primeira.findAll('select')[0]!.setValue('CATEGORIA')
+    expect(
+      primeira
+        .findAll('select')[1]!
+        .findAll('option')
+        .map((option) => option.text()),
+    ).toEqual(['Igual', 'Contém'])
+    await primeira.findAll('select')[1]!.setValue('CONTEM')
+    await primeira.get('input[type="text"]').setValue('Mercado')
+
+    await adicionar.trigger('click')
+    const segunda = filtros.get('[aria-label="Filtro 2"]')
+    await segunda.findAll('select')[0]!.setValue('VALOR')
+    await segunda.findAll('select')[1]!.setValue('MAIOR_OU_IGUAL')
+    await segunda.get('input[type="checkbox"]').setValue(true)
+    await segunda.get('input[type="text"]').setValue('-25,50')
+
+    const esperado = [
+      { campo: 'CATEGORIA', negar: false, operacao: 'CONTEM', valor: 'Mercado' },
+      { campo: 'VALOR', negar: true, operacao: 'MAIOR_OU_IGUAL', valor: '-25.50' },
+    ]
+    await filtros.trigger('submit')
+    await flushPromises()
+    expect(requisitar).toHaveBeenCalledWith(
+      '/api/transacoes/busca',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ 'X-CSRF-TOKEN': 'token-teste' }),
+        body: JSON.stringify({ pagina: 0, ordenarPor: 'DATA', direcao: 'DESC', filtros: esperado }),
+      }),
+    )
+    expect(pagina.findAll('.transaction-item')).toHaveLength(1)
+
+    await pagina.get('nav button:last-child').trigger('click')
+    await flushPromises()
+    expect(requisitar).toHaveBeenCalledWith(
+      '/api/transacoes/busca',
+      expect.objectContaining({
+        body: JSON.stringify({ pagina: 1, ordenarPor: 'DATA', direcao: 'DESC', filtros: esperado }),
+      }),
+    )
+
+    await filtros.get('[aria-label="Remover filtro 2"]').trigger('click')
+    await filtros.get('[aria-label="Remover filtro 1"]').trigger('click')
+    await filtros.trigger('submit')
+    await flushPromises()
+    expect(requisitar).toHaveBeenLastCalledWith(rotaPagina(0), expect.any(Object))
+    expect(pagina.findAll('.transaction-item')).toHaveLength(2)
+  })
+
+  it('pede o valor de um filtro vazio antes de consultar a API', async () => {
+    const pagina = await montar()
+    const filtros = pagina.get('form.filters')
+    await filtros.get('button[type="button"]').trigger('click')
+    await filtros.trigger('submit')
+
+    expect(filtros.get('[role="alert"]').text()).toBe('Preencha o valor do filtro.')
+    expect(filtros.get('input[aria-invalid="true"]').element).toBe(document.activeElement)
+    expect(requisitar).not.toHaveBeenCalledWith('/api/transacoes/busca', expect.anything())
+  })
+
   it('cadastra uma despesa por padrão e ignora o sinal digitado no campo', async () => {
     const pagina = await montar()
     await pagina.get('.page-heading button').trigger('click')

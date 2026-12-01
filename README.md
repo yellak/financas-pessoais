@@ -100,6 +100,8 @@ A interface lista as categorias e abre janelas modais para cadastrar, editar ou 
 
 Em `/transacoes`, o extrato paginado mostra os lançamentos mais recentes primeiro. Use **Nova transação** para cadastrar e as ações de cada linha para visualizar, editar ou excluir. No formulário, digite o valor e use o botão de sinal para alternar entre despesa (`-` em vermelho) e receita (`+` em verde). Novas transações começam como despesas.
 
+No extrato, use **Adicionar filtro** para montar as condições e **Aplicar filtros** para atualizar a lista. Cada condição pode ser negada individualmente. Para voltar à lista completa, remova os filtros e aplique novamente.
+
 ### Rodar no Android com Capacitor
 
 O app roda em Android 7.0 (API 24) ou superior. No Linux, você pode preparar o SDK com a Android CLI e gerar o APK de debug pelo terminal com um JDK 21, sem instalar o Android Studio. Os comandos usam caminhos locais e dispensam a configuração de `PATH`, `JAVA_HOME` e `ANDROID_HOME`.
@@ -308,11 +310,12 @@ curl -i -X POST http://localhost:8080/api/categorias \
 | --- | --- | --- |
 | GET | `/api/transacoes` | `200`, extrato paginado da própria conta |
 | GET | `/api/transacoes/{id}` | `200`, transação da própria conta |
+| POST | `/api/transacoes/busca` | `200`, extrato paginado com filtros combinados |
 | POST | `/api/transacoes` | `201`, transação criada e cabeçalho `Location` |
 | PUT | `/api/transacoes/{id}` | `200`, transação atualizada |
 | DELETE | `/api/transacoes/{id}` | `204`, transação excluída definitivamente |
 
-Envie `data`, `categoriaId`, `descricao` e `valor` no POST e no PUT. O PUT substitui esses quatro campos. As respostas incluem `id` e `usuarioId`, definidos pelo servidor a partir do banco e da sessão.
+Para criar ou atualizar uma transação, envie `data`, `categoriaId`, `descricao` e `valor`. O PUT substitui esses quatro campos. As respostas incluem `id` e `usuarioId`, definidos pelo servidor a partir do banco e da sessão.
 
 ```json
 {
@@ -328,25 +331,29 @@ A data segue o formato `AAAA-MM-DD`. A categoria deve pertencer à conta da sess
 | Parâmetro do extrato | Comportamento |
 | --- | --- |
 | `pagina`, `tamanho` | Página iniciada em `0`, tamanho padrão `20` e máximo `100` |
-| `dataInicio`, `dataFim` | Limites inclusivos no formato `AAAA-MM-DD`, que podem ser enviados separadamente |
-| `categoriaId` | Identificador da categoria |
-| `descricao` | Trecho literal da descrição, ignorando a diferença entre maiúsculas e minúsculas |
-| `operadorValor`, `valor`, `valorFinal` | `MENOR` e `MAIOR` usam limites estritos. `IGUAL` compara o valor exato. `ENTRE` exige `valorFinal` e inclui as duas extremidades |
 | `ordenarPor` | `DATA` (padrão), `CATEGORIA`, `DESCRICAO` ou `VALOR`. Categoria usa o nome cadastrado. Nome e descrição são ordenados sem distinguir maiúsculas de minúsculas |
 | `direcao` | `ASC` para crescente ou `DESC` para decrescente. O padrão é `DESC` para data e `ASC` para os demais campos |
 
-Os filtros são combinados entre si. O extrato retorna `itens`, `pagina`, `tamanho`, `totalElementos` e `totalPaginas`. Empates no campo de ordenação são resolvidos pelo ID da transação, na mesma direção.
+O extrato retorna `itens`, `pagina`, `tamanho`, `totalElementos` e `totalPaginas`. Empates no campo de ordenação são resolvidos pelo ID da transação, na mesma direção.
+
+Para filtrar, envie `filtros` no corpo JSON do `POST /api/transacoes/busca`. Envie também paginação e ordenação no corpo quando quiser trocar os padrões. Cada filtro recebe `campo`, `operacao`, `valor` como texto e `negar` opcional, com padrão `false`. O banco aplica todas as condições com `AND`, antes de ordenar e paginar. `negar: true` inverte somente a condição da linha.
+
+| Campo | Operações | Formato do valor |
+| --- | --- | --- |
+| `DATA` | `IGUAL`, `MAIOR`, `MENOR`, `MAIOR_OU_IGUAL`, `MENOR_OU_IGUAL` | Data no formato `AAAA-MM-DD` |
+| `VALOR` | `IGUAL`, `MAIOR`, `MENOR`, `MAIOR_OU_IGUAL`, `MENOR_OU_IGUAL` | Valor com sinal opcional e ponto como separador decimal |
+| `DESCRICAO`, `CATEGORIA` | `IGUAL`, `CONTEM` | Texto sem distinção entre maiúsculas e minúsculas. Categoria compara o nome e `CONTEM` procura um trecho literal |
 
 Todas as rotas exigem sessão. POST, PUT e DELETE também exigem o token CSRF. Dados inválidos retornam `400`, sessão ausente ou expirada retorna `401` e token CSRF ausente ou inválido em sessão autenticada retorna `403`. Consultar, editar ou excluir uma transação inexistente ou de outra conta retorna `404`. Criar ou editar com uma categoria inexistente ou de outra conta também retorna `404`.
 
 ```bash
-curl -G http://localhost:8080/api/transacoes -b cookies.txt \
-  --data-urlencode 'dataInicio=2026-11-01' \
-  --data-urlencode 'descricao=mercado' \
-  --data-urlencode 'operadorValor=MENOR' \
-  --data-urlencode 'valor=0' \
-  --data-urlencode 'ordenarPor=CATEGORIA' \
-  --data-urlencode 'direcao=ASC'
+curl http://localhost:8080/api/transacoes/busca -b cookies.txt \
+  -H "X-CSRF-TOKEN: $token_csrf" -H 'Content-Type: application/json' \
+  -d '{"filtros":[
+    {"campo":"DATA","operacao":"MAIOR_OU_IGUAL","valor":"2026-11-01"},
+    {"campo":"CATEGORIA","operacao":"CONTEM","valor":"mercado"},
+    {"campo":"VALOR","operacao":"MAIOR_OU_IGUAL","valor":"0","negar":true}
+  ]}'
 ```
 
 ## API de usuários

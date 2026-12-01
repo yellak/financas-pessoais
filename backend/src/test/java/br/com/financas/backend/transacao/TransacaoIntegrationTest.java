@@ -130,21 +130,43 @@ class TransacaoIntegrationTest {
         requisitar(get(EXTRATO).param("tamanho", "1").param("pagina", "1"), ana).andExpect(status().isOk())
                 .andExpect(jsonPath("$.itens[0].id").value(fim)).andExpect(jsonPath("$.totalElementos").value(4));
 
-        requisitar(get(EXTRATO).param("dataInicio", "2026-11-04").param("dataFim", "2026-11-05")
-                        .param("categoriaId", Long.toString(mercado)).param("descricao", "MeRcAdO")
-                        .param("operadorValor", "ENTRE").param("valor", "-40").param("valorFinal", "-20"), ana)
+        buscar(ana, """
+                {"pagina":1,"tamanho":1,"filtros":[
+                  {"campo":"DATA","operacao":"MAIOR_OU_IGUAL","valor":"2026-11-04"},
+                  {"campo":"DATA","operacao":"MENOR_OU_IGUAL","valor":"2026-11-05"},
+                  {"campo":"CATEGORIA","operacao":"IGUAL","valor":"MeRcAdO"},
+                  {"campo":"DESCRICAO","operacao":"CONTEM","valor":"MeRcAdO"},
+                  {"campo":"VALOR","operacao":"MAIOR_OU_IGUAL","valor":"-40"},
+                  {"campo":"VALOR","operacao":"MENOR_OU_IGUAL","valor":"-20"}
+                ]}
+                """)
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(2))
-                .andExpect(jsonPath("$.itens[0].id").value(fim)).andExpect(jsonPath("$.itens[1].id").value(inicio));
-        requisitar(get(EXTRATO).param("descricao", " 10%_"), ana).andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens[0].id").value(inicio));
+        buscar(ana, """
+                {"filtros":[
+                  {"campo":"DESCRICAO","operacao":"CONTEM","valor":" 10%_"},
+                  {"campo":"CATEGORIA","operacao":"CONTEM","valor":"TrAB","negar":true},
+                  {"campo":"VALOR","operacao":"MENOR","valor":"-20"}
+                ]}
+                """).andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElementos").value(1)).andExpect(jsonPath("$.itens[0].id").value(inicio));
-        requisitar(get(EXTRATO).param("operadorValor", "MENOR").param("valor", "-20"), ana)
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(2));
-        requisitar(get(EXTRATO).param("operadorValor", "MAIOR").param("valor", "-20"), ana)
-                .andExpect(status().isOk()).andExpect(jsonPath("$.itens[0].id").value(receita))
-                .andExpect(jsonPath("$.totalElementos").value(1));
-        requisitar(get(EXTRATO).param("operadorValor", "IGUAL").param("valor", "-20.00"), ana)
+        buscar(ana, """
+                {"filtros":[
+                  {"campo":"VALOR","operacao":"MAIOR","valor":"0","negar":true},
+                  {"campo":"VALOR","operacao":"IGUAL","valor":"-20.00"},
+                  {"campo":"DESCRICAO","operacao":"IGUAL","valor":"compra MERCADO 10AB"}
+                ]}
+                """)
                 .andExpect(status().isOk()).andExpect(jsonPath("$.itens[0].id").value(fim))
                 .andExpect(jsonPath("$.totalElementos").value(1));
+        buscar(ana, """
+                {"filtros":[
+                  {"campo":"DATA","operacao":"MAIOR","valor":"2026-11-04"},
+                  {"campo":"CATEGORIA","operacao":"CONTEM","valor":"CADO"},
+                  {"campo":"DESCRICAO","operacao":"CONTEM","valor":"10%_","negar":true}
+                ]}
+                """).andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(1))
+                .andExpect(jsonPath("$.itens[0].id").value(fim));
     }
 
     @Test
@@ -165,10 +187,16 @@ class TransacaoIntegrationTest {
         assertThat(ordenar(ana, "VALOR", "ASC")).containsExactly(terceira, segunda, primeira);
         assertThat(ordenar(ana, "VALOR", "DESC")).containsExactly(primeira, segunda, terceira);
 
-        requisitar(get(EXTRATO).param("ordenarPor", "CATEGORIA").param("descricao", "COMPRA")
-                        .param("pagina", "1").param("tamanho", "1"), ana)
+        buscar(ana, """
+                {"ordenarPor":"CATEGORIA","pagina":1,"tamanho":1,
+                 "filtros":[{"campo":"CATEGORIA","operacao":"CONTEM","valor":"a"}]}
+                """)
                 .andExpect(status().isOk()).andExpect(jsonPath("$.itens[0].id").value(terceira))
-                .andExpect(jsonPath("$.totalElementos").value(3));
+                .andExpect(jsonPath("$.totalElementos").value(2));
+    }
+
+    private ResultActions buscar(Conta conta, String corpo) throws Exception {
+        return requisitar(post(EXTRATO + "/busca").contentType(APPLICATION_JSON).content(corpo), conta);
     }
 
     @Test

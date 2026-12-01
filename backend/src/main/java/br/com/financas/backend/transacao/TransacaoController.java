@@ -29,8 +29,14 @@ public class TransacaoController {
 
     @GetMapping
     public PaginaTransacoesResponse listar(@AuthenticationPrincipal UsuarioAutenticado usuario,
-            @Valid @ModelAttribute FiltroTransacoes filtro) {
-        return service.listar(usuario.id(), filtro);
+            @Valid @ModelAttribute ConsultaTransacoes consulta) {
+        return service.listar(usuario.id(), consulta);
+    }
+
+    @PostMapping("/busca")
+    public PaginaTransacoesResponse buscar(@AuthenticationPrincipal UsuarioAutenticado usuario,
+            @Valid @RequestBody ConsultaTransacoes consulta) {
+        return service.listar(usuario.id(), consulta);
     }
 
     @GetMapping("/{id}")

@@ -3,9 +3,15 @@ import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
 import AppModal from '../components/AppModal.vue'
+import FiltrosTransacoes from '../components/FiltrosTransacoes.vue'
 import { categoriasApi, type Categoria } from '../services/categorias'
 import { ErroApi } from '../services/http'
-import { transacoesApi, type PaginaTransacoes, type Transacao } from '../services/transacoes'
+import {
+  transacoesApi,
+  type FiltroTransacao,
+  type PaginaTransacoes,
+  type Transacao,
+} from '../services/transacoes'
 
 type ModoModal = 'criar' | 'editar' | 'visualizar'
 const sinaisDoValor = /[+＋−－-]/gu
@@ -13,6 +19,7 @@ const sinaisDoValor = /[+＋−－-]/gu
 const { t, locale } = useI18n()
 const router = useRouter()
 const extrato = ref<PaginaTransacoes | null>(null)
+const filtrosAplicados = ref<FiltroTransacao[]>([])
 const categorias = ref<Categoria[]>([])
 const carregando = ref(true)
 const carregandoDetalhe = ref(false)
@@ -71,20 +78,28 @@ async function carregar(pagina = paginaAtual.value, atualizarCategorias = false)
   erro.value = ''
   falhaCarregamento.value = false
   confirmarExclusaoId.value = null
+  const filtros = filtrosAplicados.value
   try {
     const [resultado, categoriasAtuais] = await Promise.all([
-      transacoesApi.listar(pagina),
+      transacoesApi.listar(pagina, filtros),
       atualizarCategorias ? categoriasApi.listar() : categorias.value,
     ])
     categorias.value = categoriasAtuais
     const ultimaPagina = Math.max(0, resultado.totalPaginas - 1)
-    extrato.value = pagina > ultimaPagina ? await transacoesApi.listar(ultimaPagina) : resultado
+    extrato.value =
+      pagina > ultimaPagina ? await transacoesApi.listar(ultimaPagina, filtros) : resultado
   } catch (falha) {
     erro.value = await mensagemErro(falha)
     falhaCarregamento.value = true
   } finally {
     carregando.value = false
   }
+}
+
+function aplicarFiltros(filtros: FiltroTransacao[]) {
+  if (ocupado.value) return
+  filtrosAplicados.value = filtros
+  return carregar(0)
 }
 
 async function abrirModal(modo: ModoModal, id?: number) {
@@ -260,6 +275,12 @@ onMounted(() => carregar(0, true))
         </button>
       </div>
 
+      <FiltrosTransacoes
+        :ocupado="ocupado"
+        :tem-filtros-aplicados="filtrosAplicados.length > 0"
+        @aplicar="aplicarFiltros"
+      />
+
       <div v-if="carregando" class="empty-state" role="status">
         {{ t('transacoes.carregando') }}
       </div>
@@ -267,7 +288,15 @@ onMounted(() => carregar(0, true))
         <h3>{{ t('transacoes.falhaCarregamento') }}</h3>
       </div>
       <div v-else-if="!extrato?.itens.length" class="empty-state">
-        <h3>{{ t('transacoes.listaVazia') }}</h3>
+        <h3>
+          {{
+            t(
+              filtrosAplicados.length
+                ? 'transacoes.filtros.semResultados'
+                : 'transacoes.listaVazia',
+            )
+          }}
+        </h3>
       </div>
       <ul v-else class="transaction-list">
         <li v-for="transacao in extrato.itens" :key="transacao.id" class="transaction-item">

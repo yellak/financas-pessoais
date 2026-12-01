@@ -1,10 +1,14 @@
 package br.com.financas.backend.transacao;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
 import br.com.financas.backend.categoria.CategoriaNaoEncontradaException;
 import br.com.financas.backend.categoria.CategoriaRepository;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Predicate;
 import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.query.criteria.HibernateCriteriaBuilder;
@@ -34,16 +38,16 @@ public class TransacaoService {
         this.categorias = categorias;
     }
 
-    public PaginaTransacoesResponse listar(Long usuarioId, FiltroTransacoes filtro) {
-        var direcao = filtro.direcao();
-        var ordem = switch (filtro.ordenarPor()) {
+    public PaginaTransacoesResponse listar(Long usuarioId, ConsultaTransacoes consulta) {
+        var direcao = consulta.direcao();
+        var ordem = switch (consulta.ordenarPor()) {
             case DATA -> new Sort.Order(direcao, "data");
             case CATEGORIA -> new Sort.Order(direcao, "categoria.nome").ignoreCase();
             case DESCRICAO -> new Sort.Order(direcao, "descricao").ignoreCase();
             case VALOR -> new Sort.Order(direcao, "valor");
         };
-        var pagina = PageRequest.of(filtro.pagina(), filtro.tamanho(), Sort.by(ordem, new Sort.Order(direcao, "id")));
-        return PaginaTransacoesResponse.de(repository.findAll(filtrar(usuarioId, filtro), pagina));
+        var pagina = PageRequest.of(consulta.pagina(), consulta.tamanho(), Sort.by(ordem, new Sort.Order(direcao, "id")));
+        return PaginaTransacoesResponse.de(repository.findAll(filtrar(usuarioId, consulta.filtros()), pagina));
     }
 
     public TransacaoResponse buscar(Long usuarioId, Long id) {
@@ -112,33 +116,39 @@ public class TransacaoService {
         });
     }
 
-    private Specification<Transacao> filtrar(Long usuarioId, FiltroTransacoes filtro) {
+    private Specification<Transacao> filtrar(Long usuarioId, List<FiltroTransacao> filtros) {
         return (transacao, consulta, criterios) -> {
             List<Predicate> condicoes = new ArrayList<>();
             condicoes.add(criterios.equal(transacao.get("usuarioId"), usuarioId));
-            if (filtro.dataInicio() != null) {
-                condicoes.add(criterios.greaterThanOrEqualTo(transacao.get("data"), filtro.dataInicio()));
-            }
-            if (filtro.dataFim() != null) {
-                condicoes.add(criterios.lessThanOrEqualTo(transacao.get("data"), filtro.dataFim()));
-            }
-            if (filtro.categoriaId() != null) {
-                condicoes.add(criterios.equal(transacao.get("categoriaId"), filtro.categoriaId()));
-            }
-            if (filtro.descricao() != null) {
-                var descricao = criterios.lower(transacao.get("descricao"));
-                var trecho = criterios.lower(((HibernateCriteriaBuilder) criterios).value(filtro.descricao()));
-                condicoes.add(criterios.gt(criterios.locate(descricao, trecho), 0));
-            }
-            if (filtro.operadorValor() != null) {
-                condicoes.add(switch (filtro.operadorValor()) {
-                    case MENOR -> criterios.lessThan(transacao.get("valor"), filtro.valor());
-                    case MAIOR -> criterios.greaterThan(transacao.get("valor"), filtro.valor());
-                    case IGUAL -> criterios.equal(transacao.get("valor"), filtro.valor());
-                    case ENTRE -> criterios.between(transacao.get("valor"), filtro.valor(), filtro.valorFinal());
-                });
+            for (var filtro : filtros) {
+                var condicao = switch (filtro.campo()) {
+                    case DATA -> comparar(criterios, transacao.get("data"), filtro.operacao(), LocalDate.parse(filtro.valor()));
+                    case VALOR -> comparar(criterios, transacao.get("valor"), filtro.operacao(), new BigDecimal(filtro.valor()));
+                    case DESCRICAO -> compararTexto((HibernateCriteriaBuilder) criterios, transacao.get("descricao"), filtro);
+                    case CATEGORIA -> compararTexto((HibernateCriteriaBuilder) criterios, transacao.get("categoria").get("nome"), filtro);
+                };
+                condicoes.add(filtro.negar() ? condicao.not() : condicao);
             }
             return criterios.and(condicoes.toArray(Predicate[]::new));
         };
+    }
+
+    private <T extends Comparable<? super T>> Predicate comparar(CriteriaBuilder criterios, Expression<T> campo,
+            FiltroTransacao.Operacao operacao, T valor) {
+        return switch (operacao) {
+            case IGUAL -> criterios.equal(campo, valor);
+            case MAIOR -> criterios.greaterThan(campo, valor);
+            case MENOR -> criterios.lessThan(campo, valor);
+            case MAIOR_OU_IGUAL -> criterios.greaterThanOrEqualTo(campo, valor);
+            case MENOR_OU_IGUAL -> criterios.lessThanOrEqualTo(campo, valor);
+            case CONTEM -> throw new IllegalArgumentException();
+        };
+    }
+
+    private Predicate compararTexto(HibernateCriteriaBuilder criterios, Expression<String> campo, FiltroTransacao filtro) {
+        var texto = criterios.lower(campo);
+        var valor = criterios.lower(criterios.value(filtro.valor()));
+        return filtro.operacao() == FiltroTransacao.Operacao.CONTEM
+                ? criterios.gt(criterios.locate(texto, valor), 0) : criterios.equal(texto, valor);
     }
 }

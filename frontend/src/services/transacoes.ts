@@ -21,13 +21,33 @@ export interface PaginaTransacoes {
   totalPaginas: number
 }
 
+export type CampoFiltroTransacao = 'DATA' | 'DESCRICAO' | 'CATEGORIA' | 'VALOR'
+export type OperacaoFiltroTransacao =
+  'IGUAL' | 'CONTEM' | 'MAIOR' | 'MENOR' | 'MAIOR_OU_IGUAL' | 'MENOR_OU_IGUAL'
+
+export interface FiltroTransacao {
+  campo: CampoFiltroTransacao
+  negar: boolean
+  operacao: OperacaoFiltroTransacao
+  valor: string
+}
+
 const rota = '/api/transacoes'
+const ordemExtrato = { ordenarPor: 'DATA', direcao: 'DESC' }
 
 export const transacoesApi = {
-  listar: (pagina: number) =>
-    requisitar<PaginaTransacoes>('transacoes.listar', rota, {
-      parametros: { pagina: String(pagina), ordenarPor: 'DATA', direcao: 'DESC' },
-    }),
+  async listar(pagina: number, filtros: FiltroTransacao[] = []) {
+    if (!filtros.length) {
+      return requisitar<PaginaTransacoes>('transacoes.listar', rota, {
+        parametros: { pagina: String(pagina), ...ordemExtrato },
+      })
+    }
+    return requisitar<PaginaTransacoes>('transacoes.listar', `${rota}/busca`, {
+      method: 'POST',
+      headers: await cabecalhoCsrf(),
+      body: JSON.stringify({ pagina, ...ordemExtrato, filtros }),
+    })
+  },
   buscar: (id: number) => requisitar<Transacao>('transacoes.buscar', `${rota}/${id}`),
   criar: async (dados: TransacaoInput) =>
     requisitar<Transacao>('transacoes.criar', rota, {

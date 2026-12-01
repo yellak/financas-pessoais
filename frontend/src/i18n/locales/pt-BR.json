@@ -139,6 +139,36 @@
       "proxima": "Próxima",
       "pagina": "Página {atual} de {total}"
     },
+    "filtros": {
+      "titulo": "Filtros",
+      "adicionar": "Adicionar filtro",
+      "remover": "Remover",
+      "removerLinha": "Remover filtro {numero}",
+      "rotuloLinha": "Filtro {numero}",
+      "campo": "Campo",
+      "negar": "Negar",
+      "operacao": "Operação",
+      "valor": "Valor",
+      "conjuncao": "E",
+      "aplicar": "Aplicar filtros",
+      "valorObrigatorio": "Preencha o valor do filtro.",
+      "numeroInvalido": "Informe um número com até 17 dígitos inteiros e duas casas decimais.",
+      "semResultados": "Nenhuma transação atende aos filtros",
+      "campos": {
+        "DATA": "Data",
+        "DESCRICAO": "Descrição",
+        "CATEGORIA": "Categoria (nome)",
+        "VALOR": "Valor"
+      },
+      "operacoes": {
+        "IGUAL": "Igual",
+        "CONTEM": "Contém",
+        "MAIOR": "Maior que",
+        "MENOR": "Menor que",
+        "MAIOR_OU_IGUAL": "Maior ou igual",
+        "MENOR_OU_IGUAL": "Menor ou igual"
+      }
+    },
     "formulario": {
       "valorExemplo": "125,90",
       "orientacaoValor": "Use o botão de sinal para alternar entre despesa e receita.",
