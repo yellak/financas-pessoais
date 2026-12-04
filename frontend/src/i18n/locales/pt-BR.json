@@ -205,5 +205,57 @@
       "atualizada": "Transação atualizada com sucesso.",
       "excluida": "Transação excluída com sucesso."
     }
+  },
+  "previsoes": {
+    "titulo": "Previsão de Gastos",
+    "tituloPagina": "Previsão de Gastos · Finanças pessoais",
+    "subtitulo": "Liste possíveis gastos e acompanhe os valores estimados por categoria.",
+    "novoGasto": "Novo gasto previsto",
+    "editarGasto": "Editar gasto previsto",
+    "lista": "Gastos previstos",
+    "carregando": "Carregando gastos previstos…",
+    "tentarNovamente": "Tentar novamente",
+    "listaVazia": "Nenhum gasto previsto cadastrado",
+    "tipoGasto": "Tipo de gasto",
+    "categoria": "Categoria",
+    "valor": "Valor estimado",
+    "acoes": "Ações",
+    "totalEstimado": "Total estimado",
+    "verTotais": "Ver totais",
+    "totaisPorCategoria": "Totais por categoria",
+    "editarDescricao": "Editar {descricao}",
+    "excluirDescricao": "Excluir {descricao}",
+    "exclusao": {
+      "titulo": "Excluir gasto previsto",
+      "aviso": "Excluir “{descricao}”? Esta ação é definitiva.",
+      "confirmar": "Confirmar exclusão",
+      "excluindo": "Excluindo…"
+    },
+    "zeramento": {
+      "acao": "Zerar valores",
+      "titulo": "Zerar todos os valores",
+      "aviso": "Todos os valores estimados ficarão em {valor}. Os gastos e suas categorias serão mantidos.",
+      "zerando": "Zerando valores…"
+    },
+    "formulario": {
+      "carregando": "Carregando dados do gasto previsto…",
+      "tipoExemplo": "Ex.: Gasolina",
+      "valorExemplo": "175,00",
+      "valorAjuda": "Use até duas casas decimais. Você pode informar zero.",
+      "selecionarCategoria": "Selecione uma categoria",
+      "categoriaInativa": "{nome} (inativa)",
+      "semCategorias": "Cadastre uma categoria para adicionar um gasto previsto.",
+      "abrirCategorias": "Ir para Categorias",
+      "cadastrar": "Cadastrar gasto",
+      "descricaoObrigatoria": "Informe o tipo de gasto.",
+      "categoriaObrigatoria": "Selecione uma categoria.",
+      "valorInvalido": "Informe um valor maior ou igual a zero, com até 17 dígitos inteiros e duas casas decimais."
+    },
+    "sucesso": {
+      "criado": "Gasto previsto cadastrado.",
+      "atualizado": "Gasto previsto atualizado.",
+      "excluido": "Gasto previsto excluído.",
+      "zerados": "Todos os valores estimados foram zerados."
+    }
   }
 }

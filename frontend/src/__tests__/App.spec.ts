@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '../App.vue'
 import CategoriasView from '../views/CategoriasView.vue'
+import PrevisoesGastosView from '../views/PrevisoesGastosView.vue'
 import TransacoesView from '../views/TransacoesView.vue'
 import { inicializarTema } from '../theme'
 import { i18n } from '@/i18n'
@@ -17,7 +18,9 @@ async function montar(caminho = '/') {
         Response.json(
           rota.startsWith('/api/transacoes')
             ? { itens: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 }
-            : [],
+            : rota === '/api/previsoes-gastos'
+              ? { itens: [], totalEstimado: '0.00', totaisPorCategoria: [] }
+              : [],
         ),
       ),
     ),
@@ -28,6 +31,7 @@ async function montar(caminho = '/') {
       { path: '/', redirect: '/transacoes' },
       { path: '/categorias', component: CategoriasView },
       { path: '/transacoes', component: TransacoesView },
+      { path: '/previsoes-gastos', component: PrevisoesGastosView },
     ],
   })
   await router.push(caminho)
@@ -130,12 +134,12 @@ describe('App', () => {
     expect(atualizar.element).toBe(document.activeElement)
   })
 
-  it('lista Categorias e Transações antes da opção Tema e expande as escolhas', async () => {
+  it('lista as telas antes da opção Tema e expande as escolhas', async () => {
     const pagina = await montar()
     await pagina.get('[aria-label="Menu principal"]').trigger('click')
 
     const opcoes = pagina.findAll('nav > ul > li').map((item) => item.get('a, button').text())
-    expect(opcoes).toEqual(['Categorias', 'Transações', 'Tema'])
+    expect(opcoes).toEqual(['Categorias', 'Transações', 'Previsão de Gastos', 'Tema'])
     expect(pagina.find('fieldset').exists()).toBe(false)
     const tema = pagina.get('nav button')
     await tema.trigger('click')
@@ -153,6 +157,16 @@ describe('App', () => {
     await tema.trigger('click')
     expect(pagina.find('fieldset').exists()).toBe(false)
     expect(pagina.find('nav').exists()).toBe(true)
+  })
+
+  it('abre a previsão de gastos pelo menu principal', async () => {
+    const pagina = await montar()
+    await pagina.get('[aria-label="Menu principal"]').trigger('click')
+    await pagina.get('nav a[href="/previsoes-gastos"]').trigger('click')
+    await flushPromises()
+
+    expect(pagina.get('h1').text()).toBe('Previsão de Gastos')
+    expect(pagina.find('nav').exists()).toBe(false)
   })
 
   it('aplica e salva o tema escolhido e mantém a seleção ao reabrir o menu', async () => {

@@ -7,6 +7,7 @@ import java.util.Map;
 import br.com.financas.backend.categoria.CategoriaEmUsoException;
 import br.com.financas.backend.categoria.CategoriaNaoEncontradaException;
 import br.com.financas.backend.categoria.NomeCategoriaDuplicadoException;
+import br.com.financas.backend.previsao.PrevisaoGastoNaoEncontradaException;
 import br.com.financas.backend.transacao.TransacaoNaoEncontradaException;
 import br.com.financas.backend.usuario.EmailUsuarioDuplicadoException;
 import br.com.financas.backend.usuario.UsuarioNaoEncontradoException;
@@ -57,6 +58,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(TransacaoNaoEncontradaException.class)
     public ProblemDetail transacaoNaoEncontrada(TransacaoNaoEncontradaException exception, Locale locale) {
         return problema(HttpStatus.NOT_FOUND, "TRANSACAO_NAO_ENCONTRADA", "transacao.naoEncontrada",
+                locale, exception.getId().toString());
+    }
+
+    @ExceptionHandler(PrevisaoGastoNaoEncontradaException.class)
+    public ProblemDetail previsaoNaoEncontrada(PrevisaoGastoNaoEncontradaException exception, Locale locale) {
+        return problema(HttpStatus.NOT_FOUND, "PREVISAO_GASTO_NAO_ENCONTRADA", "previsao.naoEncontrada",
                 locale, exception.getId().toString());
     }
 

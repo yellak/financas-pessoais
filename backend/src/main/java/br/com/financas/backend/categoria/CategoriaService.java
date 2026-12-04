@@ -50,7 +50,8 @@ public class CategoriaService {
             repository.flush();
         } catch (DataIntegrityViolationException exception) {
             if (exception.getCause() instanceof ConstraintViolationException violacao
-                    && "fk_transacoes_categoria_usuario".equals(violacao.getConstraintName())) {
+                    && ("fk_transacoes_categoria_usuario".equals(violacao.getConstraintName())
+                    || "fk_previsoes_gastos_categoria_usuario".equals(violacao.getConstraintName()))) {
                 throw new CategoriaEmUsoException();
             }
             throw exception;
