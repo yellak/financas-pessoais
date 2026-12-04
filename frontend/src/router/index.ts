@@ -3,6 +3,7 @@ import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router
 import { sessaoApi } from '@/services/sessao'
 import CategoriasView from '../views/CategoriasView.vue'
 import LoginView from '../views/LoginView.vue'
+import PrevisoesGastosView from '../views/PrevisoesGastosView.vue'
 import TransacoesView from '../views/TransacoesView.vue'
 
 const router = createRouter({
@@ -23,6 +24,12 @@ const router = createRouter({
       name: 'transacoes',
       component: TransacoesView,
       meta: { requerSessao: true, tituloPagina: 'transacoes.tituloPagina' },
+    },
+    {
+      path: '/previsoes-gastos',
+      name: 'previsoes-gastos',
+      component: PrevisoesGastosView,
+      meta: { requerSessao: true, tituloPagina: 'previsoes.tituloPagina' },
     },
   ],
 })

@@ -94,7 +94,9 @@ npm run dev
 
 Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`. A página inicial abre `/transacoes` quando há uma sessão válida e redireciona para `/login` quando é preciso entrar. Na tela de acesso, use **Criar conta** para cadastrar e-mail e senha. Depois do cadastro, digite a senha para entrar. Use **Sair** no cabeçalho para encerrar a sessão. O proxy de desenvolvimento encaminha `/api` para `http://localhost:8080`.
 
-A navegação fica no botão de três pontos no canto direito do cabeçalho, com “Categorias”, “Transações” e “Tema”. A opção “Tema” expande as escolhas Azul bebê e Verde e indica a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
+A navegação fica no botão de três pontos no canto direito do cabeçalho, com “Categorias”, “Transações”, “Previsão de Gastos” e “Tema”. A opção “Tema” expande as escolhas Azul bebê e Verde e indica a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
+
+Em **Previsão de Gastos**, adicione valores estimados para os gastos que quiser acompanhar. **Ver totais** abre o total geral e os totais por categoria. **Zerar valores** pede confirmação e mantém os gastos cadastrados com valor zero.
 
 A interface lista as categorias e abre janelas modais para cadastrar, editar ou visualizar os detalhes. Os formulários permitem ativar/desativar categorias e exibem os erros dentro da janela; ao salvar com sucesso, a janela fecha e a lista é atualizada. As janelas podem ser fechadas pelo botão de fechar, por Cancelar ou pela tecla Esc, e ficam bloqueadas durante o salvamento. A exclusão continua exigindo confirmação na lista. Há estados de lista vazia, carregamento, sucesso, erros de validação e falhas de conexão.
 
@@ -293,7 +295,7 @@ Corpo de criação e atualização:
 - `nome` é obrigatório, tem no máximo 100 caracteres e recebe remoção de espaços nas extremidades. Nomes são únicos por conta sem distinguir maiúsculas de minúsculas. `Mercado` e `mercado` conflitam na mesma conta, inclusive se a categoria estiver inativa.
 - `descricao` é opcional, tem no máximo 500 caracteres e fica `null` quando vazia.
 - `ativa` tem padrão `true` quando omitida ou `null`, tanto no POST quanto no PUT. Envie `false` explicitamente para manter uma categoria inativa em uma atualização.
-- PUT substitui os campos da categoria. DELETE faz exclusão definitiva e retorna `409` com código `CATEGORIA_EM_USO` se houver transações vinculadas.
+- PUT substitui os campos da categoria. DELETE faz exclusão definitiva e retorna `409` com código `CATEGORIA_EM_USO` se houver transações ou previsões de gastos vinculadas.
 - Entradas inválidas retornam `400`, sessão ausente ou expirada `401`, token CSRF inválido ou ausente em sessão autenticada `403`, categoria inexistente ou de outra conta `404` e nome duplicado `409`. Erros usam Problem Details com `title` e `detail` traduzidos, `codigo` estável e `erros` por campo quando aplicável.
 
 Exemplo com o cookie da sessão em `cookies.txt` e o token CSRF atualizado em `token_csrf`.
@@ -364,6 +366,35 @@ curl http://localhost:8080/api/transacoes/busca -b cookies.txt \
   ]}'
 ```
 
+## API de previsão de gastos
+
+Cada conta tem uma lista de gastos previstos que pode ser reutilizada para qualquer período. Todas as rotas exigem [sessão](#sessão-do-aplicativo). POST, PUT e DELETE exigem também o token CSRF.
+
+| Método | Endpoint | Resposta de sucesso |
+| --- | --- | --- |
+| GET | `/api/previsoes-gastos` | `200`, itens e totais da própria conta |
+| GET | `/api/previsoes-gastos/{id}` | `200`, item da própria conta |
+| POST | `/api/previsoes-gastos` | `201`, item criado e cabeçalho `Location` |
+| PUT | `/api/previsoes-gastos/{id}` | `200`, item atualizado |
+| DELETE | `/api/previsoes-gastos/{id}` | `204`, item excluído |
+| POST | `/api/previsoes-gastos/zerar-valores` | `204`, valores da conta zerados em uma operação |
+
+Para criar ou atualizar um item, envie os três campos abaixo. A descrição é obrigatória e tem até 500 caracteres. A categoria precisa pertencer à conta da sessão. O valor pode ser zero e aceita até 17 dígitos inteiros e duas casas decimais.
+
+```json
+{
+  "descricao": "Gasolina",
+  "categoriaId": 2,
+  "valorEstimado": "175.00"
+}
+```
+
+A consulta retorna `itens`, `totalEstimado` e `totaisPorCategoria`. Cada item inclui `id`, `descricao`, `categoriaId`, `categoriaNome` e `valorEstimado`. Cada total por categoria inclui `categoriaId`, `nome` e `totalEstimado`. Os itens saem em ordem crescente de ID e os totais por categoria em ordem decrescente de valor, com desempate pelo ID da categoria. Todos os valores monetários da resposta são textos decimais com duas casas.
+
+O zeramento dispensa corpo de requisição e preserva os itens, suas descrições e categorias. A consulta continua incluindo as categorias dos itens zerados. Para uma conta com a lista vazia, a consulta retorna duas listas vazias e total `"0.00"`, e o zeramento retorna `204`.
+
+Dados inválidos retornam `400` com os códigos `DADOS_INVALIDOS` ou `REQUISICAO_INVALIDA`. Previsões e categorias inexistentes ou de outra conta retornam `404` com `PREVISAO_GASTO_NAO_ENCONTRADA` ou `CATEGORIA_NAO_ENCONTRADA`, respectivamente.
+
 ## API de usuários
 
 | Método | Endpoint | Resposta de sucesso |
@@ -371,7 +402,7 @@ curl http://localhost:8080/api/transacoes/busca -b cookies.txt \
 | POST | `/api/usuarios` | `201`, conta criada e cabeçalho `Location` |
 | GET | `/api/usuarios/{id}` | `200`, dados da própria conta |
 | PUT | `/api/usuarios/{id}` | `200`, dados atualizados da própria conta |
-| DELETE | `/api/usuarios/{id}` | `204`, conta, categorias e transações excluídas definitivamente |
+| DELETE | `/api/usuarios/{id}` | `204`, conta, categorias, transações e previsões de gastos excluídas definitivamente |
 | GET | `/api/usuarios/csrf` | `200`, token CSRF para a atualização e a exclusão |
 
 Envie `email` e `senha` em JSON no cadastro. Na atualização, envie `email` e inclua `senha` para trocá-la. Se a senha for omitida ou `null`, a senha atual permanece válida. Senhas novas devem ter entre 8 e 128 caracteres e incluir pelo menos uma letra maiúscula, um número e um símbolo. O e-mail é único sem distinguir maiúsculas de minúsculas, inclusive no banco. As respostas de conta contêm `id`, `email` e `criadoEm`. A senha é armazenada como hash Argon2id.
@@ -389,7 +420,7 @@ Erros usam Problem Details. Dados inválidos retornam `400`, credenciais ausente
 | GET | `/api/sessao` | `200`, dados da conta autenticada |
 | DELETE | `/api/sessao` | `204`, sessão encerrada |
 
-O `POST` recebe `email` e `senha` como `application/x-www-form-urlencoded`. Para entrar, sair ou gravar categorias e transações, preserve o cookie de sessão `JSESSIONID` recebido pelo cliente e envie o `token` de `/api/sessao/csrf` no cabeçalho indicado por `headerName`. Faça uma nova consulta de CSRF após entrar. A API retorna `401` para credenciais inválidas ou consulta sem sessão válida e `403` para token CSRF ausente ou inválido nas operações de sessão.
+O `POST` recebe `email` e `senha` como `application/x-www-form-urlencoded`. Para entrar, sair ou gravar categorias, transações e previsões de gastos, preserve o cookie de sessão `JSESSIONID` recebido pelo cliente e envie o `token` de `/api/sessao/csrf` no cabeçalho indicado por `headerName`. Faça uma nova consulta de CSRF após entrar. A API retorna `401` para credenciais inválidas ou consulta sem sessão válida e `403` para token CSRF ausente ou inválido nas operações de sessão.
 
 ## Testes e builds
 
@@ -408,10 +439,12 @@ Os testes de service verificam as regras de negócio; os de controller verificam
 
 `TransacaoIntegrationTest` verifica gravação, isolamento entre contas, paginação, filtros e integridade dos vínculos com PostgreSQL 18 via Testcontainers.
 
+`PrevisaoGastoIntegrationTest` verifica a API de previsões de gastos, os totais por categoria, o zeramento por conta e as restrições do banco.
+
 Sem acesso ao Docker, os testes de integração são marcados como **pulados**, enquanto os demais continuam executando. Para executar apenas a integração com Docker disponível:
 
 ```bash
-./mvnw -Dtest=CategoriaIntegrationTest,UsuarioIntegrationTest,TransacaoIntegrationTest test
+./mvnw -Dtest=CategoriaIntegrationTest,UsuarioIntegrationTest,TransacaoIntegrationTest,PrevisaoGastoIntegrationTest test
 ```
 
 Frontend, a partir de `frontend/`:
@@ -422,8 +455,8 @@ npm run build
 npm run lint
 ```
 
-Os testes usam Vitest e Vue Test Utils, com HTTP simulado, cobrindo o fluxo de acesso e as operações de categorias. O build verifica TypeScript e gera arquivos em `dist/`. O script de lint existente aplica correções automáticas.
+Os testes usam Vitest e Vue Test Utils com HTTP simulado. A suíte cobre o fluxo de acesso e as operações de categorias, transações e previsões de gastos. O build verifica TypeScript e gera arquivos em `dist/`. O script de lint existente aplica correções automáticas.
 
-O proxy Vite é uma configuração de desenvolvimento. Ao hospedar `dist/`, configure o servidor para encaminhar `/api` ao backend na mesma origem e servir `index.html` para rotas do Vue Router, como `/login`, `/categorias` e `/transacoes`.
+O proxy Vite é uma configuração de desenvolvimento. Ao hospedar `dist/`, configure o servidor para encaminhar `/api` ao backend na mesma origem e servir `index.html` para rotas do Vue Router, como `/login`, `/categorias`, `/transacoes` e `/previsoes-gastos`.
 
 Se aparecer `Non-resolvable parent POM` junto de `maven.logusinfo.com.br: Name or service not known`, o Maven está tentando acessar um espelho corporativo cujo domínio não foi encontrado. Confirme que o comando foi executado dentro de `backend/`, usando a configuração `.mvn/` deste projeto. No IntelliJ, caso a importação Maven ignore `maven.config`, selecione `backend/.mvn/settings.xml` como arquivo de configurações do Maven deste projeto e recarregue-o.
