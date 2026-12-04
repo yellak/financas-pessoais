@@ -94,9 +94,11 @@ npm run dev
 
 Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`. A página inicial abre `/transacoes` quando há uma sessão válida e redireciona para `/login` quando é preciso entrar. Na tela de acesso, use **Criar conta** para cadastrar e-mail e senha. Depois do cadastro, digite a senha para entrar. Use **Sair** no cabeçalho para encerrar a sessão. O proxy de desenvolvimento encaminha `/api` para `http://localhost:8080`.
 
-A navegação fica no botão de três pontos no canto direito do cabeçalho, com “Categorias”, “Transações”, “Previsão de Gastos” e “Tema”. A opção “Tema” expande as escolhas Azul bebê e Verde e indica a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
+A navegação fica no botão de três pontos no canto direito do cabeçalho, com “Categorias”, “Transações”, “Previsão de Gastos”, “Orçamento Mensal” e “Tema”. A opção “Tema” expande as escolhas Azul bebê e Verde e indica a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
 
 Em **Previsão de Gastos**, adicione valores estimados para os gastos que quiser acompanhar. **Ver totais** abre o total geral e os totais por categoria. **Zerar valores** pede confirmação e mantém os gastos cadastrados com valor zero.
+
+Em **Orçamento Mensal**, use **Novo orçamento** para escolher um mês, inclusive futuro. Selecione um orçamento para ver os totais e cadastrar ou editar entradas e despesas. Em uma despesa do tipo **Parcela**, o valor e a porcentagem são calculados conforme o campo editado. Em **Lista de valores**, adicione ou remova itens e acompanhe a soma antes de salvar.
 
 A interface lista as categorias e abre janelas modais para cadastrar, editar ou visualizar os detalhes. Os formulários permitem ativar/desativar categorias e exibem os erros dentro da janela; ao salvar com sucesso, a janela fecha e a lista é atualizada. As janelas podem ser fechadas pelo botão de fechar, por Cancelar ou pela tecla Esc, e ficam bloqueadas durante o salvamento. A exclusão continua exigindo confirmação na lista. Há estados de lista vazia, carregamento, sucesso, erros de validação e falhas de conexão.
 
@@ -395,6 +397,35 @@ O zeramento dispensa corpo de requisição e preserva os itens, suas descriçõe
 
 Dados inválidos retornam `400` com os códigos `DADOS_INVALIDOS` ou `REQUISICAO_INVALIDA`. Previsões e categorias inexistentes ou de outra conta retornam `404` com `PREVISAO_GASTO_NAO_ENCONTRADA` ou `CATEGORIA_NAO_ENCONTRADA`, respectivamente.
 
+## API de Orçamento Mensal
+
+Cada conta pode cadastrar um orçamento por competência, incluindo meses futuros. A API usa `AAAA-MM` e o PostgreSQL guarda o primeiro dia do mês em uma coluna `DATE`. As rotas exigem [sessão](#sessão-do-aplicativo), e as operações de escrita também exigem o token CSRF.
+
+| Método | Endpoint | Resposta de sucesso |
+| --- | --- | --- |
+| GET | `/api/orcamentos-mensais` | `200`, resumos do mês mais recente ao mais antigo. Aceita `?ano=2027` |
+| POST | `/api/orcamentos-mensais` | `201`, orçamento criado e cabeçalho `Location` |
+| GET | `/api/orcamentos-mensais/{id}` | `200`, orçamento com as listas de entradas e despesas |
+| DELETE | `/api/orcamentos-mensais/{id}` | `204`, orçamento e lançamentos excluídos |
+| POST | `/api/orcamentos-mensais/{id}/entradas` ou `/despesas` | `201`, lançamento criado e cabeçalho `Location` |
+| GET, PUT, DELETE | `/api/orcamentos-mensais/{id}/entradas/{itemId}` ou `/despesas/{itemId}` | `200` para consulta ou edição, `204` para exclusão |
+
+Para criar um orçamento, envie `{"competencia":"2027-01"}`. Cada resumo inclui `id`, `competencia`, `totalEntradas`, `totalDespesas` e `saldoPrevisto`. O saldo é a diferença entre os totais, e a consulta de detalhe inclui também `entradas` e `despesas`.
+
+Para criar ou editar uma entrada, envie `categoriaId` e `valor`. Para uma despesa, envie `categoriaId`, `tipo` e os campos indicados abaixo. A categoria deve pertencer à conta da sessão. Cada operação de edição substitui os campos do lançamento.
+
+| Tipo | Campos adicionais |
+| --- | --- |
+| `FIXO` | `valorInformado` |
+| `PARCELA` | Somente `valorInformado` ou `percentualInformado`, de acordo com o último campo editado |
+| `LISTA_VALORES` | `itens`, um array de objetos com `valor` e `comentario` |
+
+Use decimais com ponto, como `"129.90"`. Valores informados aceitam até 17 dígitos inteiros e duas casas decimais. Porcentagens informadas aceitam até 17 dígitos inteiros e seis casas decimais. Os comentários aceitam até 500 caracteres. Uma lista vazia vale zero.
+
+A resposta de despesa inclui o `valor` calculado, o `percentual` quando aplicável e os campos originalmente informados. O valor da parcela baseada em porcentagem é arredondado para centavos. Em uma parcela baseada em valor, a porcentagem é calculada com até seis casas decimais e vem como `null` quando o total de entradas é zero. Os totais e valores da resposta usam textos decimais com duas casas.
+
+Dados inválidos retornam `400`. Orçamentos, lançamentos ou categorias inexistentes ou de outra conta retornam `404`. Cadastrar duas vezes a mesma competência na mesma conta retorna `409` com o código `ORCAMENTO_COMPETENCIA_DUPLICADA`.
+
 ## API de usuários
 
 | Método | Endpoint | Resposta de sucesso |
@@ -402,7 +433,7 @@ Dados inválidos retornam `400` com os códigos `DADOS_INVALIDOS` ou `REQUISICAO
 | POST | `/api/usuarios` | `201`, conta criada e cabeçalho `Location` |
 | GET | `/api/usuarios/{id}` | `200`, dados da própria conta |
 | PUT | `/api/usuarios/{id}` | `200`, dados atualizados da própria conta |
-| DELETE | `/api/usuarios/{id}` | `204`, conta, categorias, transações e previsões de gastos excluídas definitivamente |
+| DELETE | `/api/usuarios/{id}` | `204`, conta e seus dados excluídos definitivamente |
 | GET | `/api/usuarios/csrf` | `200`, token CSRF para a atualização e a exclusão |
 
 Envie `email` e `senha` em JSON no cadastro. Na atualização, envie `email` e inclua `senha` para trocá-la. Se a senha for omitida ou `null`, a senha atual permanece válida. Senhas novas devem ter entre 8 e 128 caracteres e incluir pelo menos uma letra maiúscula, um número e um símbolo. O e-mail é único sem distinguir maiúsculas de minúsculas, inclusive no banco. As respostas de conta contêm `id`, `email` e `criadoEm`. A senha é armazenada como hash Argon2id.
@@ -420,7 +451,7 @@ Erros usam Problem Details. Dados inválidos retornam `400`, credenciais ausente
 | GET | `/api/sessao` | `200`, dados da conta autenticada |
 | DELETE | `/api/sessao` | `204`, sessão encerrada |
 
-O `POST` recebe `email` e `senha` como `application/x-www-form-urlencoded`. Para entrar, sair ou gravar categorias, transações e previsões de gastos, preserve o cookie de sessão `JSESSIONID` recebido pelo cliente e envie o `token` de `/api/sessao/csrf` no cabeçalho indicado por `headerName`. Faça uma nova consulta de CSRF após entrar. A API retorna `401` para credenciais inválidas ou consulta sem sessão válida e `403` para token CSRF ausente ou inválido nas operações de sessão.
+O `POST` recebe `email` e `senha` como `application/x-www-form-urlencoded`. Para entrar, sair ou gravar dados da conta, preserve o cookie de sessão `JSESSIONID` recebido pelo cliente e envie o `token` de `/api/sessao/csrf` no cabeçalho indicado por `headerName`. Faça uma nova consulta de CSRF após entrar. A API retorna `401` para credenciais inválidas ou consulta sem sessão válida e `403` para token CSRF ausente ou inválido nas operações de sessão.
 
 ## Testes e builds
 
@@ -441,10 +472,12 @@ Os testes de service verificam as regras de negócio; os de controller verificam
 
 `PrevisaoGastoIntegrationTest` verifica a API de previsões de gastos, os totais por categoria, o zeramento por conta e as restrições do banco.
 
+`OrcamentoMensalIntegrationTest` verifica a API de orçamento mensal, os cálculos das parcelas e das listas, o isolamento entre contas e as restrições do banco.
+
 Sem acesso ao Docker, os testes de integração são marcados como **pulados**, enquanto os demais continuam executando. Para executar apenas a integração com Docker disponível:
 
 ```bash
-./mvnw -Dtest=CategoriaIntegrationTest,UsuarioIntegrationTest,TransacaoIntegrationTest,PrevisaoGastoIntegrationTest test
+./mvnw '-Dtest=*IntegrationTest' test
 ```
 
 Frontend, a partir de `frontend/`:
@@ -455,8 +488,8 @@ npm run build
 npm run lint
 ```
 
-Os testes usam Vitest e Vue Test Utils com HTTP simulado. A suíte cobre o fluxo de acesso e as operações de categorias, transações e previsões de gastos. O build verifica TypeScript e gera arquivos em `dist/`. O script de lint existente aplica correções automáticas.
+Os testes usam Vitest e Vue Test Utils com HTTP simulado. A suíte cobre o fluxo de acesso e as operações de categorias, transações, previsões de gastos e orçamentos mensais. O build verifica TypeScript e gera arquivos em `dist/`. O script de lint existente aplica correções automáticas.
 
-O proxy Vite é uma configuração de desenvolvimento. Ao hospedar `dist/`, configure o servidor para encaminhar `/api` ao backend na mesma origem e servir `index.html` para rotas do Vue Router, como `/login`, `/categorias`, `/transacoes` e `/previsoes-gastos`.
+O proxy Vite é uma configuração de desenvolvimento. Ao hospedar `dist/`, configure o servidor para encaminhar `/api` ao backend na mesma origem e servir `index.html` para rotas do Vue Router, incluindo `/orcamentos-mensais` e `/orcamentos-mensais/{id}`.
 
 Se aparecer `Non-resolvable parent POM` junto de `maven.logusinfo.com.br: Name or service not known`, o Maven está tentando acessar um espelho corporativo cujo domínio não foi encontrado. Confirme que o comando foi executado dentro de `backend/`, usando a configuração `.mvn/` deste projeto. No IntelliJ, caso a importação Maven ignore `maven.config`, selecione `backend/.mvn/settings.xml` como arquivo de configurações do Maven deste projeto e recarregue-o.

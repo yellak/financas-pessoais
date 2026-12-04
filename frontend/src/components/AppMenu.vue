@@ -103,6 +103,16 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', fecharAoClicar
             {{ t('previsoes.titulo') }}
           </RouterLink>
         </li>
+        <li>
+          <RouterLink
+            :to="{ name: 'orcamentos-mensais' }"
+            class="app-menu-link"
+            :class="{ 'router-link-active': rota.name === 'orcamento-mensal' }"
+            @click="fechar(true)"
+          >
+            {{ t('orcamentos.titulo') }}
+          </RouterLink>
+        </li>
         <li class="app-menu-theme">
           <button
             type="button"

@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '../App.vue'
 import CategoriasView from '../views/CategoriasView.vue'
+import OrcamentosMensaisView from '../views/OrcamentosMensaisView.vue'
 import PrevisoesGastosView from '../views/PrevisoesGastosView.vue'
 import TransacoesView from '../views/TransacoesView.vue'
 import { inicializarTema } from '../theme'
@@ -32,6 +33,7 @@ async function montar(caminho = '/') {
       { path: '/categorias', component: CategoriasView },
       { path: '/transacoes', component: TransacoesView },
       { path: '/previsoes-gastos', component: PrevisoesGastosView },
+      { path: '/orcamentos-mensais', name: 'orcamentos-mensais', component: OrcamentosMensaisView },
     ],
   })
   await router.push(caminho)
@@ -139,7 +141,13 @@ describe('App', () => {
     await pagina.get('[aria-label="Menu principal"]').trigger('click')
 
     const opcoes = pagina.findAll('nav > ul > li').map((item) => item.get('a, button').text())
-    expect(opcoes).toEqual(['Categorias', 'Transações', 'Previsão de Gastos', 'Tema'])
+    expect(opcoes).toEqual([
+      'Categorias',
+      'Transações',
+      'Previsão de Gastos',
+      'Orçamento Mensal',
+      'Tema',
+    ])
     expect(pagina.find('fieldset').exists()).toBe(false)
     const tema = pagina.get('nav button')
     await tema.trigger('click')
@@ -167,6 +175,16 @@ describe('App', () => {
 
     expect(pagina.get('h1').text()).toBe('Previsão de Gastos')
     expect(pagina.find('nav').exists()).toBe(false)
+  })
+
+  it('abre o orçamento mensal pelo menu principal', async () => {
+    const pagina = await montar()
+    await pagina.get('[aria-label="Menu principal"]').trigger('click')
+    await pagina.get('nav a[href="/orcamentos-mensais"]').trigger('click')
+    await flushPromises()
+
+    expect(pagina.get('h1').text()).toBe('Orçamento Mensal')
+    expect(pagina.text()).toContain('Nenhum orçamento cadastrado.')
   })
 
   it('aplica e salva o tema escolhido e mantém a seleção ao reabrir o menu', async () => {
