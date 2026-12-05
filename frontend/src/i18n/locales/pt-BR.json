@@ -336,7 +336,7 @@
   "previsoes": {
     "titulo": "Previsão de Gastos",
     "tituloPagina": "Previsão de Gastos · Finanças pessoais",
-    "subtitulo": "Liste possíveis gastos e acompanhe os valores estimados por categoria.",
+    "subtitulo": "Liste possíveis gastos e acompanhe os valores estimados por categoria ou grupo.",
     "novoGasto": "Novo gasto previsto",
     "editarGasto": "Editar gasto previsto",
     "lista": "Gastos previstos",
@@ -344,12 +344,15 @@
     "tentarNovamente": "Tentar novamente",
     "listaVazia": "Nenhum gasto previsto cadastrado",
     "tipoGasto": "Tipo de gasto",
-    "categoria": "Categoria",
+    "classificacao": "Categoria ou Grupo Orçamentário",
+    "nomeGrupo": "{nome} (grupo)",
     "valor": "Valor estimado",
     "acoes": "Ações",
     "totalEstimado": "Total estimado",
     "verTotais": "Ver totais",
+    "totais": "Totais da previsão",
     "totaisPorCategoria": "Totais por categoria",
+    "totaisPorGrupo": "Totais por grupo orçamentário",
     "editarDescricao": "Editar {descricao}",
     "excluirDescricao": "Excluir {descricao}",
     "exclusao": {
@@ -361,7 +364,7 @@
     "zeramento": {
       "acao": "Zerar valores",
       "titulo": "Zerar todos os valores",
-      "aviso": "Todos os valores estimados ficarão em {valor}. Os gastos e suas categorias serão mantidos.",
+      "aviso": "Todos os valores estimados ficarão em {valor}. Os gastos e seus vínculos serão mantidos.",
       "zerando": "Zerando valores…"
     },
     "formulario": {
@@ -369,13 +372,16 @@
       "tipoExemplo": "Ex.: Gasolina",
       "valorExemplo": "175,00",
       "valorAjuda": "Use até duas casas decimais. Você pode informar zero.",
-      "selecionarCategoria": "Selecione uma categoria",
+      "selecionarClassificacao": "Selecione uma opção",
+      "categorias": "Categorias",
+      "grupos": "Grupos orçamentários",
       "categoriaInativa": "{nome} (inativa)",
-      "semCategorias": "Cadastre uma categoria para adicionar um gasto previsto.",
+      "semClassificacoes": "Cadastre uma categoria ou um grupo orçamentário para adicionar um gasto previsto.",
       "abrirCategorias": "Ir para Categorias",
+      "abrirGrupos": "Ir para Grupo Orçamentário",
       "cadastrar": "Cadastrar gasto",
       "descricaoObrigatoria": "Informe o tipo de gasto.",
-      "categoriaObrigatoria": "Selecione uma categoria.",
+      "classificacaoObrigatoria": "Selecione uma categoria ou um grupo orçamentário.",
       "valorInvalido": "Informe um valor maior ou igual a zero, com até 17 dígitos inteiros e duas casas decimais."
     },
     "sucesso": {

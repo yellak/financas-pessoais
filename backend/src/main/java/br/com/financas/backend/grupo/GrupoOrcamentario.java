@@ -17,7 +17,7 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "grupos_orcamentarios")
-class GrupoOrcamentario {
+public class GrupoOrcamentario {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -52,11 +52,11 @@ class GrupoOrcamentario {
         this.categorias.addAll(categorias);
     }
 
-    Long getId() {
+    public Long getId() {
         return id;
     }
 
-    String getNome() {
+    public String getNome() {
         return nome;
     }
 

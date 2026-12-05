@@ -11,6 +11,8 @@ const compra: PrevisaoGasto = {
   descricao: 'Compra no mercado',
   categoriaId: 7,
   categoriaNome: 'Mercado',
+  grupoOrcamentarioId: null,
+  grupoOrcamentarioNome: null,
   valorEstimado: '12.10',
 }
 const gasolina: PrevisaoGasto = {
@@ -18,6 +20,8 @@ const gasolina: PrevisaoGasto = {
   descricao: 'Gasolina',
   categoriaId: 8,
   categoriaNome: 'Transporte',
+  grupoOrcamentarioId: null,
+  grupoOrcamentarioNome: null,
   valorEstimado: '20.20',
 }
 const lista: ListaPrevisoes = {
@@ -27,8 +31,15 @@ const lista: ListaPrevisoes = {
     { categoriaId: 8, nome: 'Transporte', totalEstimado: '20.20' },
     { categoriaId: 7, nome: 'Mercado', totalEstimado: '12.10' },
   ],
+  totaisPorGrupoOrcamentario: [],
 }
-const vazia: ListaPrevisoes = { itens: [], totalEstimado: '0.00', totaisPorCategoria: [] }
+const vazia: ListaPrevisoes = {
+  itens: [],
+  totalEstimado: '0.00',
+  totaisPorCategoria: [],
+  totaisPorGrupoOrcamentario: [],
+}
+const grupo = { id: 7, nome: 'Essenciais', categorias: [] }
 const categorias = [
   { id: 7, nome: 'Mercado', descricao: null, ativa: true },
   { id: 8, nome: 'Transporte', descricao: null, ativa: false },
@@ -47,6 +58,7 @@ async function montar() {
     routes: [
       { path: '/previsoes-gastos', component: PrevisoesGastosView },
       { path: '/categorias', component: { template: '<div />' } },
+      { path: '/grupos-orcamentarios', component: { template: '<div />' } },
       { path: '/login', name: 'login', component: { template: '<div />' } },
     ],
   })
@@ -81,6 +93,7 @@ beforeEach(() => {
   requisitar.mockReset().mockImplementation(async (url, opcoes) => {
     if (url === rota && !opcoes?.method) return responderLista()
     if (url === '/api/categorias') return Response.json(categorias)
+    if (url === '/api/grupos-orcamentarios') return Response.json([grupo])
     if (url === '/api/sessao/csrf')
       return Response.json({ headerName: 'X-CSRF-TOKEN', token: 'token-teste' })
     if (url === `${rota}/2` && opcoes?.method === 'DELETE')
@@ -104,6 +117,7 @@ describe('Previsão de Gastos', () => {
     const valor = '99999999999999999.99'
     responderLista.mockReturnValueOnce(
       Response.json({
+        ...vazia,
         itens: [{ ...compra, valorEstimado: valor }],
         totalEstimado: valor,
         totaisPorCategoria: [{ categoriaId: 7, nome: 'Mercado', totalEstimado: valor }],
@@ -125,7 +139,7 @@ describe('Previsão de Gastos', () => {
     await verTotais.trigger('click')
     const popup = pagina.get('dialog[open]')
     const titulo = popup.get('h2')
-    expect(titulo.text()).toBe('Totais por categoria')
+    expect(titulo.text()).toBe('Totais da previsão')
     expect(popup.attributes('aria-labelledby')).toBe(titulo.attributes('id'))
     expect(titulo.element).toBe(document.activeElement)
     expect(popup.get('li').text()).toMatch(/Mercado.*99\.999\.999\.999\.999\.999,99/)
@@ -141,7 +155,7 @@ describe('Previsão de Gastos', () => {
     await flushPromises()
     const formulario = pagina.get('dialog form')
     await formulario.get('textarea').setValue('  Nova compra  ')
-    await formulario.get('select').setValue('7')
+    await formulario.get('select').setValue('categoria:7')
     await formulario.get('input').setValue('-1,00')
     await formulario.trigger('submit')
     expect(pagina.get('dialog [role="alert"]').text()).toContain('maior ou igual a zero')
@@ -172,7 +186,7 @@ describe('Previsão de Gastos', () => {
     await flushPromises()
     const formulario = pagina.get('dialog form')
     expect(formulario.get('input').element.value).toBe('12,10')
-    expect(formulario.get('select option[value="8"]').text()).toBe('Transporte (inativa)')
+    expect(formulario.get('select option[value="categoria:8"]').text()).toBe('Transporte (inativa)')
     await formulario.get('input').setValue('0,00')
     await formulario.trigger('submit')
     await flushPromises()
@@ -205,12 +219,96 @@ describe('Previsão de Gastos', () => {
     expect(pagina.find('tbody').exists()).toBe(false)
   })
 
+  it('permite trocar uma categoria por um grupo com o mesmo ID e exibe totais separados', async () => {
+    const despesaDoGrupo: PrevisaoGasto = {
+      ...compra,
+      categoriaId: null,
+      categoriaNome: null,
+      grupoOrcamentarioId: grupo.id,
+      grupoOrcamentarioNome: grupo.nome,
+    }
+    const { pagina } = await montar()
+    await pagina.get('[aria-label="Editar Compra no mercado"]').trigger('click')
+    await flushPromises()
+    const formulario = pagina.get('dialog form')
+    const seletor = formulario.get('select')
+    expect(seletor.element.value).toBe('categoria:7')
+    expect(seletor.findAll('optgroup').map((opcao) => opcao.attributes('label'))).toEqual([
+      'Categorias',
+      'Grupos orçamentários',
+    ])
+    await seletor.setValue('grupo:7')
+    responderLista.mockReturnValueOnce(
+      Response.json({
+        ...lista,
+        itens: [despesaDoGrupo, gasolina],
+        totaisPorCategoria: [lista.totaisPorCategoria[0]],
+        totaisPorGrupoOrcamentario: [
+          { grupoOrcamentarioId: grupo.id, nome: grupo.nome, totalEstimado: '12.10' },
+        ],
+      }),
+    )
+    await formulario.trigger('submit')
+    await flushPromises()
+
+    expect(requisitar).toHaveBeenCalledWith(
+      `${rota}/2`,
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify({
+          descricao: compra.descricao,
+          grupoOrcamentarioId: 7,
+          valorEstimado: '12.10',
+        }),
+      }),
+    )
+    expect(pagina.get('tbody').text()).toContain('Essenciais (grupo)')
+    await pagina.get('.resumo button:last-child').trigger('click')
+    const popup = pagina.get('dialog[open]')
+    expect(popup.get('[aria-labelledby="previsao-totais-categorias"] li').text()).toContain(
+      'Transporte',
+    )
+    expect(popup.get('[aria-labelledby="previsao-totais-grupos"] li').text()).toContain(
+      'Essenciais',
+    )
+    expect(popup.get('.total-popup-valor').text()).toMatch(/32,30$/)
+  })
+
+  it('permite cadastrar em um grupo quando a conta ainda não tem categorias', async () => {
+    const responder = requisitar.getMockImplementation()!
+    requisitar.mockImplementation(async (url, opcoes) =>
+      url === '/api/categorias' ? Response.json([]) : responder(url, opcoes),
+    )
+    const { pagina } = await montar()
+    await pagina.get('.novo-gasto').trigger('click')
+    await flushPromises()
+    const formulario = pagina.get('dialog form')
+    expect(formulario.get('optgroup').attributes('label')).toBe('Grupos orçamentários')
+    await formulario.get('textarea').setValue('Compras da semana')
+    await formulario.get('select').setValue('grupo:7')
+    await formulario.get('input').setValue('40,50')
+    await formulario.trigger('submit')
+    await flushPromises()
+    expect(requisitar).toHaveBeenCalledWith(
+      rota,
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          descricao: 'Compras da semana',
+          grupoOrcamentarioId: 7,
+          valorEstimado: '40.50',
+        }),
+      }),
+    )
+  })
+
   it('zera valores após confirmação e recarrega itens e totais sem barras preenchidas', async () => {
     const { pagina } = await montar()
     await pagina.get('.botao-zerar').trigger('click')
     expect(requisitar).not.toHaveBeenCalledWith(`${rota}/zerar-valores`, expect.anything())
     responderLista.mockReturnValueOnce(
       Response.json({
+        ...lista,
         itens: lista.itens.map((item) => ({ ...item, valorEstimado: '0.00' })),
         totalEstimado: '0.00',
         totaisPorCategoria: lista.totaisPorCategoria.map((total) => ({
@@ -230,7 +328,9 @@ describe('Previsão de Gastos', () => {
     )
     expect(pagina.get('tbody').text()).toContain('Compra no mercado')
     expect(pagina.get('tbody').text()).toContain('Transporte')
-    expect(pagina.findAll('.gasto-valor').every((celula) => celula.text().endsWith('0,00'))).toBe(true)
+    expect(pagina.findAll('.gasto-valor').every((celula) => celula.text().endsWith('0,00'))).toBe(
+      true,
+    )
     await pagina.get('.resumo button:last-child').trigger('click')
     const totais = pagina.findAll('dialog li')
     expect(totais).toHaveLength(2)

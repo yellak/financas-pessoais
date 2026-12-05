@@ -56,7 +56,15 @@ public class GrupoOrcamentarioService {
     @Transactional
     public void excluir(Long usuarioId, Long id) {
         repository.delete(encontrarParaAlterar(usuarioId, id));
-        repository.flush();
+        try {
+            repository.flush();
+        } catch (DataIntegrityViolationException exception) {
+            if (exception.getCause() instanceof ConstraintViolationException violacao
+                    && "fk_previsoes_gastos_grupo_usuario".equals(violacao.getConstraintName())) {
+                throw new GrupoOrcamentarioEmUsoException();
+            }
+            throw exception;
+        }
         registrarAposCommit(id, "Grupo orçamentário excluído");
     }
 

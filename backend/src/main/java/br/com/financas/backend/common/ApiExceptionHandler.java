@@ -8,6 +8,7 @@ import br.com.financas.backend.categoria.CategoriaEmUsoException;
 import br.com.financas.backend.categoria.CategoriaNaoEncontradaException;
 import br.com.financas.backend.categoria.NomeCategoriaDuplicadoException;
 import br.com.financas.backend.grupo.CategoriasDoGrupoIndisponiveisException;
+import br.com.financas.backend.grupo.GrupoOrcamentarioEmUsoException;
 import br.com.financas.backend.grupo.GrupoOrcamentarioNaoEncontradoException;
 import br.com.financas.backend.grupo.NomeGrupoOrcamentarioDuplicadoException;
 import br.com.financas.backend.orcamento.CompetenciaOrcamentoDuplicadaException;
@@ -101,6 +102,11 @@ public class ApiExceptionHandler {
     public ProblemDetail nomeGrupoDuplicado(Locale locale) {
         return problema(HttpStatus.CONFLICT, "GRUPO_ORCAMENTARIO_NOME_DUPLICADO",
                 "grupoOrcamentario.nomeDuplicado", locale);
+    }
+
+    @ExceptionHandler(GrupoOrcamentarioEmUsoException.class)
+    public ProblemDetail grupoEmUso(Locale locale) {
+        return problema(HttpStatus.CONFLICT, "GRUPO_ORCAMENTARIO_EM_USO", "grupoOrcamentario.emUso", locale);
     }
 
     @ExceptionHandler(CategoriasDoGrupoIndisponiveisException.class)

@@ -96,7 +96,7 @@ Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`. A pági
 
 A navegação fica no botão de três pontos no canto direito do cabeçalho, com “Categorias”, “Transações”, “Previsão de Gastos”, “Orçamento Mensal”, “Grupo Orçamentário” e “Tema”. A opção “Tema” expande as escolhas Azul bebê e Verde e indica a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
 
-Em **Previsão de Gastos**, adicione valores estimados para os gastos que quiser acompanhar. **Ver totais** abre o total geral e os totais por categoria. **Zerar valores** pede confirmação e mantém os gastos cadastrados com valor zero.
+Em **Previsão de Gastos**, vincule cada gasto estimado a uma categoria ou a um grupo orçamentário. **Ver totais** mostra o total geral e separa os valores por categoria e por grupo. **Zerar valores** pede confirmação e preserva os gastos e seus vínculos ao colocar os valores em zero.
 
 Em **Orçamento Mensal**, use **Novo orçamento** para escolher um mês, inclusive futuro. Selecione um orçamento para ver os totais e cadastrar ou editar entradas e despesas. Em uma despesa do tipo **Parcela**, o valor e a porcentagem são calculados conforme o campo editado. Em **Lista de valores**, adicione ou remova itens e acompanhe a soma antes de salvar.
 
@@ -383,7 +383,7 @@ Cada conta tem uma lista de gastos previstos que pode ser reutilizada para qualq
 | DELETE | `/api/previsoes-gastos/{id}` | `204`, item excluído |
 | POST | `/api/previsoes-gastos/zerar-valores` | `204`, valores da conta zerados em uma operação |
 
-Para criar ou atualizar um item, envie os três campos abaixo. A descrição é obrigatória e tem até 500 caracteres. A categoria precisa pertencer à conta da sessão. O valor pode ser zero e aceita até 17 dígitos inteiros e duas casas decimais.
+Para criar ou atualizar um item, envie `descricao`, `valorEstimado` e um único vínculo, `categoriaId` ou `grupoOrcamentarioId`. A categoria ou o grupo deve pertencer à conta da sessão. A descrição é obrigatória e tem até 500 caracteres. O valor pode ser zero e aceita até 17 dígitos inteiros e duas casas decimais.
 
 ```json
 {
@@ -393,11 +393,13 @@ Para criar ou atualizar um item, envie os três campos abaixo. A descrição é 
 }
 ```
 
-A consulta retorna `itens`, `totalEstimado` e `totaisPorCategoria`. Cada item inclui `id`, `descricao`, `categoriaId`, `categoriaNome` e `valorEstimado`. Cada total por categoria inclui `categoriaId`, `nome` e `totalEstimado`. Os itens saem em ordem crescente de ID e os totais por categoria em ordem decrescente de valor, com desempate pelo ID da categoria. Todos os valores monetários da resposta são textos decimais com duas casas.
+A consulta retorna `itens`, `totalEstimado`, `totaisPorCategoria` e `totaisPorGrupoOrcamentario`. Cada item inclui `id`, `descricao`, `valorEstimado`, `categoriaId`, `categoriaNome`, `grupoOrcamentarioId` e `grupoOrcamentarioNome`. Os campos do vínculo ausente são `null`. Cada total inclui o ID da categoria ou do grupo, `nome` e `totalEstimado`. Os itens saem em ordem crescente de ID. Cada lista de totais vem em ordem decrescente de valor, com desempate pelo ID. Todos os valores monetários da resposta são textos decimais com duas casas.
 
-O zeramento dispensa corpo de requisição e preserva os itens, suas descrições e categorias. A consulta continua incluindo as categorias dos itens zerados. Para uma conta com a lista vazia, a consulta retorna duas listas vazias e total `"0.00"`, e o zeramento retorna `204`.
+O valor de uma previsão associada a um grupo entra integralmente no total daquele grupo. O total geral soma cada previsão uma vez.
 
-Dados inválidos retornam `400` com os códigos `DADOS_INVALIDOS` ou `REQUISICAO_INVALIDA`. Previsões e categorias inexistentes ou de outra conta retornam `404` com `PREVISAO_GASTO_NAO_ENCONTRADA` ou `CATEGORIA_NAO_ENCONTRADA`, respectivamente.
+O zeramento dispensa corpo de requisição e preserva os itens, suas descrições e vínculos. As categorias e os grupos dos itens zerados continuam nas listas de totais. Uma conta sem previsões recebe listas vazias e total `"0.00"`, e o zeramento retorna `204`.
+
+Dados inválidos retornam `400` com os códigos `DADOS_INVALIDOS` ou `REQUISICAO_INVALIDA`. Previsões, categorias e grupos inexistentes ou de outra conta retornam `404` com `PREVISAO_GASTO_NAO_ENCONTRADA`, `CATEGORIA_NAO_ENCONTRADA` ou `GRUPO_ORCAMENTARIO_NAO_ENCONTRADO`.
 
 ## API de Orçamento Mensal
 
@@ -444,7 +446,7 @@ Para criar ou atualizar, envie `{"nome":"Despesas essenciais","categoriaIds":[1,
 
 As respostas incluem `id`, `nome` e `categorias`, uma lista de objetos com `id`, `nome` e `ativa`. O PUT substitui o nome e a lista de vínculos. Excluir um grupo preserva suas categorias. Quando uma categoria é excluída pelo cadastro de categorias, ela também sai dos grupos que a usavam.
 
-Dados inválidos retornam `400`. Um grupo ou categoria inexistente ou de outra conta retorna `404`. Um nome já usado retorna `409` com código `GRUPO_ORCAMENTARIO_NOME_DUPLICADO`.
+Dados inválidos retornam `400`. Um grupo ou categoria inexistente ou de outra conta retorna `404`. Um nome já usado retorna `409` com código `GRUPO_ORCAMENTARIO_NOME_DUPLICADO`. Excluir um grupo vinculado a previsões de gastos retorna `409` com código `GRUPO_ORCAMENTARIO_EM_USO`.
 
 ## API de usuários
 

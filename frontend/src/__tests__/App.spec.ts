@@ -21,7 +21,12 @@ async function montar(caminho = '/') {
           rota.startsWith('/api/transacoes')
             ? { itens: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 }
             : rota === '/api/previsoes-gastos'
-              ? { itens: [], totalEstimado: '0.00', totaisPorCategoria: [] }
+              ? {
+                  itens: [],
+                  totalEstimado: '0.00',
+                  totaisPorCategoria: [],
+                  totaisPorGrupoOrcamentario: [],
+                }
               : [],
         ),
       ),

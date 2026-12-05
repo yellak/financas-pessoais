@@ -1,21 +1,30 @@
 import { requisitar } from './http'
 import { cabecalhoCsrf } from './sessao'
 
-export interface PrevisaoGastoInput {
+interface DadosPrevisao {
   descricao: string
-  categoriaId: number
   valorEstimado: string
 }
 
-export interface PrevisaoGasto extends PrevisaoGastoInput {
+type VinculoPrevisao =
+  | { categoriaId: number; grupoOrcamentarioId?: never }
+  | { grupoOrcamentarioId: number; categoriaId?: never }
+
+export type PrevisaoGastoInput = DadosPrevisao & VinculoPrevisao
+
+export interface PrevisaoGasto extends DadosPrevisao {
   id: number
-  categoriaNome: string
+  categoriaId: number | null
+  categoriaNome: string | null
+  grupoOrcamentarioId: number | null
+  grupoOrcamentarioNome: string | null
 }
 
 export interface ListaPrevisoes {
   itens: PrevisaoGasto[]
   totalEstimado: string
   totaisPorCategoria: { categoriaId: number; nome: string; totalEstimado: string }[]
+  totaisPorGrupoOrcamentario: { grupoOrcamentarioId: number; nome: string; totalEstimado: string }[]
 }
 
 const rota = '/api/previsoes-gastos'
