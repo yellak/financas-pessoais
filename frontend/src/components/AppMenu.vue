@@ -113,6 +113,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', fecharAoClicar
             {{ t('orcamentos.titulo') }}
           </RouterLink>
         </li>
+        <li>
+          <RouterLink to="/grupos-orcamentarios" class="app-menu-link" @click="fechar(true)">
+            {{ t('grupos.titulo') }}
+          </RouterLink>
+        </li>
         <li class="app-menu-theme">
           <button
             type="button"

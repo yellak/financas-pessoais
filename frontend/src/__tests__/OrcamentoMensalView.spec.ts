@@ -106,14 +106,29 @@ describe('Orçamento Mensal', () => {
     )
     await pagina.get('button[aria-haspopup="dialog"]').trigger('click')
     const formulario = pagina.get('dialog form')
-    await formulario.get('select[name="mes"]').setValue('01')
+    const seletorMes = formulario.get('select[name="mes"]')
+    expect(seletorMes.findAll('option').map((opcao) => opcao.text())).toEqual([
+      'Janeiro',
+      'Fevereiro',
+      'Março',
+      'Abril',
+      'Maio',
+      'Junho',
+      'Julho',
+      'Agosto',
+      'Setembro',
+      'Outubro',
+      'Novembro',
+      'Dezembro',
+    ])
+    await seletorMes.setValue('01')
     await formulario.get('input[name="ano"]').setValue('2099')
     await formulario.trigger('submit')
     await flushPromises()
     expect(pagina.get('dialog [role="alert"]').text()).toContain('Já existe um orçamento')
 
     gravar.mockImplementationOnce(() => Response.json(orcamento, { status: 201 }))
-    await formulario.get('select[name="mes"]').setValue('02')
+    await seletorMes.setValue('02')
     await formulario.trigger('submit')
     await flushPromises()
     expect(gravar).toHaveBeenLastCalledWith(

@@ -206,6 +206,42 @@
       "excluida": "Transação excluída com sucesso."
     }
   },
+  "grupos": {
+    "titulo": "Grupo Orçamentário",
+    "tituloPagina": "Grupo Orçamentário · Finanças pessoais",
+    "subtitulo": "Organize suas categorias em grupos.",
+    "novo": "Novo grupo",
+    "editar": "Editar grupo",
+    "lista": "Grupos cadastrados",
+    "carregando": "Carregando grupos…",
+    "tentarNovamente": "Tentar novamente",
+    "listaVazia": "Nenhum grupo orçamentário cadastrado.",
+    "semCategorias": "Nenhuma categoria vinculada.",
+    "editarNome": "Editar {nome}",
+    "excluirNome": "Excluir {nome}",
+    "formulario": {
+      "nome": "Nome do grupo",
+      "nomeExemplo": "Ex.: Despesas essenciais",
+      "nomeObrigatorio": "Informe o nome do grupo.",
+      "categorias": "Categorias vinculadas",
+      "categoriaInativa": "{nome} (inativa)",
+      "carregando": "Carregando opções do grupo…",
+      "semCategorias": "Ainda não há categorias cadastradas. Você pode vinculá-las depois.",
+      "abrirCategorias": "Ir para Categorias",
+      "cadastrar": "Cadastrar grupo"
+    },
+    "exclusao": {
+      "titulo": "Excluir grupo",
+      "aviso": "Excluir o grupo “{nome}”? As categorias vinculadas continuarão disponíveis.",
+      "confirmar": "Confirmar exclusão",
+      "excluindo": "Excluindo…"
+    },
+    "sucesso": {
+      "criado": "Grupo orçamentário cadastrado.",
+      "atualizado": "Grupo orçamentário atualizado.",
+      "excluido": "Grupo orçamentário excluído."
+    }
+  },
   "orcamentos": {
     "titulo": "Orçamento Mensal",
     "tituloPagina": "Orçamento Mensal · Finanças pessoais",

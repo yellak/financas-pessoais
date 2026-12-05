@@ -94,11 +94,13 @@ npm run dev
 
 Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`. A página inicial abre `/transacoes` quando há uma sessão válida e redireciona para `/login` quando é preciso entrar. Na tela de acesso, use **Criar conta** para cadastrar e-mail e senha. Depois do cadastro, digite a senha para entrar. Use **Sair** no cabeçalho para encerrar a sessão. O proxy de desenvolvimento encaminha `/api` para `http://localhost:8080`.
 
-A navegação fica no botão de três pontos no canto direito do cabeçalho, com “Categorias”, “Transações”, “Previsão de Gastos”, “Orçamento Mensal” e “Tema”. A opção “Tema” expande as escolhas Azul bebê e Verde e indica a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
+A navegação fica no botão de três pontos no canto direito do cabeçalho, com “Categorias”, “Transações”, “Previsão de Gastos”, “Orçamento Mensal”, “Grupo Orçamentário” e “Tema”. A opção “Tema” expande as escolhas Azul bebê e Verde e indica a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
 
 Em **Previsão de Gastos**, adicione valores estimados para os gastos que quiser acompanhar. **Ver totais** abre o total geral e os totais por categoria. **Zerar valores** pede confirmação e mantém os gastos cadastrados com valor zero.
 
 Em **Orçamento Mensal**, use **Novo orçamento** para escolher um mês, inclusive futuro. Selecione um orçamento para ver os totais e cadastrar ou editar entradas e despesas. Em uma despesa do tipo **Parcela**, o valor e a porcentagem são calculados conforme o campo editado. Em **Lista de valores**, adicione ou remova itens e acompanhe a soma antes de salvar.
+
+Em **Grupo Orçamentário**, escolha **Novo grupo**, informe o nome e marque as categorias que quer vincular. Use **Editar** para alterar os vínculos e **Excluir** para remover o grupo e preservar as categorias.
 
 A interface lista as categorias e abre janelas modais para cadastrar, editar ou visualizar os detalhes. Os formulários permitem ativar/desativar categorias e exibem os erros dentro da janela; ao salvar com sucesso, a janela fecha e a lista é atualizada. As janelas podem ser fechadas pelo botão de fechar, por Cancelar ou pela tecla Esc, e ficam bloqueadas durante o salvamento. A exclusão continua exigindo confirmação na lista. Há estados de lista vazia, carregamento, sucesso, erros de validação e falhas de conexão.
 
@@ -426,6 +428,24 @@ A resposta de despesa inclui o `valor` calculado, o `percentual` quando aplicáv
 
 Dados inválidos retornam `400`. Orçamentos, lançamentos ou categorias inexistentes ou de outra conta retornam `404`. Cadastrar duas vezes a mesma competência na mesma conta retorna `409` com o código `ORCAMENTO_COMPETENCIA_DUPLICADA`.
 
+## API de Grupo Orçamentário
+
+Todas as rotas exigem [sessão](#sessão-do-aplicativo), e POST, PUT e DELETE exigem o token CSRF.
+
+| Método | Endpoint | Resposta de sucesso |
+| --- | --- | --- |
+| GET | `/api/grupos-orcamentarios` | `200`, grupos da conta com suas categorias |
+| GET | `/api/grupos-orcamentarios/{id}` | `200`, grupo da conta com suas categorias |
+| POST | `/api/grupos-orcamentarios` | `201`, grupo criado e cabeçalho `Location` |
+| PUT | `/api/grupos-orcamentarios/{id}` | `200`, grupo atualizado |
+| DELETE | `/api/grupos-orcamentarios/{id}` | `204`, grupo e seus vínculos excluídos |
+
+Para criar ou atualizar, envie `{"nome":"Despesas essenciais","categoriaIds":[1,2]}`. O nome é obrigatório, tem até 100 caracteres e é único por conta sem distinguir maiúsculas de minúsculas. Cada ID deve identificar uma categoria da conta, inclusive inativa, e aparecer uma vez na lista. Envie `[]` para um grupo sem vínculos. A mesma categoria pode pertencer a vários grupos.
+
+As respostas incluem `id`, `nome` e `categorias`, uma lista de objetos com `id`, `nome` e `ativa`. O PUT substitui o nome e a lista de vínculos. Excluir um grupo preserva suas categorias. Quando uma categoria é excluída pelo cadastro de categorias, ela também sai dos grupos que a usavam.
+
+Dados inválidos retornam `400`. Um grupo ou categoria inexistente ou de outra conta retorna `404`. Um nome já usado retorna `409` com código `GRUPO_ORCAMENTARIO_NOME_DUPLICADO`.
+
 ## API de usuários
 
 | Método | Endpoint | Resposta de sucesso |
@@ -474,6 +494,8 @@ Os testes de service verificam as regras de negócio; os de controller verificam
 
 `OrcamentoMensalIntegrationTest` verifica a API de orçamento mensal, os cálculos das parcelas e das listas, o isolamento entre contas e as restrições do banco.
 
+`GrupoOrcamentarioIntegrationTest` verifica o cadastro e os vínculos dos grupos, a exclusão, o isolamento entre contas e as restrições do banco.
+
 Sem acesso ao Docker, os testes de integração são marcados como **pulados**, enquanto os demais continuam executando. Para executar apenas a integração com Docker disponível:
 
 ```bash
@@ -488,8 +510,8 @@ npm run build
 npm run lint
 ```
 
-Os testes usam Vitest e Vue Test Utils com HTTP simulado. A suíte cobre o fluxo de acesso e as operações de categorias, transações, previsões de gastos e orçamentos mensais. O build verifica TypeScript e gera arquivos em `dist/`. O script de lint existente aplica correções automáticas.
+Os testes usam Vitest e Vue Test Utils com HTTP simulado. A suíte cobre o fluxo de acesso e as operações de categorias, transações, previsões de gastos, orçamentos mensais e grupos orçamentários. O build verifica TypeScript e gera arquivos em `dist/`. O script de lint existente aplica correções automáticas.
 
-O proxy Vite é uma configuração de desenvolvimento. Ao hospedar `dist/`, configure o servidor para encaminhar `/api` ao backend na mesma origem e servir `index.html` para rotas do Vue Router, incluindo `/orcamentos-mensais` e `/orcamentos-mensais/{id}`.
+O proxy Vite é uma configuração de desenvolvimento. Ao hospedar `dist/`, configure o servidor para encaminhar `/api` ao backend na mesma origem e servir `index.html` para rotas do Vue Router, incluindo `/orcamentos-mensais`, `/orcamentos-mensais/{id}` e `/grupos-orcamentarios`.
 
 Se aparecer `Non-resolvable parent POM` junto de `maven.logusinfo.com.br: Name or service not known`, o Maven está tentando acessar um espelho corporativo cujo domínio não foi encontrado. Confirme que o comando foi executado dentro de `backend/`, usando a configuração `.mvn/` deste projeto. No IntelliJ, caso a importação Maven ignore `maven.config`, selecione `backend/.mvn/settings.xml` como arquivo de configurações do Maven deste projeto e recarregue-o.

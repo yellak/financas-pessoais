@@ -44,10 +44,13 @@ const formatoReais = computed(
 )
 const meses = computed(() => {
   const formato = new Intl.DateTimeFormat(locale.value, { timeZone: 'UTC', month: 'long' })
-  return Array.from({ length: 12 }, (_, indice) => ({
-    numero: String(indice + 1).padStart(2, '0'),
-    nome: formato.format(new Date(Date.UTC(2000, indice, 1))),
-  }))
+  return Array.from({ length: 12 }, (_, indice) => {
+    const nome = formato.format(new Date(Date.UTC(2000, indice, 1)))
+    return {
+      numero: String(indice + 1).padStart(2, '0'),
+      nome: nome.charAt(0).toLocaleUpperCase(locale.value) + nome.slice(1),
+    }
+  })
 })
 
 function anoDaCompetencia(competencia: string) {

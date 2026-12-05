@@ -7,6 +7,9 @@ import java.util.Map;
 import br.com.financas.backend.categoria.CategoriaEmUsoException;
 import br.com.financas.backend.categoria.CategoriaNaoEncontradaException;
 import br.com.financas.backend.categoria.NomeCategoriaDuplicadoException;
+import br.com.financas.backend.grupo.CategoriasDoGrupoIndisponiveisException;
+import br.com.financas.backend.grupo.GrupoOrcamentarioNaoEncontradoException;
+import br.com.financas.backend.grupo.NomeGrupoOrcamentarioDuplicadoException;
 import br.com.financas.backend.orcamento.CompetenciaOrcamentoDuplicadaException;
 import br.com.financas.backend.orcamento.OrcamentoNaoEncontradoException;
 import br.com.financas.backend.previsao.PrevisaoGastoNaoEncontradaException;
@@ -86,6 +89,24 @@ public class ApiExceptionHandler {
     public ProblemDetail competenciaDuplicada(CompetenciaOrcamentoDuplicadaException exception, Locale locale) {
         return problema(HttpStatus.CONFLICT, "ORCAMENTO_COMPETENCIA_DUPLICADA", "orcamento.competencia.duplicada",
                 locale, exception.getCompetencia().toString());
+    }
+
+    @ExceptionHandler(GrupoOrcamentarioNaoEncontradoException.class)
+    public ProblemDetail grupoNaoEncontrado(GrupoOrcamentarioNaoEncontradoException exception, Locale locale) {
+        return problema(HttpStatus.NOT_FOUND, "GRUPO_ORCAMENTARIO_NAO_ENCONTRADO", "grupoOrcamentario.naoEncontrado",
+                locale, exception.getId().toString());
+    }
+
+    @ExceptionHandler(NomeGrupoOrcamentarioDuplicadoException.class)
+    public ProblemDetail nomeGrupoDuplicado(Locale locale) {
+        return problema(HttpStatus.CONFLICT, "GRUPO_ORCAMENTARIO_NOME_DUPLICADO",
+                "grupoOrcamentario.nomeDuplicado", locale);
+    }
+
+    @ExceptionHandler(CategoriasDoGrupoIndisponiveisException.class)
+    public ProblemDetail categoriasDoGrupoIndisponiveis(Locale locale) {
+        return problema(HttpStatus.CONFLICT, "GRUPO_ORCAMENTARIO_CATEGORIAS_INDISPONIVEIS",
+                "grupoOrcamentario.categoriasIndisponiveis", locale);
     }
 
     @ExceptionHandler(UsuarioNaoEncontradoException.class)

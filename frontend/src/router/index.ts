@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core'
 import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
 import { sessaoApi } from '@/services/sessao'
 import CategoriasView from '../views/CategoriasView.vue'
+import GruposOrcamentariosView from '../views/GruposOrcamentariosView.vue'
 import LoginView from '../views/LoginView.vue'
 import OrcamentoMensalView from '../views/OrcamentoMensalView.vue'
 import OrcamentosMensaisView from '../views/OrcamentosMensaisView.vue'
@@ -38,6 +39,12 @@ const router = createRouter({
       name: 'orcamentos-mensais',
       component: OrcamentosMensaisView,
       meta: { requerSessao: true, tituloPagina: 'orcamentos.tituloPagina' },
+    },
+    {
+      path: '/grupos-orcamentarios',
+      name: 'grupos-orcamentarios',
+      component: GruposOrcamentariosView,
+      meta: { requerSessao: true, tituloPagina: 'grupos.tituloPagina' },
     },
     {
       path: '/orcamentos-mensais/:id',

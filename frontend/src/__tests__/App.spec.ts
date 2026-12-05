@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '../App.vue'
 import CategoriasView from '../views/CategoriasView.vue'
+import GruposOrcamentariosView from '../views/GruposOrcamentariosView.vue'
 import OrcamentosMensaisView from '../views/OrcamentosMensaisView.vue'
 import PrevisoesGastosView from '../views/PrevisoesGastosView.vue'
 import TransacoesView from '../views/TransacoesView.vue'
@@ -34,6 +35,7 @@ async function montar(caminho = '/') {
       { path: '/transacoes', component: TransacoesView },
       { path: '/previsoes-gastos', component: PrevisoesGastosView },
       { path: '/orcamentos-mensais', name: 'orcamentos-mensais', component: OrcamentosMensaisView },
+      { path: '/grupos-orcamentarios', component: GruposOrcamentariosView },
     ],
   })
   await router.push(caminho)
@@ -146,6 +148,7 @@ describe('App', () => {
       'Transações',
       'Previsão de Gastos',
       'Orçamento Mensal',
+      'Grupo Orçamentário',
       'Tema',
     ])
     expect(pagina.find('fieldset').exists()).toBe(false)
@@ -185,6 +188,16 @@ describe('App', () => {
 
     expect(pagina.get('h1').text()).toBe('Orçamento Mensal')
     expect(pagina.text()).toContain('Nenhum orçamento cadastrado.')
+  })
+
+  it('abre os grupos orçamentários pelo menu principal', async () => {
+    const pagina = await montar()
+    await pagina.get('[aria-label="Menu principal"]').trigger('click')
+    await pagina.get('nav a[href="/grupos-orcamentarios"]').trigger('click')
+    await flushPromises()
+
+    expect(pagina.get('h1').text()).toBe('Grupo Orçamentário')
+    expect(pagina.text()).toContain('Nenhum grupo orçamentário cadastrado.')
   })
 
   it('aplica e salva o tema escolhido e mantém a seleção ao reabrir o menu', async () => {
