@@ -14,9 +14,10 @@ import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
 public record OrcamentoDespesaRequest(
-        @NotNull(message = "{orcamento.categoria.obrigatoria}")
         @Positive(message = "{orcamento.categoria.invalida}")
         Long categoriaId,
+        @Positive(message = "{orcamento.despesa.grupo.invalido}")
+        Long grupoOrcamentarioId,
         @NotNull(message = "{orcamento.despesa.tipo.obrigatorio}")
         TipoDespesaOrcamento tipo,
         @PositiveOrZero(message = "{orcamento.valor.naoNegativo}")
@@ -28,6 +29,11 @@ public record OrcamentoDespesaRequest(
         @Digits(integer = 17, fraction = 6, message = "{orcamento.percentual.formato}")
         BigDecimal percentualInformado,
         List<@NotNull(message = "{orcamento.despesa.item.obrigatorio}") @Valid Item> itens) {
+
+    @AssertTrue(message = "{orcamento.despesa.classificacao.exclusiva}")
+    public boolean isClassificacaoValida() {
+        return (categoriaId == null) != (grupoOrcamentarioId == null);
+    }
 
     @AssertTrue(message = "{orcamento.despesa.camposIncompativeis}")
     public boolean isComposicaoValida() {

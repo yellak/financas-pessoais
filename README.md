@@ -98,7 +98,7 @@ A navegação fica no botão de três pontos no canto direito do cabeçalho, com
 
 Em **Previsão de Gastos**, vincule cada gasto estimado a uma categoria ou a um grupo orçamentário. **Ver totais** mostra o total geral e separa os valores por categoria e por grupo. **Zerar valores** pede confirmação e preserva os gastos e seus vínculos ao colocar os valores em zero.
 
-Em **Orçamento Mensal**, use **Novo orçamento** para escolher um mês, inclusive futuro. Selecione um orçamento para ver os totais e cadastrar ou editar entradas e despesas. Em uma despesa do tipo **Parcela**, o valor e a porcentagem são calculados conforme o campo editado. Em **Lista de valores**, adicione ou remova itens e acompanhe a soma antes de salvar.
+Em **Orçamento Mensal**, use **Novo orçamento** para escolher um mês, inclusive futuro. Selecione um orçamento para ver os totais e cadastrar ou editar entradas e despesas. Para uma despesa, escolha uma categoria ou um grupo orçamentário. Em uma despesa do tipo **Parcela**, o valor e a porcentagem são calculados conforme o campo editado. Em **Lista de valores**, adicione ou remova itens e acompanhe a soma antes de salvar.
 
 Em **Grupo Orçamentário**, escolha **Novo grupo**, informe o nome e marque as categorias que quer vincular. Use **Editar** para alterar os vínculos e **Excluir** para remover o grupo e preservar as categorias.
 
@@ -416,7 +416,7 @@ Cada conta pode cadastrar um orçamento por competência, incluindo meses futuro
 
 Para criar um orçamento, envie `{"competencia":"2027-01"}`. Cada resumo inclui `id`, `competencia`, `totalEntradas`, `totalDespesas` e `saldoPrevisto`. O saldo é a diferença entre os totais, e a consulta de detalhe inclui também `entradas` e `despesas`.
 
-Para criar ou editar uma entrada, envie `categoriaId` e `valor`. Para uma despesa, envie `categoriaId`, `tipo` e os campos indicados abaixo. A categoria deve pertencer à conta da sessão. Cada operação de edição substitui os campos do lançamento.
+Para criar ou editar uma entrada, envie `categoriaId` e `valor`. Para uma despesa, envie um único vínculo, `categoriaId` ou `grupoOrcamentarioId`, além de `tipo` e dos campos indicados abaixo. A categoria ou o grupo deve pertencer à conta da sessão. Cada operação de edição substitui os campos do lançamento.
 
 | Tipo | Campos adicionais |
 | --- | --- |
@@ -426,9 +426,9 @@ Para criar ou editar uma entrada, envie `categoriaId` e `valor`. Para uma despes
 
 Use decimais com ponto, como `"129.90"`. Valores informados aceitam até 17 dígitos inteiros e duas casas decimais. Porcentagens informadas aceitam até 17 dígitos inteiros e seis casas decimais. Os comentários aceitam até 500 caracteres. Uma lista vazia vale zero.
 
-A resposta de despesa inclui o `valor` calculado, o `percentual` quando aplicável e os campos originalmente informados. O valor da parcela baseada em porcentagem é arredondado para centavos. Em uma parcela baseada em valor, a porcentagem é calculada com até seis casas decimais e vem como `null` quando o total de entradas é zero. Os totais e valores da resposta usam textos decimais com duas casas.
+A resposta de despesa inclui o `valor` calculado, o `percentual` quando aplicável e os campos originalmente informados. A classificação é retornada em `categoriaId`, `categoriaNome`, `grupoOrcamentarioId` e `grupoOrcamentarioNome`, com `null` nos campos do vínculo ausente. O valor da parcela baseada em porcentagem é arredondado para centavos. Em uma parcela baseada em valor, a porcentagem é calculada com até seis casas decimais e vem como `null` quando o total de entradas é zero. Os totais e valores da resposta usam textos decimais com duas casas.
 
-Dados inválidos retornam `400`. Orçamentos, lançamentos ou categorias inexistentes ou de outra conta retornam `404`. Cadastrar duas vezes a mesma competência na mesma conta retorna `409` com o código `ORCAMENTO_COMPETENCIA_DUPLICADA`.
+Dados inválidos retornam `400`. Orçamentos, lançamentos, categorias ou grupos inexistentes ou de outra conta retornam `404`. Cadastrar duas vezes a mesma competência na mesma conta retorna `409` com o código `ORCAMENTO_COMPETENCIA_DUPLICADA`.
 
 ## API de Grupo Orçamentário
 
@@ -446,7 +446,7 @@ Para criar ou atualizar, envie `{"nome":"Despesas essenciais","categoriaIds":[1,
 
 As respostas incluem `id`, `nome` e `categorias`, uma lista de objetos com `id`, `nome` e `ativa`. O PUT substitui o nome e a lista de vínculos. Excluir um grupo preserva suas categorias. Quando uma categoria é excluída pelo cadastro de categorias, ela também sai dos grupos que a usavam.
 
-Dados inválidos retornam `400`. Um grupo ou categoria inexistente ou de outra conta retorna `404`. Um nome já usado retorna `409` com código `GRUPO_ORCAMENTARIO_NOME_DUPLICADO`. Excluir um grupo vinculado a previsões de gastos retorna `409` com código `GRUPO_ORCAMENTARIO_EM_USO`.
+Dados inválidos retornam `400`. Um grupo ou categoria inexistente ou de outra conta retorna `404`. Um nome já usado retorna `409` com código `GRUPO_ORCAMENTARIO_NOME_DUPLICADO`. Excluir um grupo vinculado a previsões de gastos ou despesas do Orçamento Mensal retorna `409` com código `GRUPO_ORCAMENTARIO_EM_USO`.
 
 ## API de usuários
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { nomeClassificacao } from '../classificacaoOrcamentaria'
 import { formatarReais, paraCampoDecimal } from '../orcamento'
 import type { OrcamentoDespesa, OrcamentoEntrada } from '../services/orcamentos'
 
@@ -49,7 +50,11 @@ const formatoReais = computed(
     >
       <thead role="rowgroup">
         <tr role="row">
-          <th scope="col" role="columnheader">{{ t('orcamentos.categoria') }}</th>
+          <th scope="col" role="columnheader">
+            {{
+              t(tipo === 'entrada' ? 'orcamentos.categoria' : 'classificacaoOrcamentaria.titulo')
+            }}
+          </th>
           <th v-if="tipo === 'despesa'" scope="col" role="columnheader" class="tipo">
             {{ t('orcamentos.tipo') }}
           </th>
@@ -59,7 +64,7 @@ const formatoReais = computed(
       </thead>
       <tbody role="rowgroup">
         <tr v-for="item in itens" :key="item.id" role="row">
-          <th scope="row" role="rowheader">{{ item.categoriaNome }}</th>
+          <th scope="row" role="rowheader">{{ nomeClassificacao(item) }}</th>
           <td v-if="'tipo' in item" role="cell" class="tipo">
             {{ t('orcamentos.tipos.' + item.tipo) }}
             <small v-if="item.tipo === 'PARCELA'">
@@ -88,7 +93,7 @@ const formatoReais = computed(
                 class="text-button"
                 type="button"
                 aria-haspopup="dialog"
-                :aria-label="t(secao + '.editarCategoria', { nome: item.categoriaNome })"
+                :aria-label="t(secao + '.editarNome', { nome: nomeClassificacao(item) })"
                 :disabled="ocupado"
                 @click="emit('editar', item)"
               >
@@ -98,7 +103,7 @@ const formatoReais = computed(
                 class="text-button danger-text"
                 type="button"
                 aria-haspopup="dialog"
-                :aria-label="t(secao + '.excluirCategoria', { nome: item.categoriaNome })"
+                :aria-label="t(secao + '.excluirNome', { nome: nomeClassificacao(item) })"
                 :disabled="ocupado"
                 @click="emit('excluir', item)"
               >

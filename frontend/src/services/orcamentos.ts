@@ -1,3 +1,4 @@
+import type { ClassificacaoOrcamentaria, VinculoOrcamentario } from '../classificacaoOrcamentaria'
 import { requisitar } from './http'
 import { cabecalhoCsrf } from './sessao'
 
@@ -34,32 +35,31 @@ export interface ItemDespesaOrcamento {
 
 export type TipoDespesaOrcamento = 'FIXO' | 'PARCELA' | 'LISTA_VALORES'
 
-export type OrcamentoDespesaInput = { categoriaId: number } & (
-  | {
-      tipo: 'FIXO'
-      valorInformado: string
-      percentualInformado?: never
-      itens?: never
-    }
-  | {
-      tipo: 'PARCELA'
-      itens?: never
-    } & (
-      | { valorInformado: string; percentualInformado?: never }
-      | { valorInformado?: never; percentualInformado: string }
-    )
-  | {
-      tipo: 'LISTA_VALORES'
-      itens: ItemDespesaOrcamento[]
-      valorInformado?: never
-      percentualInformado?: never
-    }
-)
+export type OrcamentoDespesaInput = VinculoOrcamentario &
+  (
+    | {
+        tipo: 'FIXO'
+        valorInformado: string
+        percentualInformado?: never
+        itens?: never
+      }
+    | ({
+        tipo: 'PARCELA'
+        itens?: never
+      } & (
+        | { valorInformado: string; percentualInformado?: never }
+        | { valorInformado?: never; percentualInformado: string }
+      ))
+    | {
+        tipo: 'LISTA_VALORES'
+        itens: ItemDespesaOrcamento[]
+        valorInformado?: never
+        percentualInformado?: never
+      }
+  )
 
-export interface OrcamentoDespesa {
+export interface OrcamentoDespesa extends ClassificacaoOrcamentaria {
   id: number
-  categoriaId: number
-  categoriaNome: string
   tipo: TipoDespesaOrcamento
   valor: string
   percentual: string | null

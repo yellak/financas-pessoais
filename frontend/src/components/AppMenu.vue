@@ -211,6 +211,8 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', fecharAoClicar
 }
 
 .app-menu-options ul {
+  display: grid;
+  gap: 4px;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -232,13 +234,17 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', fecharAoClicar
   text-align: left;
 }
 
-.app-menu-link:hover,
+.app-menu-link:hover {
+  background: var(--cor-fundo);
+}
+
 .app-menu-link.router-link-active {
   background: var(--cor-superficie-hover);
+  box-shadow: inset 0 0 0 1px var(--cor-borda-botao-secundario);
 }
 
 .app-menu-theme {
-  margin-top: 8px;
+  margin-top: 4px;
   padding-top: 8px;
   border-top: 1px solid var(--cor-divisor);
 }

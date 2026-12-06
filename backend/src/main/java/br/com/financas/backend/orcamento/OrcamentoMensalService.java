@@ -10,6 +10,9 @@ import java.util.stream.Collectors;
 import br.com.financas.backend.categoria.Categoria;
 import br.com.financas.backend.categoria.CategoriaNaoEncontradaException;
 import br.com.financas.backend.categoria.CategoriaRepository;
+import br.com.financas.backend.grupo.GrupoOrcamentario;
+import br.com.financas.backend.grupo.GrupoOrcamentarioNaoEncontradoException;
+import br.com.financas.backend.grupo.GrupoOrcamentarioRepository;
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,13 +39,15 @@ public class OrcamentoMensalService {
     private final OrcamentoEntradaRepository entradas;
     private final OrcamentoDespesaRepository despesas;
     private final CategoriaRepository categorias;
+    private final GrupoOrcamentarioRepository grupos;
 
     public OrcamentoMensalService(OrcamentoMensalRepository orcamentos, OrcamentoEntradaRepository entradas,
-            OrcamentoDespesaRepository despesas, CategoriaRepository categorias) {
+            OrcamentoDespesaRepository despesas, CategoriaRepository categorias, GrupoOrcamentarioRepository grupos) {
         this.orcamentos = orcamentos;
         this.entradas = entradas;
         this.despesas = despesas;
         this.categorias = categorias;
+        this.grupos = grupos;
     }
 
     public List<OrcamentoMensalResponse.Resumo> listar(Long usuarioId, Integer ano) {
@@ -138,8 +143,9 @@ public class OrcamentoMensalService {
     @Transactional
     public OrcamentoDespesaResponse criarDespesa(Long usuarioId, Long orcamentoId, OrcamentoDespesaRequest request) {
         bloquearOrcamento(usuarioId, orcamentoId);
-        var categoria = encontrarCategoria(usuarioId, request.categoriaId());
-        var despesa = new OrcamentoDespesa(usuarioId, orcamentoId, categoria, request);
+        var categoria = request.categoriaId() == null ? null : encontrarCategoria(usuarioId, request.categoriaId());
+        var grupo = buscarGrupo(usuarioId, request.grupoOrcamentarioId());
+        var despesa = new OrcamentoDespesa(usuarioId, orcamentoId, categoria, grupo, request);
         return salvarDespesa(despesa, usuarioId, orcamentoId, "Despesa de orçamento criada");
     }
 
@@ -148,7 +154,9 @@ public class OrcamentoMensalService {
             OrcamentoDespesaRequest request) {
         bloquearOrcamento(usuarioId, orcamentoId);
         var despesa = encontrarDespesa(usuarioId, orcamentoId, id);
-        despesa.atualizar(encontrarCategoria(usuarioId, request.categoriaId()), request);
+        var categoria = request.categoriaId() == null ? null : encontrarCategoria(usuarioId, request.categoriaId());
+        var grupo = buscarGrupo(usuarioId, request.grupoOrcamentarioId());
+        despesa.atualizar(categoria, grupo, request);
         return salvarDespesa(despesa, usuarioId, orcamentoId, "Despesa de orçamento atualizada");
     }
 
@@ -179,27 +187,42 @@ public class OrcamentoMensalService {
                 .orElseThrow(() -> new CategoriaNaoEncontradaException(categoriaId));
     }
 
+    private GrupoOrcamentario buscarGrupo(Long usuarioId, Long grupoId) {
+        if (grupoId == null) {
+            return null;
+        }
+        return grupos.buscarReferencia(grupoId, usuarioId)
+                .orElseThrow(() -> new GrupoOrcamentarioNaoEncontradoException(grupoId));
+    }
+
     private OrcamentoEntradaResponse salvarEntrada(OrcamentoEntrada entrada, Long orcamentoId, String evento) {
-        var salva = salvarLancamento(() -> entradas.saveAndFlush(entrada), entrada.getCategoria().getId());
+        var salva = salvarLancamento(() -> entradas.saveAndFlush(entrada), entrada.getCategoria().getId(), null);
         registrarAposCommit(evento, orcamentoId, "entradaId", salva.getId());
         return OrcamentoEntradaResponse.de(salva);
     }
 
     private OrcamentoDespesaResponse salvarDespesa(OrcamentoDespesa despesa, Long usuarioId, Long orcamentoId,
             String evento) {
-        var salva = salvarLancamento(() -> despesas.saveAndFlush(despesa), despesa.getCategoria().getId());
+        var categoria = despesa.getCategoria();
+        var grupo = despesa.getGrupoOrcamentario();
+        var salva = salvarLancamento(() -> despesas.saveAndFlush(despesa),
+                categoria == null ? null : categoria.getId(), grupo == null ? null : grupo.getId());
         registrarAposCommit(evento, orcamentoId, "despesaId", salva.getId());
         return OrcamentoDespesaResponse.de(salva, entradas.somar(usuarioId, orcamentoId));
     }
 
-    private <T> T salvarLancamento(Supplier<T> salvar, Long categoriaId) {
+    private <T> T salvarLancamento(Supplier<T> salvar, Long categoriaId, Long grupoId) {
         try {
             return salvar.get();
         } catch (DataIntegrityViolationException exception) {
-            if (exception.getCause() instanceof ConstraintViolationException violacao
-                    && ("fk_orcamento_entradas_categoria_usuario".equals(violacao.getConstraintName())
-                    || "fk_orcamento_despesas_categoria_usuario".equals(violacao.getConstraintName()))) {
-                throw new CategoriaNaoEncontradaException(categoriaId);
+            if (exception.getCause() instanceof ConstraintViolationException violacao) {
+                if ("fk_orcamento_entradas_categoria_usuario".equals(violacao.getConstraintName())
+                        || "fk_orcamento_despesas_categoria_usuario".equals(violacao.getConstraintName())) {
+                    throw new CategoriaNaoEncontradaException(categoriaId);
+                }
+                if ("fk_orcamento_despesas_grupo_usuario".equals(violacao.getConstraintName())) {
+                    throw new GrupoOrcamentarioNaoEncontradoException(grupoId);
+                }
             }
             throw exception;
         }

@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { nomeClassificacao } from '../classificacaoOrcamentaria'
 import AppModal from '../components/AppModal.vue'
 import FormularioLancamentoOrcamento from '../components/FormularioLancamentoOrcamento.vue'
 import ListaLancamentosOrcamento from '../components/ListaLancamentosOrcamento.vue'
@@ -135,7 +136,7 @@ function avisoExclusao(exclusao: Exclusao) {
   if (exclusao.tipo === 'orcamento')
     return t('orcamentos.exclusao.avisoOrcamento', { mes: mes.value })
   const chave = exclusao.tipo === 'entrada' ? 'avisoEntrada' : 'avisoDespesa'
-  return t('orcamentos.exclusao.' + chave, { nome: exclusao.item.categoriaNome })
+  return t('orcamentos.exclusao.' + chave, { nome: nomeClassificacao(exclusao.item) })
 }
 
 watch(

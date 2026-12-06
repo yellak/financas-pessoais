@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.util.List;
 
 import br.com.financas.backend.categoria.Categoria;
+import br.com.financas.backend.grupo.GrupoOrcamentario;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -33,9 +34,13 @@ class OrcamentoDespesa {
     @Column(name = "orcamento_id", nullable = false, updatable = false)
     private Long orcamentoId;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "categoria_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "categoria_id")
     private Categoria categoria;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "grupo_orcamentario_id")
+    private GrupoOrcamentario grupoOrcamentario;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
@@ -54,14 +59,16 @@ class OrcamentoDespesa {
     protected OrcamentoDespesa() {
     }
 
-    OrcamentoDespesa(Long usuarioId, Long orcamentoId, Categoria categoria, OrcamentoDespesaRequest request) {
+    OrcamentoDespesa(Long usuarioId, Long orcamentoId, Categoria categoria, GrupoOrcamentario grupo,
+            OrcamentoDespesaRequest request) {
         this.usuarioId = usuarioId;
         this.orcamentoId = orcamentoId;
-        atualizar(categoria, request);
+        atualizar(categoria, grupo, request);
     }
 
-    void atualizar(Categoria categoria, OrcamentoDespesaRequest request) {
+    void atualizar(Categoria categoria, GrupoOrcamentario grupo, OrcamentoDespesaRequest request) {
         this.categoria = categoria;
+        this.grupoOrcamentario = grupo;
         tipo = request.tipo();
         valorInformado = request.valorInformado() == null ? null : request.valorInformado().setScale(2);
         percentualInformado = request.percentualInformado();
@@ -100,6 +107,10 @@ class OrcamentoDespesa {
 
     Categoria getCategoria() {
         return categoria;
+    }
+
+    GrupoOrcamentario getGrupoOrcamentario() {
+        return grupoOrcamentario;
     }
 
     TipoDespesaOrcamento getTipo() {

@@ -11,9 +11,9 @@ interface OrcamentoDespesaRepository extends JpaRepository<OrcamentoDespesa, Lon
 
     List<OrcamentoDespesa> findAllByUsuarioIdAndOrcamentoIdIn(Long usuarioId, Collection<Long> orcamentoIds);
 
-    @EntityGraph(attributePaths = "categoria")
+    @EntityGraph(attributePaths = {"categoria", "grupoOrcamentario"})
     List<OrcamentoDespesa> findAllByUsuarioIdAndOrcamentoIdOrderByIdAsc(Long usuarioId, Long orcamentoId);
 
-    @EntityGraph(attributePaths = "categoria")
+    @EntityGraph(attributePaths = {"categoria", "grupoOrcamentario"})
     Optional<OrcamentoDespesa> findByUsuarioIdAndOrcamentoIdAndId(Long usuarioId, Long orcamentoId, Long id);
 }

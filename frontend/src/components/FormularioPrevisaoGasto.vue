@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, reactive, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
+import { chaveClassificacao, opcoesClassificacao } from '../classificacaoOrcamentaria'
 import { categoriasApi, type Categoria } from '../services/categorias'
 import { gruposApi, type GrupoOrcamentario } from '../services/grupos'
 import { ErroApi } from '../services/http'
@@ -24,30 +25,7 @@ const carregado = ref(false)
 const salvando = ref(false)
 const erro = ref('')
 
-const opcoes = computed(() =>
-  [
-    {
-      tipo: 'categorias',
-      rotulo: t('previsoes.formulario.categorias'),
-      itens: categorias.value.map((categoria) => ({
-        chave: `categoria:${categoria.id}`,
-        nome: categoria.ativa
-          ? categoria.nome
-          : t('previsoes.formulario.categoriaInativa', { nome: categoria.nome }),
-        vinculo: { categoriaId: categoria.id },
-      })),
-    },
-    {
-      tipo: 'grupos',
-      rotulo: t('previsoes.formulario.grupos'),
-      itens: grupos.value.map((grupo) => ({
-        chave: `grupo:${grupo.id}`,
-        nome: grupo.nome,
-        vinculo: { grupoOrcamentarioId: grupo.id },
-      })),
-    },
-  ].filter((secao) => secao.itens.length),
-)
+const opcoes = computed(() => opcoesClassificacao(categorias.value, grupos.value))
 
 async function tratarErro(falha: unknown) {
   if (falha instanceof ErroApi && falha.status === 401) {
@@ -70,10 +48,7 @@ async function carregar() {
     grupos.value = gruposAtuais
     if (previsao) {
       formulario.descricao = previsao.descricao
-      formulario.classificacao =
-        previsao.grupoOrcamentarioId != null
-          ? `grupo:${previsao.grupoOrcamentarioId}`
-          : `categoria:${previsao.categoriaId}`
+      formulario.classificacao = chaveClassificacao(previsao)
       formulario.valor = previsao.valorEstimado.replace('.', ',')
     }
     carregado.value = true
@@ -102,7 +77,7 @@ async function salvar() {
   if (!descricao)
     return informarCampo('previsoes.formulario.descricaoObrigatoria', campoDescricao.value)
   if (!opcao)
-    return informarCampo('previsoes.formulario.classificacaoObrigatoria', campoClassificacao.value)
+    return informarCampo('classificacaoOrcamentaria.obrigatoria', campoClassificacao.value)
   if (!/^\d{1,17}(?:\.\d{1,2})?$/.test(valorEstimado))
     return informarCampo('previsoes.formulario.valorInvalido', campoValor.value)
 
@@ -157,7 +132,9 @@ onMounted(carregar)
         </div>
         <div class="campos">
           <div class="field">
-            <label :for="`${campoId}-classificacao`">{{ t('previsoes.classificacao') }}</label>
+            <label :for="`${campoId}-classificacao`">{{
+              t('classificacaoOrcamentaria.titulo')
+            }}</label>
             <select
               :id="`${campoId}-classificacao`"
               ref="campoClassificacao"
@@ -167,7 +144,7 @@ onMounted(carregar)
               required
             >
               <option value="" disabled>
-                {{ t('previsoes.formulario.selecionarClassificacao') }}
+                {{ t('classificacaoOrcamentaria.selecionar') }}
               </option>
               <optgroup v-for="secao in opcoes" :key="secao.tipo" :label="secao.rotulo">
                 <option v-for="item in secao.itens" :key="item.chave" :value="item.chave">

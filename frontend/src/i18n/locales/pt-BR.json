@@ -281,8 +281,8 @@
       "editar": "Editar entrada",
       "salvar": "Salvar entrada",
       "vazia": "Nenhuma entrada cadastrada.",
-      "editarCategoria": "Editar entrada de {nome}",
-      "excluirCategoria": "Excluir entrada de {nome}",
+      "editarNome": "Editar entrada de {nome}",
+      "excluirNome": "Excluir entrada de {nome}",
       "salva": "Entrada salva.",
       "excluida": "Entrada excluída."
     },
@@ -292,8 +292,8 @@
       "editar": "Editar despesa",
       "salvar": "Salvar despesa",
       "vazia": "Nenhuma despesa cadastrada.",
-      "editarCategoria": "Editar despesa de {nome}",
-      "excluirCategoria": "Excluir despesa de {nome}",
+      "editarNome": "Editar despesa de {nome}",
+      "excluirNome": "Excluir despesa de {nome}",
       "salva": "Despesa salva.",
       "excluida": "Despesa excluída.",
       "percentual": "Porcentagem das entradas (%)",
@@ -313,10 +313,12 @@
     },
     "formulario": {
       "carregandoCategorias": "Carregando categorias…",
-      "semCategorias": "Cadastre uma categoria para adicionar entradas ou despesas.",
+      "carregandoClassificacoes": "Carregando categorias e grupos orçamentários…",
+      "semCategorias": "Cadastre uma categoria para adicionar entradas.",
+      "semClassificacoes": "Cadastre uma categoria ou um grupo orçamentário para adicionar despesas.",
       "abrirCategorias": "Ir para Categorias",
+      "abrirGrupos": "Ir para Grupo Orçamentário",
       "selecionarCategoria": "Selecione uma categoria",
-      "categoriaInativa": "{nome} (inativa)",
       "categoriaObrigatoria": "Selecione uma categoria.",
       "valorExemplo": "129,90",
       "valorInvalido": "Informe um valor maior ou igual a zero, com até 17 dígitos inteiros e duas casas decimais.",
@@ -333,6 +335,14 @@
       "excluindo": "Excluindo…"
     }
   },
+  "classificacaoOrcamentaria": {
+    "titulo": "Categoria ou Grupo Orçamentário",
+    "nomeGrupo": "{nome} (grupo)",
+    "selecionar": "Selecione uma opção",
+    "grupos": "Grupos orçamentários",
+    "categoriaInativa": "{nome} (inativa)",
+    "obrigatoria": "Selecione uma categoria ou um grupo orçamentário."
+  },
   "previsoes": {
     "titulo": "Previsão de Gastos",
     "tituloPagina": "Previsão de Gastos · Finanças pessoais",
@@ -344,8 +354,6 @@
     "tentarNovamente": "Tentar novamente",
     "listaVazia": "Nenhum gasto previsto cadastrado",
     "tipoGasto": "Tipo de gasto",
-    "classificacao": "Categoria ou Grupo Orçamentário",
-    "nomeGrupo": "{nome} (grupo)",
     "valor": "Valor estimado",
     "acoes": "Ações",
     "totalEstimado": "Total estimado",
@@ -372,16 +380,11 @@
       "tipoExemplo": "Ex.: Gasolina",
       "valorExemplo": "175,00",
       "valorAjuda": "Use até duas casas decimais. Você pode informar zero.",
-      "selecionarClassificacao": "Selecione uma opção",
-      "categorias": "Categorias",
-      "grupos": "Grupos orçamentários",
-      "categoriaInativa": "{nome} (inativa)",
       "semClassificacoes": "Cadastre uma categoria ou um grupo orçamentário para adicionar um gasto previsto.",
       "abrirCategorias": "Ir para Categorias",
       "abrirGrupos": "Ir para Grupo Orçamentário",
       "cadastrar": "Cadastrar gasto",
       "descricaoObrigatoria": "Informe o tipo de gasto.",
-      "classificacaoObrigatoria": "Selecione uma categoria ou um grupo orçamentário.",
       "valorInvalido": "Informe um valor maior ou igual a zero, com até 17 dígitos inteiros e duas casas decimais."
     },
     "sucesso": {

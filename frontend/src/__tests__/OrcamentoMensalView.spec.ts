@@ -19,6 +19,7 @@ const resumo: OrcamentoMensalResumo = {
   saldoPrevisto: '100.05',
 }
 const categoria = { id: 5, nome: 'Outros', descricao: null, ativa: true }
+const grupo = { id: 5, nome: 'Essenciais', categorias: [categoria] }
 const entrada = { id: 4, categoriaId: categoria.id, categoriaNome: categoria.nome, valor: '100.05' }
 let orcamento: OrcamentoMensal
 let wrapper: VueWrapper | undefined
@@ -64,6 +65,7 @@ beforeEach(() => {
     if (typeof url !== 'string') throw new Error('Rota de teste inválida')
     if (opcoes?.method) return gravar(url, opcoes)
     if (url === '/api/categorias') return Response.json([categoria])
+    if (url === '/api/grupos-orcamentarios') return Response.json([grupo])
     if (url === rota) return Response.json([resumo, { ...resumo, id: 6, competencia: '2020-12' }])
     if (url === detalhe) return Response.json(orcamento)
     return new Response(null, { status: 404 })
@@ -142,12 +144,17 @@ describe('Orçamento Mensal', () => {
     expect(router.currentRoute.value.fullPath).toBe(caminho + '/7')
   })
 
-  it('soma os itens com centavos exatos, permite remover e envia o resultado para o orçamento', async () => {
+  it('soma os itens com centavos exatos e permite cadastrar a despesa para um grupo', async () => {
     const { pagina } = await montar()
     await pagina.get('section:last-child .panel-heading button').trigger('click')
     await flushPromises()
     const formulario = pagina.get('dialog form')
-    await formulario.get('select[name="categoriaId"]').setValue('5')
+    const classificacao = formulario.get('select[name="classificacao"]')
+    expect(classificacao.findAll('optgroup').map((item) => item.attributes('label'))).toEqual([
+      'Categorias',
+      'Grupos orçamentários',
+    ])
+    await classificacao.setValue('grupo:5')
     await formulario.get('select[name="tipo"]').setValue('LISTA_VALORES')
     await formulario.get('input[name="itemValor"]').setValue('0,10')
     await formulario.get('input[name="itemComentario"]').setValue('Primeiro item')
@@ -160,8 +167,10 @@ describe('Orçamento Mensal', () => {
     gravar.mockImplementationOnce(() => {
       const despesa = {
         id: 11,
-        categoriaId: 5,
-        categoriaNome: 'Outros',
+        categoriaId: null,
+        categoriaNome: null,
+        grupoOrcamentarioId: grupo.id,
+        grupoOrcamentarioNome: grupo.nome,
         tipo: 'LISTA_VALORES' as const,
         valor: '0.10',
         valorInformado: null,
@@ -184,7 +193,7 @@ describe('Orçamento Mensal', () => {
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({
-          categoriaId: 5,
+          grupoOrcamentarioId: 5,
           tipo: 'LISTA_VALORES',
           itens: [{ valor: '0.10', comentario: 'Primeiro item' }],
         }),
@@ -192,6 +201,26 @@ describe('Orçamento Mensal', () => {
     )
     expect(pagina.find('dialog').exists()).toBe(false)
     expect(pagina.get('.saldo dd').text()).toContain('99,95')
+    expect(pagina.text()).toContain('Essenciais (grupo)')
+    await pagina.get('[aria-label="Editar despesa de Essenciais (grupo)"]').trigger('click')
+    await flushPromises()
+    const editor = pagina.get('dialog form')
+    const vinculo = editor.get<HTMLSelectElement>('select[name="classificacao"]')
+    expect(vinculo.element.value).toBe('grupo:5')
+    await vinculo.setValue('categoria:5')
+    await editor.trigger('submit')
+    await flushPromises()
+    expect(gravar).toHaveBeenLastCalledWith(
+      detalhe + '/despesas/11',
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify({
+          categoriaId: 5,
+          tipo: 'LISTA_VALORES',
+          itens: [{ valor: '0.10', comentario: 'Primeiro item' }],
+        }),
+      }),
+    )
   })
 
   it('recalcula parcela nos dois sentidos e envia somente o último campo editado', async () => {
@@ -199,7 +228,7 @@ describe('Orçamento Mensal', () => {
     await pagina.get('section:last-child .panel-heading button').trigger('click')
     await flushPromises()
     const formulario = pagina.get('dialog form')
-    await formulario.get('select[name="categoriaId"]').setValue('5')
+    await formulario.get('select[name="classificacao"]').setValue('categoria:5')
     await formulario.get('select[name="tipo"]').setValue('PARCELA')
     await formulario.get('input[name="percentual"]').setValue('10')
     expect(formulario.get<HTMLInputElement>('input[name="valor"]').element.value).toBe('10,01')
@@ -221,6 +250,8 @@ describe('Orçamento Mensal', () => {
     await pagina.get('[aria-label="Editar entrada de Outros"]').trigger('click')
     await flushPromises()
     const formulario = pagina.get('dialog form')
+    expect(formulario.find('optgroup').exists()).toBe(false)
+    expect(leitura.mock.calls.map(([url]) => url)).not.toContain('/api/grupos-orcamentarios')
     expect(formulario.get<HTMLInputElement>('input[name="valor"]').element.value).toBe('100,05')
     await formulario.get('input[name="valor"]').setValue('99999999999999999,99')
     await formulario.trigger('submit')

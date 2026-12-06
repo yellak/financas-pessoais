@@ -3,6 +3,11 @@ import { computed, nextTick, onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
 import {
+  chaveClassificacao,
+  opcoesClassificacao,
+  type VinculoOrcamentario,
+} from '../classificacaoOrcamentaria'
+import {
   calcularPercentualParcela,
   calcularValorParcela,
   erroOrcamento,
@@ -13,6 +18,7 @@ import {
   type EdicaoLancamentoOrcamento,
 } from '../orcamento'
 import { categoriasApi, type Categoria } from '../services/categorias'
+import { gruposApi, type GrupoOrcamentario } from '../services/grupos'
 import {
   orcamentosApi,
   type ItemDespesaOrcamento,
@@ -33,13 +39,17 @@ const router = useRouter()
 const campos = useId()
 const botaoAdicionar = ref<HTMLButtonElement | null>(null)
 const avisoErro = ref<HTMLElement | null>(null)
-const categorias = ref<Categoria[] | null>(null)
+const categorias = ref<Categoria[]>([])
+const grupos = ref<GrupoOrcamentario[]>([])
 const carregando = ref(true)
+const carregado = ref(false)
 const salvando = ref(false)
 const erro = ref('')
 const campoInvalido = ref('')
 const despesa = props.edicao.tipo === 'despesa' ? props.edicao.item : null
-const categoriaId = ref(props.edicao.item?.categoriaId ?? 0)
+const classificacao = ref(props.edicao.item ? chaveClassificacao(props.edicao.item) : '')
+const opcoes = computed(() => opcoesClassificacao(categorias.value, grupos.value))
+const itensClassificacao = computed(() => opcoes.value.flatMap((secao) => secao.itens))
 const tipo = ref<TipoDespesaOrcamento>(despesa?.tipo ?? 'FIXO')
 const tipos: TipoDespesaOrcamento[] = ['FIXO', 'PARCELA', 'LISTA_VALORES']
 const valor = ref(paraCampoDecimal(props.edicao.item?.valor ?? null))
@@ -133,11 +143,17 @@ function limparErro() {
   campoInvalido.value = ''
 }
 
-async function carregarCategorias() {
+async function carregarClassificacoes() {
   carregando.value = true
   erro.value = ''
   try {
-    categorias.value = await categoriasApi.listar()
+    const [categoriasAtuais, gruposAtuais] = await Promise.all([
+      categoriasApi.listar(),
+      props.edicao.tipo === 'despesa' ? gruposApi.listar() : [],
+    ])
+    categorias.value = categoriasAtuais
+    grupos.value = gruposAtuais
+    carregado.value = true
   } catch (falha) {
     erro.value = await erroOrcamento(falha, router)
   } finally {
@@ -145,7 +161,7 @@ async function carregarCategorias() {
   }
 }
 
-function dadosDespesa(categoriaId: number): OrcamentoDespesaInput | null {
+function dadosDespesa(vinculo: VinculoOrcamentario): OrcamentoDespesaInput | null {
   if (tipo.value === 'LISTA_VALORES') {
     const lista: ItemDespesaOrcamento[] = []
     for (const item of itens.value) {
@@ -156,7 +172,7 @@ function dadosDespesa(categoriaId: number): OrcamentoDespesaInput | null {
       }
       lista.push({ valor: decimal, comentario: item.comentario })
     }
-    return { categoriaId, tipo: 'LISTA_VALORES', itens: lista }
+    return { ...vinculo, tipo: 'LISTA_VALORES', itens: lista }
   }
 
   if (tipo.value === 'PARCELA' && base.value === 'percentual') {
@@ -165,7 +181,7 @@ function dadosDespesa(categoriaId: number): OrcamentoDespesaInput | null {
       erroDoCampo('orcamentos.formulario.percentualInvalido', 'percentual')
       return null
     }
-    return { categoriaId, tipo: 'PARCELA', percentualInformado: decimal }
+    return { ...vinculo, tipo: 'PARCELA', percentualInformado: decimal }
   }
 
   const decimal = normalizarDecimal(valor.value, 2)
@@ -173,32 +189,40 @@ function dadosDespesa(categoriaId: number): OrcamentoDespesaInput | null {
     erroDoCampo('orcamentos.formulario.valorInvalido', 'valor')
     return null
   }
-  return { categoriaId, tipo: tipo.value, valorInformado: decimal }
+  return { ...vinculo, tipo: tipo.value, valorInformado: decimal }
 }
 
 async function salvar() {
-  if (salvando.value || carregando.value || !categorias.value) return
+  if (salvando.value || !carregado.value) return
   limparErro()
-  const categoria = categoriaId.value
-  if (!categorias.value.some((item) => item.id === categoria)) {
-    erroDoCampo('orcamentos.formulario.categoriaObrigatoria', 'categoria')
+  const { edicao, orcamentoId } = props
+  const vinculo = itensClassificacao.value.find(
+    (item) => item.chave === classificacao.value,
+  )?.vinculo
+  if (!vinculo) {
+    erroDoCampo(
+      edicao.tipo === 'entrada'
+        ? 'orcamentos.formulario.categoriaObrigatoria'
+        : 'classificacaoOrcamentaria.obrigatoria',
+      'classificacao',
+    )
     return
   }
 
-  const { edicao, orcamentoId } = props
   salvando.value = true
   try {
     if (edicao.tipo === 'entrada') {
+      if (vinculo.categoriaId === undefined) return
       const decimal = normalizarDecimal(valor.value, 2)
       if (decimal === null) {
         erroDoCampo('orcamentos.formulario.valorInvalido', 'valor')
         return
       }
-      const dados = { categoriaId: categoria, valor: decimal }
+      const dados = { categoriaId: vinculo.categoriaId, valor: decimal }
       if (edicao.item) await orcamentosApi.entradas.atualizar(orcamentoId, edicao.item.id, dados)
       else await orcamentosApi.entradas.criar(orcamentoId, dados)
     } else {
-      const dados = dadosDespesa(categoria)
+      const dados = dadosDespesa(vinculo)
       if (!dados) return
       if (edicao.item) await orcamentosApi.despesas.atualizar(orcamentoId, edicao.item.id, dados)
       else await orcamentosApi.despesas.criar(orcamentoId, dados)
@@ -213,13 +237,19 @@ async function salvar() {
   }
 }
 
-onMounted(carregarCategorias)
+onMounted(carregarClassificacoes)
 </script>
 
 <template>
   <AppModal class="editor-lancamento" :titulo="titulo" :ocupado="salvando" @fechar="emit('fechar')">
     <p v-if="carregando" class="empty-state" role="status">
-      {{ t('orcamentos.formulario.carregandoCategorias') }}
+      {{
+        t(
+          edicao.tipo === 'entrada'
+            ? 'orcamentos.formulario.carregandoCategorias'
+            : 'orcamentos.formulario.carregandoClassificacoes',
+        )
+      }}
     </p>
     <div v-else class="editor">
       <p
@@ -232,31 +262,55 @@ onMounted(carregarCategorias)
       >
         {{ erro }}
       </p>
-      <form v-if="categorias?.length" novalidate :aria-busy="salvando" @submit.prevent="salvar">
+      <form
+        v-if="carregado && itensClassificacao.length"
+        novalidate
+        :aria-busy="salvando"
+        @submit.prevent="salvar"
+      >
         <p class="mes">{{ mes }}</p>
 
         <div class="campos" :class="{ 'duas-colunas': edicao.tipo === 'despesa' }">
           <div class="field">
-            <label :for="campos + '-categoria'">{{ t('orcamentos.categoria') }}</label>
+            <label :for="campos + '-classificacao'">
+              {{
+                t(
+                  edicao.tipo === 'entrada'
+                    ? 'orcamentos.categoria'
+                    : 'classificacaoOrcamentaria.titulo',
+                )
+              }}
+            </label>
             <select
-              :id="campos + '-categoria'"
-              v-model="categoriaId"
-              name="categoriaId"
-              :aria-invalid="!!mensagemDoCampo('categoria') || undefined"
-              :aria-describedby="mensagemDoCampo('categoria')"
+              :id="campos + '-classificacao'"
+              v-model="classificacao"
+              :name="edicao.tipo === 'entrada' ? 'categoriaId' : 'classificacao'"
+              :aria-invalid="!!mensagemDoCampo('classificacao') || undefined"
+              :aria-describedby="mensagemDoCampo('classificacao')"
               :disabled="salvando"
               required
             >
-              <option :value="0" disabled>
-                {{ t('orcamentos.formulario.selecionarCategoria') }}
-              </option>
-              <option v-for="categoria in categorias" :key="categoria.id" :value="categoria.id">
+              <option value="" disabled>
                 {{
-                  categoria.ativa
-                    ? categoria.nome
-                    : t('orcamentos.formulario.categoriaInativa', { nome: categoria.nome })
+                  t(
+                    edicao.tipo === 'entrada'
+                      ? 'orcamentos.formulario.selecionarCategoria'
+                      : 'classificacaoOrcamentaria.selecionar',
+                  )
                 }}
               </option>
+              <template v-if="edicao.tipo === 'entrada'">
+                <option v-for="item in itensClassificacao" :key="item.chave" :value="item.chave">
+                  {{ item.nome }}
+                </option>
+              </template>
+              <template v-else>
+                <optgroup v-for="secao in opcoes" :key="secao.tipo" :label="secao.rotulo">
+                  <option v-for="item in secao.itens" :key="item.chave" :value="item.chave">
+                    {{ item.nome }}
+                  </option>
+                </optgroup>
+              </template>
             </select>
           </div>
           <div v-if="edicao.tipo === 'despesa'" class="field">
@@ -414,13 +468,30 @@ onMounted(carregarCategorias)
           </div>
         </div>
       </form>
-      <template v-else-if="categorias">
-        <p class="form-hint">{{ t('orcamentos.formulario.semCategorias') }}</p>
-        <RouterLink class="button primary" to="/categorias">
-          {{ t('orcamentos.formulario.abrirCategorias') }}
-        </RouterLink>
+      <template v-else-if="carregado">
+        <p class="form-hint">
+          {{
+            t(
+              edicao.tipo === 'entrada'
+                ? 'orcamentos.formulario.semCategorias'
+                : 'orcamentos.formulario.semClassificacoes',
+            )
+          }}
+        </p>
+        <div class="form-actions">
+          <RouterLink class="button primary" to="/categorias">
+            {{ t('orcamentos.formulario.abrirCategorias') }}
+          </RouterLink>
+          <RouterLink
+            v-if="edicao.tipo === 'despesa'"
+            class="button secondary"
+            to="/grupos-orcamentarios"
+          >
+            {{ t('orcamentos.formulario.abrirGrupos') }}
+          </RouterLink>
+        </div>
       </template>
-      <button v-else class="button secondary" type="button" @click="carregarCategorias">
+      <button v-else class="button secondary" type="button" @click="carregarClassificacoes">
         {{ t('orcamentos.tentarNovamente') }}
       </button>
     </div>

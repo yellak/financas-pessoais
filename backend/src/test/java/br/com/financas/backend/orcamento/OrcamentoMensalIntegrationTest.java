@@ -1,8 +1,10 @@
 package br.com.financas.backend.orcamento;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import com.jayway.jsonpath.JsonPath;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -223,12 +225,98 @@ class OrcamentoMensalIntegrationTest {
     }
 
     @Test
+    void vinculaDespesaAoGrupoEPermiteTrocarParaCategoria() throws Exception {
+        var conta = entrar("ana@example.com");
+        long orcamento = criarOrcamento(conta, "2036-01");
+        long categoria = categoria(conta);
+        long grupo = grupo(conta);
+        jdbc.update("INSERT INTO grupo_orcamentario_categorias VALUES (?, ?, ?)", conta.id(), grupo, categoria);
+        requisitar(post(ENTRADAS, orcamento), conta, entrada(categoria, "500")).andExpect(status().isCreated());
+        long despesa = idCriado(requisitar(post(DESPESAS, orcamento), conta,
+                despesaDoGrupo(grupo, "PARCELA", "\"percentualInformado\":\"10\""))
+                .andExpect(jsonPath("$.categoriaId").value(nullValue()))
+                .andExpect(jsonPath("$.grupoOrcamentarioId").value(grupo))
+                .andExpect(jsonPath("$.valor").value("50.00")), orcamentoUrl(orcamento) + "/despesas");
+
+        requisitar(get(ORCAMENTO, orcamento), conta).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalDespesas").value("50.00"))
+                .andExpect(jsonPath("$.despesas[0].grupoOrcamentarioNome").value("Essenciais"));
+        requisitar(get(LISTA), conta).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].saldoPrevisto").value("450.00"));
+        requisitar(delete("/api/grupos-orcamentarios/{id}", grupo), conta).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("GRUPO_ORCAMENTARIO_EM_USO"));
+
+        requisitar(put(DESPESA, orcamento, despesa), conta, despesa(categoria, "FIXO", "\"valorInformado\":\"50\""))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.categoriaId").value(categoria));
+        requisitar(get(DESPESA, orcamento, despesa), conta).andExpect(status().isOk())
+                .andExpect(jsonPath("$.grupoOrcamentarioId").value(nullValue()));
+        requisitar(delete("/api/grupos-orcamentarios/{id}", grupo), conta).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void exigeUmUnicoVinculoDaContaNaApiENoBanco() throws Exception {
+        var ana = entrar("ana@example.com");
+        var bia = entrar("bia@example.com");
+        long orcamento = criarOrcamento(ana, "2036-01");
+        long categoria = categoria(ana);
+        long grupo = grupo(ana);
+        long grupoBia = grupo(bia);
+        String valor = "\"valorInformado\":\"100\"";
+
+        requisitar(post(DESPESAS, orcamento), ana, "{\"tipo\":\"FIXO\"," + valor + "}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.erros.classificacaoValida").exists());
+        requisitar(post(DESPESAS, orcamento), ana,
+                despesa(categoria, "FIXO", valor + ",\"grupoOrcamentarioId\":" + grupo))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.erros.classificacaoValida").exists());
+        requisitar(post(DESPESAS, orcamento), ana, despesaDoGrupo(grupoBia, "FIXO", valor))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.codigo").value("GRUPO_ORCAMENTARIO_NAO_ENCONTRADO"));
+
+        long id = idCriado(requisitar(post(DESPESAS, orcamento), ana, despesa(categoria, "FIXO", valor)),
+                orcamentoUrl(orcamento) + "/despesas");
+        assertThatThrownBy(() -> jdbc.update("UPDATE orcamento_despesas SET categoria_id = NULL WHERE id = ?", id))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("UPDATE orcamento_despesas SET grupo_orcamentario_id = ? WHERE id = ?", grupo, id))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("""
+                UPDATE orcamento_despesas SET categoria_id = NULL, grupo_orcamentario_id = ? WHERE id = ?
+                """, grupoBia, id)).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void migraDespesaLegadaPreservandoOrcamentoValorECategoria() {
+        var flyway = Flyway.configure().dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+                .schemas("teste_migracao_despesas");
+        flyway.target("10").load().migrate();
+        jdbc.update("INSERT INTO teste_migracao_despesas.usuarios (id, email, senha_hash) VALUES (?, ?, ?)",
+                1L, "ana@example.com", senhas.encode(SENHA));
+        jdbc.update("INSERT INTO teste_migracao_despesas.categorias (id, usuario_id, nome) VALUES (2, 1, 'Mercado')");
+        jdbc.update("""
+                INSERT INTO teste_migracao_despesas.orcamentos_mensais (id, usuario_id, competencia)
+                VALUES (3, 1, DATE '2036-01-01')
+                """);
+        jdbc.update("""
+                INSERT INTO teste_migracao_despesas.orcamento_despesas
+                    (id, usuario_id, orcamento_id, categoria_id, tipo, valor_informado)
+                VALUES (4, 1, 3, 2, 'FIXO', 45.60)
+                """);
+
+        flyway.target("latest").load().migrate();
+
+        assertThat(jdbc.queryForMap("SELECT * FROM teste_migracao_despesas.orcamento_despesas WHERE id = 4"))
+                .containsEntry("orcamento_id", 3L).containsEntry("categoria_id", 2L)
+                .containsEntry("valor_informado", new BigDecimal("45.60")).containsEntry("grupo_orcamentario_id", null);
+    }
+
+    @Test
     void exclusaoDaContaRemoveOrcamentoComEntradasEDespesas() throws Exception {
         var conta = entrar("ana@example.com");
         long orcamento = criarOrcamento(conta, "2036-01");
         long categoria = categoria(conta);
         requisitar(post(ENTRADAS, orcamento), conta, entrada(categoria, "500")).andExpect(status().isCreated());
         requisitar(post(DESPESAS, orcamento), conta, despesa(categoria, "FIXO", "\"valorInformado\":\"100\""))
+                .andExpect(status().isCreated());
+        long grupo = grupo(conta);
+        requisitar(post(DESPESAS, orcamento), conta, despesaDoGrupo(grupo, "LISTA_VALORES", "\"itens\":[]"))
                 .andExpect(status().isCreated());
 
         assertThat(jdbc.update("DELETE FROM usuarios WHERE id = ?", conta.id())).isEqualTo(1);
@@ -263,6 +351,11 @@ class OrcamentoMensalIntegrationTest {
                 Long.class, conta.id());
     }
 
+    private long grupo(Conta conta) {
+        return jdbc.queryForObject("INSERT INTO grupos_orcamentarios (usuario_id, nome) VALUES (?, 'Essenciais') RETURNING id",
+                Long.class, conta.id());
+    }
+
     private long criarOrcamento(Conta conta, String competencia) throws Exception {
         return idCriado(requisitar(post(LISTA), conta, "{\"competencia\":\"%s\"}".formatted(competencia))
                 .andExpect(jsonPath("$.competencia").value(competencia)), LISTA);
@@ -281,6 +374,10 @@ class OrcamentoMensalIntegrationTest {
 
     private String despesa(long categoria, String tipo, String campos) {
         return "{\"categoriaId\":%d,\"tipo\":\"%s\",%s}".formatted(categoria, tipo, campos);
+    }
+
+    private String despesaDoGrupo(long grupo, String tipo, String campos) {
+        return "{\"grupoOrcamentarioId\":%d,\"tipo\":\"%s\",%s}".formatted(grupo, tipo, campos);
     }
 
     private String orcamentoUrl(long id) {

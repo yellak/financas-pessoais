@@ -60,7 +60,8 @@ public class GrupoOrcamentarioService {
             repository.flush();
         } catch (DataIntegrityViolationException exception) {
             if (exception.getCause() instanceof ConstraintViolationException violacao
-                    && "fk_previsoes_gastos_grupo_usuario".equals(violacao.getConstraintName())) {
+                    && ("fk_previsoes_gastos_grupo_usuario".equals(violacao.getConstraintName())
+                    || "fk_orcamento_despesas_grupo_usuario".equals(violacao.getConstraintName()))) {
                 throw new GrupoOrcamentarioEmUsoException();
             }
             throw exception;

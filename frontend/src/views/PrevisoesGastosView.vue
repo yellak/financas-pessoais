@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import { nomeClassificacao } from '../classificacaoOrcamentaria'
 import AppModal from '../components/AppModal.vue'
 import FormularioPrevisaoGasto from '../components/FormularioPrevisaoGasto.vue'
 import { ErroApi } from '../services/http'
@@ -215,7 +216,7 @@ onMounted(carregar)
           <tr role="row">
             <th scope="col" role="columnheader">{{ t('previsoes.tipoGasto') }}</th>
             <th scope="col" role="columnheader" class="coluna-categoria">
-              {{ t('previsoes.classificacao') }}
+              {{ t('classificacaoOrcamentaria.titulo') }}
             </th>
             <th scope="col" role="columnheader" class="coluna-valor">{{ t('previsoes.valor') }}</th>
             <th scope="col" role="columnheader" class="coluna-acoes">{{ t('previsoes.acoes') }}</th>
@@ -225,13 +226,7 @@ onMounted(carregar)
           <tr v-for="gasto in lista.itens" :key="gasto.id" role="row">
             <th scope="row" role="rowheader" class="gasto-descricao">{{ gasto.descricao }}</th>
             <td role="cell" class="gasto-categoria">
-              <span class="categoria">
-                {{
-                  gasto.grupoOrcamentarioId != null
-                    ? t('previsoes.nomeGrupo', { nome: gasto.grupoOrcamentarioNome })
-                    : gasto.categoriaNome
-                }}
-              </span>
+              <span class="categoria">{{ nomeClassificacao(gasto) }}</span>
             </td>
             <td role="cell" class="gasto-valor">{{ formatarValor(gasto.valorEstimado) }}</td>
             <td role="cell" class="gasto-acoes">
