@@ -272,6 +272,14 @@
     "entradasPrevistas": "Entradas previstas",
     "despesasPrevistas": "Despesas previstas",
     "saldoPrevisto": "Saldo previsto",
+    "importacao": {
+      "acao": "Importar gastos previstos",
+      "criar": "Criar e importar gastos previstos",
+      "criando": "Criando e importando…",
+      "importando": "Importando gastos previstos…",
+      "sucesso": "{quantidade} despesa importada. | {quantidade} despesas importadas.",
+      "vazia": "Nenhum gasto previsto cadastrado para importar."
+    },
     "tipos": {
       "FIXO": "Valor fixo",
       "PARCELA": "Parcela",

@@ -2,7 +2,11 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { i18n } from '@/i18n'
-import type { OrcamentoMensal, OrcamentoMensalResumo } from '../services/orcamentos'
+import type {
+  OrcamentoDespesa,
+  OrcamentoMensal,
+  OrcamentoMensalResumo,
+} from '../services/orcamentos'
 import OrcamentoMensalView from '../views/OrcamentoMensalView.vue'
 import OrcamentosMensaisView from '../views/OrcamentosMensaisView.vue'
 
@@ -21,6 +25,19 @@ const resumo: OrcamentoMensalResumo = {
 const categoria = { id: 5, nome: 'Outros', descricao: null, ativa: true }
 const grupo = { id: 5, nome: 'Essenciais', categorias: [categoria] }
 const entrada = { id: 4, categoriaId: categoria.id, categoriaNome: categoria.nome, valor: '100.05' }
+const despesaImportada: OrcamentoDespesa = {
+  id: 18,
+  categoriaId: categoria.id,
+  categoriaNome: categoria.nome,
+  grupoOrcamentarioId: null,
+  grupoOrcamentarioNome: null,
+  tipo: 'FIXO',
+  valor: '20.00',
+  percentual: null,
+  valorInformado: '20.00',
+  percentualInformado: null,
+  itens: null,
+}
 let orcamento: OrcamentoMensal
 let wrapper: VueWrapper | undefined
 
@@ -142,6 +159,83 @@ describe('Orçamento Mensal', () => {
       }),
     )
     expect(router.currentRoute.value.fullPath).toBe(caminho + '/7')
+  })
+
+  it('cria um orçamento com os gastos previstos em uma única requisição', async () => {
+    const { pagina, router } = await montar(caminho)
+    gravar.mockImplementationOnce(() => {
+      orcamento = { ...orcamento, totalDespesas: '20.00', despesas: [despesaImportada] }
+      return Response.json(orcamento, { status: 201 })
+    })
+    await pagina.get('button[aria-haspopup="dialog"]').trigger('click')
+    const formulario = pagina.get('dialog form')
+    await formulario.get('select[name="mes"]').setValue('01')
+    await formulario.get('input[name="ano"]').setValue('2099')
+    const importar = formulario
+      .findAll('button')
+      .find((botao) => botao.text() === 'Criar e importar gastos previstos')
+    await importar!.trigger('click')
+    await flushPromises()
+
+    expect(gravar).toHaveBeenCalledExactlyOnceWith(
+      rota,
+      expect.objectContaining({
+        method: 'POST',
+        body: '{"competencia":"2099-01","importarGastosPrevistos":true}',
+      }),
+    )
+    expect(router.currentRoute.value.fullPath).toBe(caminho + '/7')
+    const despesa = pagina.get('section:last-child tbody tr')
+    expect(despesa.text()).toContain('Valor fixo')
+    expect(despesa.text()).toContain('20,00')
+  })
+
+  it('importa despesas no orçamento aberto e mostra o resultado e os totais retornados pela API', async () => {
+    const anterior: OrcamentoDespesa = {
+      ...despesaImportada,
+      id: 17,
+      tipo: 'FIXO',
+      valor: '10.00',
+      valorInformado: '10.00',
+      itens: null,
+    }
+    orcamento = { ...orcamento, despesas: [anterior], totalDespesas: '10.00' }
+    const { pagina } = await montar()
+    gravar.mockImplementationOnce(() => {
+      orcamento = {
+        ...orcamento,
+        despesas: [anterior, despesaImportada],
+        totalDespesas: '30.00',
+        saldoPrevisto: '70.05',
+      }
+      return Response.json({ quantidadeImportada: 1, orcamento })
+    })
+    const importar = pagina.get('section:last-child .acoes-painel button.secondary')
+    expect(importar.text()).toBe('Importar gastos previstos')
+    await importar.trigger('click')
+    await flushPromises()
+
+    expect(gravar).toHaveBeenCalledExactlyOnceWith(
+      detalhe + '/despesas/importar-previsoes',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ 'X-CSRF-TOKEN': 'csrf-teste' }),
+      }),
+    )
+    expect(pagina.get('[role="status"]').text()).toBe('1 despesa importada.')
+    const despesas = pagina.findAll('section:last-child tbody tr')
+    expect(despesas).toHaveLength(2)
+    expect(despesas[0]!.text()).toContain('10,00')
+    expect(despesas[1]!.text()).toContain('Valor fixo')
+    expect(despesas[1]!.text()).toContain('20,00')
+    expect(pagina.get('.saldo dd').text()).toContain('70,05')
+
+    gravar.mockImplementationOnce(() => Response.json({ quantidadeImportada: 0, orcamento }))
+    await importar.trigger('click')
+    await flushPromises()
+    expect(pagina.get('[role="status"]').text()).toBe(
+      'Nenhum gasto previsto cadastrado para importar.',
+    )
   })
 
   it('soma os itens com centavos exatos e permite cadastrar a despesa para um grupo', async () => {

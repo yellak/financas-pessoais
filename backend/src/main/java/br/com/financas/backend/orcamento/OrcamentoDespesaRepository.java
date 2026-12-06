@@ -6,6 +6,8 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 
 interface OrcamentoDespesaRepository extends JpaRepository<OrcamentoDespesa, Long> {
 
@@ -16,4 +18,17 @@ interface OrcamentoDespesaRepository extends JpaRepository<OrcamentoDespesa, Lon
 
     @EntityGraph(attributePaths = {"categoria", "grupoOrcamentario"})
     Optional<OrcamentoDespesa> findByUsuarioIdAndOrcamentoIdAndId(Long usuarioId, Long orcamentoId, Long id);
+
+    @Modifying
+    @Query(value = """
+            INSERT INTO orcamento_despesas
+                (usuario_id, orcamento_id, categoria_id, grupo_orcamentario_id, tipo, valor_informado)
+            SELECT previsao.usuario_id, :orcamentoId, previsao.categoria_id, previsao.grupo_orcamentario_id,
+                'FIXO', SUM(previsao.valor_estimado)
+            FROM previsoes_gastos previsao
+            WHERE previsao.usuario_id = :usuarioId
+            GROUP BY previsao.usuario_id, previsao.categoria_id, previsao.grupo_orcamentario_id
+            ORDER BY MIN(previsao.id)
+            """, nativeQuery = true)
+    int importarPrevisoes(Long usuarioId, Long orcamentoId);
 }

@@ -100,6 +100,8 @@ Em **Previsão de Gastos**, vincule cada gasto estimado a uma categoria ou a um 
 
 Em **Orçamento Mensal**, use **Novo orçamento** para escolher um mês, inclusive futuro. Selecione um orçamento para ver os totais e cadastrar ou editar entradas e despesas. Para uma despesa, escolha uma categoria ou um grupo orçamentário. Em uma despesa do tipo **Parcela**, o valor e a porcentagem são calculados conforme o campo editado. Em **Lista de valores**, adicione ou remova itens e acompanhe a soma antes de salvar.
 
+Use **Criar e importar gastos previstos** ao escolher um mês ou **Importar gastos previstos** na seção **Despesas** de um orçamento aberto. Cada total por categoria ou grupo orçamentário gera uma nova despesa do tipo **Valor fixo**. Os lançamentos já cadastrados são preservados.
+
 Em **Grupo Orçamentário**, escolha **Novo grupo**, informe o nome e marque as categorias que quer vincular. Use **Editar** para alterar os vínculos e **Excluir** para remover o grupo e preservar as categorias.
 
 A interface lista as categorias e abre janelas modais para cadastrar, editar ou visualizar os detalhes. Os formulários permitem ativar/desativar categorias e exibem os erros dentro da janela; ao salvar com sucesso, a janela fecha e a lista é atualizada. As janelas podem ser fechadas pelo botão de fechar, por Cancelar ou pela tecla Esc, e ficam bloqueadas durante o salvamento. A exclusão continua exigindo confirmação na lista. Há estados de lista vazia, carregamento, sucesso, erros de validação e falhas de conexão.
@@ -412,9 +414,12 @@ Cada conta pode cadastrar um orçamento por competência, incluindo meses futuro
 | GET | `/api/orcamentos-mensais/{id}` | `200`, orçamento com as listas de entradas e despesas |
 | DELETE | `/api/orcamentos-mensais/{id}` | `204`, orçamento e lançamentos excluídos |
 | POST | `/api/orcamentos-mensais/{id}/entradas` ou `/despesas` | `201`, lançamento criado e cabeçalho `Location` |
+| POST | `/api/orcamentos-mensais/{id}/despesas/importar-previsoes` | `200`, quantidade importada e orçamento atualizado |
 | GET, PUT, DELETE | `/api/orcamentos-mensais/{id}/entradas/{itemId}` ou `/despesas/{itemId}` | `200` para consulta ou edição, `204` para exclusão |
 
 Para criar um orçamento, envie `{"competencia":"2027-01"}`. Cada resumo inclui `id`, `competencia`, `totalEntradas`, `totalDespesas` e `saldoPrevisto`. O saldo é a diferença entre os totais, e a consulta de detalhe inclui também `entradas` e `despesas`.
+
+Envie também `"importarGastosPrevistos":true` para criar o orçamento e importar os gastos previstos da conta na mesma transação. Em um orçamento já cadastrado, o endpoint de importação recebe uma requisição sem corpo e retorna `quantidadeImportada` (despesas criadas) e `orcamento`. Em ambos os casos, a API soma as previsões por categoria ou grupo orçamentário e cria uma despesa `FIXO` por total, inclusive quando já existe uma despesa com a mesma classificação. Se um total ultrapassar o limite de 17 dígitos inteiros de uma despesa, a operação inteira retorna `409` com o código `ORCAMENTO_IMPORTACAO_LIMITE_EXCEDIDO`.
 
 Para criar ou editar uma entrada, envie `categoriaId` e `valor`. Para uma despesa, envie um único vínculo, `categoriaId` ou `grupoOrcamentarioId`, além de `tipo` e dos campos indicados abaixo. A categoria ou o grupo deve pertencer à conta da sessão. Cada operação de edição substitui os campos do lançamento.
 

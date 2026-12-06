@@ -35,6 +35,9 @@ const sucesso = ref('')
 const janela = ref<Janela | null>(null)
 const excluindo = ref(false)
 const erroExclusao = ref('')
+const importando = ref(false)
+const erroImportacao = ref('')
+const avisoImportacao = ref<HTMLElement | null>(null)
 let consulta = 0
 
 const id = computed(() => {
@@ -55,7 +58,7 @@ const destinoLista = computed(() => ({
   name: 'orcamentos-mensais',
   query: { ano: rota.query.ano },
 }))
-const ocupado = computed(() => carregando.value || excluindo.value)
+const ocupado = computed(() => carregando.value || excluindo.value || importando.value)
 
 async function carregar() {
   const atual = ++consulta
@@ -103,6 +106,35 @@ async function salvo() {
   )
 }
 
+async function importarPrevisoes() {
+  const orcamentoId = orcamento.value?.id
+  if (ocupado.value || orcamentoId === undefined) return
+  const atual = consulta
+  importando.value = true
+  sucesso.value = ''
+  erroImportacao.value = ''
+  try {
+    const resultado = await orcamentosApi.importarPrevisoes(orcamentoId)
+    if (atual !== consulta) return
+    orcamento.value = resultado.orcamento
+    const quantidade = resultado.quantidadeImportada
+    sucesso.value = quantidade
+      ? t('orcamentos.importacao.sucesso', { quantidade }, quantidade)
+      : t('orcamentos.importacao.vazia')
+    await nextTick()
+    titulo.value?.focus()
+  } catch (falha) {
+    if (atual !== consulta) return
+    const mensagem = await erroOrcamento(falha, router)
+    if (atual !== consulta) return
+    erroImportacao.value = mensagem
+    await nextTick()
+    avisoImportacao.value?.focus()
+  } finally {
+    importando.value = false
+  }
+}
+
 async function confirmarExclusao(exclusao: Exclusao) {
   const orcamentoId = orcamento.value?.id
   if (excluindo.value || orcamentoId === undefined) return
@@ -144,6 +176,7 @@ watch(
   async () => {
     orcamento.value = null
     sucesso.value = ''
+    erroImportacao.value = ''
     fecharJanela()
     await carregar()
     await nextTick()
@@ -170,6 +203,9 @@ onBeforeUnmount(() => {
     </div>
 
     <p v-if="sucesso" class="notice success" role="status">{{ sucesso }}</p>
+    <p v-if="erroImportacao" ref="avisoImportacao" class="notice error" role="alert" tabindex="-1">
+      {{ erroImportacao }}
+    </p>
     <div v-if="erro" class="falha">
       <p class="notice error" role="alert">{{ erro }}</p>
       <button v-if="id !== null" type="button" class="button secondary" @click="carregar">
@@ -180,7 +216,7 @@ onBeforeUnmount(() => {
       {{ t('orcamentos.carregandoDetalhe') }}
     </p>
 
-    <div v-if="orcamento" :aria-busy="carregando">
+    <div v-if="orcamento" :aria-busy="carregando || importando">
       <dl class="resumo">
         <div class="panel total">
           <dt>{{ t('orcamentos.entradasPrevistas') }}</dt>
@@ -213,7 +249,20 @@ onBeforeUnmount(() => {
           @novo="janela = { editar: { tipo: 'despesa', item: null } }"
           @editar="editar"
           @excluir="(item) => (janela = { excluir: { tipo: 'despesa', item } })"
-        />
+        >
+          <template #acoes>
+            <button
+              class="button secondary"
+              type="button"
+              :disabled="ocupado"
+              @click="importarPrevisoes"
+            >
+              {{
+                t(importando ? 'orcamentos.importacao.importando' : 'orcamentos.importacao.acao')
+              }}
+            </button>
+          </template>
+        </ListaLancamentosOrcamento>
       </div>
 
       <div class="acoes-orcamento">

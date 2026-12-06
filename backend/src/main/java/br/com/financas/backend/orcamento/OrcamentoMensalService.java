@@ -1,6 +1,7 @@
 package br.com.financas.backend.orcamento;
 
 import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
@@ -34,6 +35,7 @@ public class OrcamentoMensalService {
 
     private static final Logger log = LoggerFactory.getLogger(OrcamentoMensalService.class);
     private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(2);
+    private static final String SQLSTATE_VALOR_NUMERICO_FORA_DO_INTERVALO = "22003";
 
     private final OrcamentoMensalRepository orcamentos;
     private final OrcamentoEntradaRepository entradas;
@@ -76,8 +78,7 @@ public class OrcamentoMensalService {
     public OrcamentoMensalResponse buscar(Long usuarioId, Long id) {
         var orcamento = orcamentos.findByIdAndUsuarioId(id, usuarioId)
                 .orElseThrow(() -> new OrcamentoNaoEncontradoException(ORCAMENTO, id));
-        return detalhar(orcamento, entradas.findAllByUsuarioIdAndOrcamentoIdOrderByIdAsc(usuarioId, id),
-                despesas.findAllByUsuarioIdAndOrcamentoIdOrderByIdAsc(usuarioId, id));
+        return detalhar(usuarioId, orcamento);
     }
 
     @Transactional
@@ -98,6 +99,9 @@ public class OrcamentoMensalService {
             throw exception;
         }
         registrarAposCommit("Orçamento mensal criado", orcamento.getId(), "usuarioId", usuarioId);
+        if (Boolean.TRUE.equals(request.importarGastosPrevistos()) && copiarPrevisoes(usuarioId, orcamento.getId()) > 0) {
+            return detalhar(usuarioId, orcamento);
+        }
         return detalhar(orcamento, List.of(), List.of());
     }
 
@@ -150,6 +154,13 @@ public class OrcamentoMensalService {
     }
 
     @Transactional
+    public OrcamentoMensalResponse.Importacao importarPrevisoes(Long usuarioId, Long orcamentoId) {
+        var orcamento = bloquearOrcamento(usuarioId, orcamentoId);
+        int quantidade = copiarPrevisoes(usuarioId, orcamentoId);
+        return new OrcamentoMensalResponse.Importacao(quantidade, detalhar(usuarioId, orcamento));
+    }
+
+    @Transactional
     public OrcamentoDespesaResponse atualizarDespesa(Long usuarioId, Long orcamentoId, Long id,
             OrcamentoDespesaRequest request) {
         bloquearOrcamento(usuarioId, orcamentoId);
@@ -195,6 +206,23 @@ public class OrcamentoMensalService {
                 .orElseThrow(() -> new GrupoOrcamentarioNaoEncontradoException(grupoId));
     }
 
+    private int copiarPrevisoes(Long usuarioId, Long orcamentoId) {
+        int quantidade;
+        try {
+            quantidade = despesas.importarPrevisoes(usuarioId, orcamentoId);
+        } catch (DataIntegrityViolationException exception) {
+            if (exception.getMostSpecificCause() instanceof SQLException erroSql
+                    && SQLSTATE_VALOR_NUMERICO_FORA_DO_INTERVALO.equals(erroSql.getSQLState())) {
+                throw new LimiteImportacaoPrevisoesException();
+            }
+            throw exception;
+        }
+        if (quantidade > 0) {
+            registrarAposCommit("Gastos previstos importados", orcamentoId, "despesasImportadas", quantidade);
+        }
+        return quantidade;
+    }
+
     private OrcamentoEntradaResponse salvarEntrada(OrcamentoEntrada entrada, Long orcamentoId, String evento) {
         var salva = salvarLancamento(() -> entradas.saveAndFlush(entrada), entrada.getCategoria().getId(), null);
         registrarAposCommit(evento, orcamentoId, "entradaId", salva.getId());
@@ -228,6 +256,12 @@ public class OrcamentoMensalService {
         }
     }
 
+    private OrcamentoMensalResponse detalhar(Long usuarioId, OrcamentoMensal orcamento) {
+        Long id = orcamento.getId();
+        return detalhar(orcamento, entradas.findAllByUsuarioIdAndOrcamentoIdOrderByIdAsc(usuarioId, id),
+                despesas.findAllByUsuarioIdAndOrcamentoIdOrderByIdAsc(usuarioId, id));
+    }
+
     private OrcamentoMensalResponse detalhar(OrcamentoMensal orcamento, List<OrcamentoEntrada> entradas,
             List<OrcamentoDespesa> despesas) {
         var totalEntradas = entradas.stream().map(OrcamentoEntrada::getValor).reduce(ZERO, BigDecimal::add);
@@ -243,11 +277,11 @@ public class OrcamentoMensalService {
         return despesas.stream().map(despesa -> despesa.calcularValor(totalEntradas)).reduce(ZERO, BigDecimal::add);
     }
 
-    private void registrarAposCommit(String evento, Long orcamentoId, String chave, Long id) {
+    private void registrarAposCommit(String evento, Long orcamentoId, String chave, Number valor) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                log.atInfo().addKeyValue("orcamentoId", orcamentoId).addKeyValue(chave, id).log(evento);
+                log.atInfo().addKeyValue("orcamentoId", orcamentoId).addKeyValue(chave, valor).log(evento);
             }
         });
     }

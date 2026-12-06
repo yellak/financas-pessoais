@@ -16,7 +16,7 @@ const orcamentos = ref<OrcamentoMensalResumo[]>([])
 const carregando = ref(true)
 const erroLista = ref('')
 const criando = ref(false)
-const salvando = ref(false)
+const salvando = ref<'criar' | 'importar' | null>(null)
 const erroFormulario = ref('')
 const anoInvalido = ref(false)
 const mesNovo = ref('')
@@ -86,7 +86,7 @@ function abrirFormulario() {
   criando.value = true
 }
 
-async function criar() {
+async function criar(importar = false) {
   if (salvando.value) return
   anoInvalido.value = !/^\d{1,4}$/.test(anoNovo.value) || Number(anoNovo.value) < 1
   if (anoInvalido.value) {
@@ -96,17 +96,18 @@ async function criar() {
   }
 
   erroFormulario.value = ''
-  salvando.value = true
+  salvando.value = importar ? 'importar' : 'criar'
   try {
     const orcamento = await orcamentosApi.criar({
       competencia: anoNovo.value.padStart(4, '0') + '-' + mesNovo.value,
+      importarGastosPrevistos: importar ? true : undefined,
     })
     criando.value = false
     await router.push(destino(orcamento.id))
   } catch (falha) {
     erroFormulario.value = await erroOrcamento(falha, router)
   } finally {
-    salvando.value = false
+    salvando.value = null
   }
 }
 
@@ -191,10 +192,10 @@ onMounted(async () => {
     <AppModal
       v-if="criando"
       :titulo="t('orcamentos.novo')"
-      :ocupado="salvando"
+      :ocupado="salvando !== null"
       @fechar="criando = false"
     >
-      <form class="criacao" novalidate @submit.prevent="criar">
+      <form class="criacao" novalidate @submit.prevent="criar()">
         <p v-if="erroFormulario" :id="campos + '-erro'" class="notice error" role="alert">
           {{ erroFormulario }}
         </p>
@@ -205,7 +206,7 @@ onMounted(async () => {
               :id="campos + '-mes'"
               v-model="mesNovo"
               name="mes"
-              :disabled="salvando"
+              :disabled="salvando !== null"
               required
             >
               <option v-for="mes in meses" :key="mes.numero" :value="mes.numero">
@@ -225,7 +226,7 @@ onMounted(async () => {
               inputmode="numeric"
               :aria-invalid="anoInvalido || undefined"
               :aria-describedby="anoInvalido ? campos + '-erro' : undefined"
-              :disabled="salvando"
+              :disabled="salvando !== null"
               required
             />
           </div>
@@ -234,13 +235,27 @@ onMounted(async () => {
           <button
             type="button"
             class="button secondary"
-            :disabled="salvando"
+            :disabled="salvando !== null"
             @click="criando = false"
           >
             {{ t('comum.cancelar') }}
           </button>
-          <button type="submit" class="button primary" :disabled="salvando">
-            {{ t(salvando ? 'comum.salvando' : 'orcamentos.criar') }}
+          <button
+            type="button"
+            class="button secondary"
+            :disabled="salvando !== null"
+            @click="criar(true)"
+          >
+            {{
+              t(
+                salvando === 'importar'
+                  ? 'orcamentos.importacao.criando'
+                  : 'orcamentos.importacao.criar',
+              )
+            }}
+          </button>
+          <button type="submit" class="button primary" :disabled="salvando !== null">
+            {{ t(salvando === 'criar' ? 'comum.salvando' : 'orcamentos.criar') }}
           </button>
         </div>
       </form>

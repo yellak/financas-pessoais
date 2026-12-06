@@ -12,6 +12,7 @@ import br.com.financas.backend.grupo.GrupoOrcamentarioEmUsoException;
 import br.com.financas.backend.grupo.GrupoOrcamentarioNaoEncontradoException;
 import br.com.financas.backend.grupo.NomeGrupoOrcamentarioDuplicadoException;
 import br.com.financas.backend.orcamento.CompetenciaOrcamentoDuplicadaException;
+import br.com.financas.backend.orcamento.LimiteImportacaoPrevisoesException;
 import br.com.financas.backend.orcamento.OrcamentoNaoEncontradoException;
 import br.com.financas.backend.previsao.PrevisaoGastoNaoEncontradaException;
 import br.com.financas.backend.transacao.TransacaoNaoEncontradaException;
@@ -90,6 +91,12 @@ public class ApiExceptionHandler {
     public ProblemDetail competenciaDuplicada(CompetenciaOrcamentoDuplicadaException exception, Locale locale) {
         return problema(HttpStatus.CONFLICT, "ORCAMENTO_COMPETENCIA_DUPLICADA", "orcamento.competencia.duplicada",
                 locale, exception.getCompetencia().toString());
+    }
+
+    @ExceptionHandler(LimiteImportacaoPrevisoesException.class)
+    public ProblemDetail limiteImportacaoPrevisoes(Locale locale) {
+        return problema(HttpStatus.CONFLICT, "ORCAMENTO_IMPORTACAO_LIMITE_EXCEDIDO",
+                "orcamento.importacao.limiteExcedido", locale);
     }
 
     @ExceptionHandler(GrupoOrcamentarioNaoEncontradoException.class)

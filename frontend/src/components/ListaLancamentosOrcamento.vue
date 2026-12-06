@@ -29,16 +29,19 @@ const formatoReais = computed(
   <section class="panel" :aria-labelledby="titulo">
     <div class="panel-heading">
       <h2 :id="titulo">{{ t(secao + '.titulo') }}</h2>
-      <button
-        class="button"
-        :class="tipo === 'despesa' ? 'primary' : 'secondary'"
-        type="button"
-        aria-haspopup="dialog"
-        :disabled="ocupado"
-        @click="emit('novo')"
-      >
-        <span aria-hidden="true">+</span> {{ t(secao + '.nova') }}
-      </button>
+      <div class="acoes-painel">
+        <button
+          class="button"
+          :class="tipo === 'despesa' ? 'primary' : 'secondary'"
+          type="button"
+          aria-haspopup="dialog"
+          :disabled="ocupado"
+          @click="emit('novo')"
+        >
+          <span aria-hidden="true">+</span> {{ t(secao + '.nova') }}
+        </button>
+        <slot name="acoes" />
+      </div>
     </div>
     <p v-if="!itens.length" class="empty-state">{{ t(secao + '.vazia') }}</p>
     <table
@@ -75,6 +78,13 @@ const formatoReais = computed(
                       percentual: paraCampoDecimal(item.percentual),
                     })
               }}
+            </small>
+            <small
+              v-else-if="item.itens?.length === 1 && item.itens[0]?.comentario"
+              class="comentario-item"
+              :title="item.itens[0].comentario"
+            >
+              {{ item.itens[0].comentario }}
             </small>
             <small v-else-if="item.itens">
               {{
@@ -120,6 +130,12 @@ const formatoReais = computed(
 <style scoped>
 .panel-heading {
   flex-wrap: wrap;
+}
+
+.acoes-painel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .lancamentos {
@@ -187,6 +203,12 @@ const formatoReais = computed(
   margin-top: 4px;
   color: var(--cor-texto-secundario);
   font-size: 12px;
+}
+
+.comentario-item {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .row-actions {

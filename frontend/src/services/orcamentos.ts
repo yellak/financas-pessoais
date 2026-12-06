@@ -4,10 +4,12 @@ import { cabecalhoCsrf } from './sessao'
 
 export interface OrcamentoMensalInput {
   competencia: string
+  importarGastosPrevistos?: boolean
 }
 
-export interface OrcamentoMensalResumo extends OrcamentoMensalInput {
+export interface OrcamentoMensalResumo {
   id: number
+  competencia: string
   totalEntradas: string
   totalDespesas: string
   saldoPrevisto: string
@@ -16,6 +18,11 @@ export interface OrcamentoMensalResumo extends OrcamentoMensalInput {
 export interface OrcamentoMensal extends OrcamentoMensalResumo {
   entradas: OrcamentoEntrada[]
   despesas: OrcamentoDespesa[]
+}
+
+interface ImportacaoPrevisoes {
+  quantidadeImportada: number
+  orcamento: OrcamentoMensal
 }
 
 export interface OrcamentoEntradaInput {
@@ -106,6 +113,12 @@ export const orcamentosApi = {
   buscar: (id: number) => requisitar<OrcamentoMensal>('orcamentos.buscar', `${rota}/${id}`),
   criar: (dados: OrcamentoMensalInput) =>
     gravar<OrcamentoMensal>('orcamentos.criar', rota, 'POST', dados),
+  importarPrevisoes: (id: number) =>
+    gravar<ImportacaoPrevisoes>(
+      'orcamentos.importarPrevisoes',
+      `${rota}/${id}/despesas/importar-previsoes`,
+      'POST',
+    ),
   excluir: (id: number) => gravar<void>('orcamentos.excluir', `${rota}/${id}`, 'DELETE'),
   entradas: lancamentos<OrcamentoEntradaInput, OrcamentoEntrada>('entradas'),
   despesas: lancamentos<OrcamentoDespesaInput, OrcamentoDespesa>('despesas'),

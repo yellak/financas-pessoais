@@ -94,6 +94,12 @@ public class OrcamentoMensalController {
         return criado(despesa.id(), despesa);
     }
 
+    @PostMapping("/{orcamentoId}/despesas/importar-previsoes")
+    public OrcamentoMensalResponse.Importacao importarPrevisoes(@AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable Long orcamentoId) {
+        return service.importarPrevisoes(usuario.id(), orcamentoId);
+    }
+
     @PutMapping("/{orcamentoId}/despesas/{id}")
     public OrcamentoDespesaResponse atualizarDespesa(@AuthenticationPrincipal UsuarioAutenticado usuario,
             @PathVariable Long orcamentoId, @PathVariable Long id, @Valid @RequestBody OrcamentoDespesaRequest request) {

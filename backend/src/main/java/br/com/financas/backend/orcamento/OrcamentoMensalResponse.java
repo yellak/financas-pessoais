@@ -8,4 +8,7 @@ public record OrcamentoMensalResponse(Long id, String competencia, String totalE
     public record Resumo(Long id, String competencia, String totalEntradas, String totalDespesas,
             String saldoPrevisto) {
     }
+
+    public record Importacao(int quantidadeImportada, OrcamentoMensalResponse orcamento) {
+    }
 }

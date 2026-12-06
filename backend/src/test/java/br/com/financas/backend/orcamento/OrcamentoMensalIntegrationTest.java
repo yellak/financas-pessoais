@@ -46,6 +46,7 @@ class OrcamentoMensalIntegrationTest {
     private static final String DESPESAS = ORCAMENTO + "/despesas";
     private static final String ENTRADA = ENTRADAS + "/{id}";
     private static final String DESPESA = DESPESAS + "/{id}";
+    private static final String IMPORTAR_PREVISOES = DESPESAS + "/importar-previsoes";
     private static final String SENHA = "credencial temporária de teste";
 
     @Container
@@ -308,6 +309,93 @@ class OrcamentoMensalIntegrationTest {
     }
 
     @Test
+    void importaTotaisPorCategoriaEGrupoComoNovasDespesasFixas() throws Exception {
+        var ana = entrar("ana@example.com");
+        var bia = entrar("bia@example.com");
+        long orcamento = criarOrcamento(ana, "2036-01");
+        long outroOrcamento = criarOrcamento(bia, "2036-01");
+        long categoria = categoria(ana);
+        long grupo = grupo(ana);
+        long despesaExistente = idCriado(requisitar(post(DESPESAS, orcamento), ana,
+                despesa(categoria, "FIXO", "\"valorInformado\":\"10.00\"")), orcamentoUrl(orcamento) + "/despesas");
+
+        previsao(ana, categoria, null, "Feira", "20.20");
+        previsao(ana, categoria, null, "Compra no mercado", "30.15");
+        previsao(ana, null, grupo, "Primeiro gasto em grupo", "3.15");
+        previsao(ana, null, grupo, "Segundo gasto em grupo", "1.95");
+        previsao(bia, categoria(bia), null, "Outra conta", "500.00");
+        mvc.perform(post(IMPORTAR_PREVISOES, orcamento).session(ana.sessao())).andExpect(status().isForbidden());
+        requisitar(post(IMPORTAR_PREVISOES, outroOrcamento), ana).andExpect(status().isNotFound());
+
+        requisitar(post(IMPORTAR_PREVISOES, orcamento), ana).andExpect(status().isOk())
+                .andExpect(jsonPath("$.quantidadeImportada").value(2))
+                .andExpect(jsonPath("$.orcamento.totalDespesas").value("65.45"))
+                .andExpect(jsonPath("$.orcamento.despesas.length()").value(3))
+                .andExpect(jsonPath("$.orcamento.despesas[0].id").value(despesaExistente))
+                .andExpect(jsonPath("$.orcamento.despesas[0].valor").value("10.00"))
+                .andExpect(jsonPath("$.orcamento.despesas[1].tipo").value("FIXO"))
+                .andExpect(jsonPath("$.orcamento.despesas[1].categoriaId").value(categoria))
+                .andExpect(jsonPath("$.orcamento.despesas[1].valorInformado").value("50.35"))
+                .andExpect(jsonPath("$.orcamento.despesas[1].itens").value(nullValue()))
+                .andExpect(jsonPath("$.orcamento.despesas[2].tipo").value("FIXO"))
+                .andExpect(jsonPath("$.orcamento.despesas[2].grupoOrcamentarioId").value(grupo))
+                .andExpect(jsonPath("$.orcamento.despesas[2].valorInformado").value("5.10"));
+
+        requisitar(post(IMPORTAR_PREVISOES, orcamento), ana).andExpect(status().isOk())
+                .andExpect(jsonPath("$.quantidadeImportada").value(2))
+                .andExpect(jsonPath("$.orcamento.despesas.length()").value(5));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM previsoes_gastos WHERE usuario_id = ?",
+                Long.class, ana.id())).isEqualTo(4);
+    }
+
+    @Test
+    void ofereceImportacaoAoCriarETrataContaSemPrevisoes() throws Exception {
+        var conta = entrar("ana@example.com");
+        long orcamento = criarOrcamento(conta, "2036-01");
+        requisitar(post(IMPORTAR_PREVISOES, orcamento), conta).andExpect(status().isOk())
+                .andExpect(jsonPath("$.quantidadeImportada").value(0))
+                .andExpect(jsonPath("$.orcamento.despesas").isEmpty());
+
+        long categoria = categoria(conta);
+        previsao(conta, categoria, null, "Primeiro gasto na criação", "12.34");
+        previsao(conta, categoria, null, "Segundo gasto na criação", "1.01");
+        previsao(conta, null, grupo(conta), "Gasto zerado", "0.00");
+        long criado = idCriado(requisitar(post(LISTA), conta,
+                "{\"competencia\":\"2036-02\",\"importarGastosPrevistos\":true}")
+                .andExpect(jsonPath("$.totalDespesas").value("13.35")), LISTA);
+
+        requisitar(get(ORCAMENTO, criado), conta).andExpect(status().isOk())
+                .andExpect(jsonPath("$.despesas.length()").value(2))
+                .andExpect(jsonPath("$.despesas[0].tipo").value("FIXO"))
+                .andExpect(jsonPath("$.despesas[0].valor").value("13.35"))
+                .andExpect(jsonPath("$.despesas[1].tipo").value("FIXO"))
+                .andExpect(jsonPath("$.despesas[1].valor").value("0.00"));
+        long semImportar = criarOrcamento(conta, "2036-03");
+        requisitar(get(ORCAMENTO, semImportar), conta).andExpect(status().isOk())
+                .andExpect(jsonPath("$.despesas").isEmpty());
+    }
+
+    @Test
+    void preservaOrcamentosQuandoUmTotalExcedeOLimiteDeDespesaFixa() throws Exception {
+        var conta = entrar("ana@example.com");
+        long orcamento = criarOrcamento(conta, "2036-01");
+        long categoria = categoria(conta);
+        long grupo = grupo(conta);
+        previsao(conta, categoria, null, "Gasto dentro do limite", "10.00");
+        previsao(conta, null, grupo, "Primeiro gasto", "99999999999999999.99");
+        previsao(conta, null, grupo, "Gasto adicional", "0.01");
+
+        requisitar(post(IMPORTAR_PREVISOES, orcamento), conta).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("ORCAMENTO_IMPORTACAO_LIMITE_EXCEDIDO"));
+        requisitar(get(ORCAMENTO, orcamento), conta).andExpect(status().isOk())
+                .andExpect(jsonPath("$.despesas").isEmpty());
+        requisitar(post(LISTA), conta, "{\"competencia\":\"2036-02\",\"importarGastosPrevistos\":true}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("ORCAMENTO_IMPORTACAO_LIMITE_EXCEDIDO"));
+        requisitar(get(LISTA), conta).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
     void exclusaoDaContaRemoveOrcamentoComEntradasEDespesas() throws Exception {
         var conta = entrar("ana@example.com");
         long orcamento = criarOrcamento(conta, "2036-01");
@@ -354,6 +442,13 @@ class OrcamentoMensalIntegrationTest {
     private long grupo(Conta conta) {
         return jdbc.queryForObject("INSERT INTO grupos_orcamentarios (usuario_id, nome) VALUES (?, 'Essenciais') RETURNING id",
                 Long.class, conta.id());
+    }
+
+    private void previsao(Conta conta, Long categoriaId, Long grupoId, String descricao, String valor) {
+        jdbc.update("""
+                INSERT INTO previsoes_gastos (usuario_id, categoria_id, grupo_orcamentario_id, descricao, valor_estimado)
+                VALUES (?, ?, ?, ?, ?)
+                """, conta.id(), categoriaId, grupoId, descricao, new BigDecimal(valor));
     }
 
     private long criarOrcamento(Conta conta, String competencia) throws Exception {
