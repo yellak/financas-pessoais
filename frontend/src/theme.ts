@@ -2,7 +2,9 @@ import { readonly, ref } from 'vue'
 
 export const temasDisponiveis = [
   { valor: 'azul-bebe', chaveNome: 'menu.temas.azulBebe' },
+  { valor: 'azul-bebe-escuro', chaveNome: 'menu.temas.azulBebeEscuro' },
   { valor: 'verde', chaveNome: 'menu.temas.verde' },
+  { valor: 'chumbo', chaveNome: 'menu.temas.chumbo' },
 ] as const
 
 export type Tema = (typeof temasDisponiveis)[number]['valor']

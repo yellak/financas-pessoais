@@ -24,7 +24,9 @@
     "temaAplicacao": "Tema da aplicação",
     "temas": {
       "azulBebe": "Azul bebê",
-      "verde": "Verde"
+      "azulBebeEscuro": "Azul bebê escuro",
+      "verde": "Verde",
+      "chumbo": "Chumbo"
     }
   },
   "erros": {

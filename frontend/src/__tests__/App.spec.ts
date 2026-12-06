@@ -165,7 +165,9 @@ describe('App', () => {
     expect(pagina.get('fieldset').attributes('aria-label')).toBe('Tema da aplicação')
     expect(pagina.findAll('fieldset label').map((opcao) => opcao.text())).toEqual([
       'Azul bebê',
+      'Azul bebê escuro',
       'Verde',
+      'Chumbo',
     ])
     expect((pagina.get('input[value="azul-bebe"]').element as HTMLInputElement).checked).toBe(true)
     expect(pagina.get('input[value="azul-bebe"]').element).toBe(document.activeElement)
@@ -205,29 +207,35 @@ describe('App', () => {
     expect(pagina.text()).toContain('Nenhum grupo orçamentário cadastrado.')
   })
 
-  it('aplica e salva o tema escolhido e mantém a seleção ao reabrir o menu', async () => {
-    const pagina = await montar()
-    const menu = pagina.get('[aria-label="Menu principal"]')
-    await menu.trigger('click')
-    await pagina.get('nav button').trigger('click')
-    await pagina.get('input[value="verde"]').setValue(true)
+  it.each(['verde', 'azul-bebe-escuro', 'chumbo'] as const)(
+    'aplica o tema %s e conserva a seleção ao reabrir o menu',
+    async (tema) => {
+      const pagina = await montar()
+      const menu = pagina.get('[aria-label="Menu principal"]')
+      await menu.trigger('click')
+      await pagina.get('nav button').trigger('click')
+      const opcaoTema = `input[value="${tema}"]`
+      await pagina.get(opcaoTema).setValue(true)
 
-    expect(document.documentElement.dataset.tema).toBe('verde')
-    expect(localStorage.getItem('financas-pessoais:tema')).toBe('verde')
-    expect((pagina.get('input[value="azul-bebe"]').element as HTMLInputElement).checked).toBe(false)
-    expect(pagina.find('nav').exists()).toBe(true)
-    expect(pagina.get('h1').text()).toBe('Transações')
+      expect(document.documentElement.dataset.tema).toBe(tema)
+      expect(localStorage.getItem('financas-pessoais:tema')).toBe(tema)
+      expect((pagina.get('input[value="azul-bebe"]').element as HTMLInputElement).checked).toBe(
+        false,
+      )
+      expect(pagina.find('nav').exists()).toBe(true)
+      expect(pagina.get('h1').text()).toBe('Transações')
 
-    await pagina.get('input[value="verde"]').trigger('keydown', { key: 'Escape' })
-    await menu.trigger('click')
-    expect(pagina.find('fieldset').exists()).toBe(false)
-    await pagina.get('nav button').trigger('click')
-    expect((pagina.get('input[value="verde"]').element as HTMLInputElement).checked).toBe(true)
-    await pagina.get('input[value="azul-bebe"]').setValue(true)
+      await pagina.get(opcaoTema).trigger('keydown', { key: 'Escape' })
+      await menu.trigger('click')
+      expect(pagina.find('fieldset').exists()).toBe(false)
+      await pagina.get('nav button').trigger('click')
+      expect((pagina.get(opcaoTema).element as HTMLInputElement).checked).toBe(true)
+      await pagina.get('input[value="azul-bebe"]').setValue(true)
 
-    expect(document.documentElement.dataset.tema).toBe('azul-bebe')
-    expect(localStorage.getItem('financas-pessoais:tema')).toBe('azul-bebe')
-  })
+      expect(document.documentElement.dataset.tema).toBe('azul-bebe')
+      expect(localStorage.getItem('financas-pessoais:tema')).toBe('azul-bebe')
+    },
+  )
 
   it('não fecha antes de registrar o clique no texto da opção de tema', async () => {
     const pagina = await montar()

@@ -59,6 +59,61 @@
   --cor-fundo-sobreposicao: #15344d99;
 }
 
+:root[data-tema='azul-bebe-escuro'] {
+  color-scheme: dark;
+
+  /* Marca e ações */
+  --cor-primaria: #b3d9f2;
+  --cor-primaria-hover: #c5e5fb;
+  --cor-texto-sobre-destaque: #162b3e;
+  --cor-link: #a8d5f6;
+  --cor-destaque: #8dbde7;
+  --cor-foco: #9bd5ff;
+
+  /* Fundos, textos e bordas */
+  --cor-fundo: #101b2b;
+  --cor-superficie: #172639;
+  --cor-superficie-hover: #233a53;
+  --cor-texto: #e9f3fc;
+  --cor-texto-secundario: #b9ccdf;
+  --cor-texto-auxiliar: #a9bdd1;
+  --cor-texto-descricao: #b3c7da;
+  --cor-texto-placeholder: #a2b8ce;
+  --cor-texto-botao-secundario: #d4e7f9;
+  --cor-borda: #344d65;
+  --cor-divisor: #2d4258;
+  --cor-borda-botao-secundario: #6a849e;
+  --cor-borda-campo: #718da8;
+
+  /* Contadores e lista vazia */
+  --cor-texto-contador: #b4daf7;
+  --cor-titulo-lista-vazia: #d4e9fa;
+  --cor-icone-lista-vazia: #acd6f8;
+  --cor-fundo-icone-lista-vazia: #243c55;
+
+  /* Status, valores e mensagens */
+  --cor-texto-status-ativo: #c1e1fa;
+  --cor-fundo-status-ativo: #284664;
+  --cor-texto-status-inativo: #c3cedb;
+  --cor-fundo-status-inativo: #303b4b;
+  --cor-texto-sucesso: #a9e5c9;
+  --cor-fundo-sucesso: #1b3835;
+  --cor-borda-sucesso: #406c61;
+  --cor-perigo: #ffa5a3;
+  --cor-texto-sobre-perigo: #321719;
+  --cor-texto-erro: #ffd0cb;
+  --cor-fundo-erro: #3d252d;
+  --cor-borda-erro: #915b62;
+  --cor-fundo-confirmacao-exclusao: #33242f;
+  --cor-borda-confirmacao-exclusao: #a46c7b;
+  --cor-valor-positivo: #83d5b1;
+
+  /* Sombras e sobreposição atrás da popup */
+  --cor-sombra-painel: #050c1540;
+  --cor-sombra-modal: #050c1580;
+  --cor-fundo-sobreposicao: #060c16bd;
+}
+
 :root[data-tema='verde'] {
   /* Marca e ações */
   --cor-primaria: #245c48;
@@ -101,4 +156,59 @@
   --cor-sombra-painel: #23332d03;
   --cor-sombra-modal: #10291e33;
   --cor-fundo-sobreposicao: #10291e99;
+}
+
+:root[data-tema='chumbo'] {
+  color-scheme: dark;
+
+  /* Marca e ações */
+  --cor-primaria: #d3d6da;
+  --cor-primaria-hover: #e4e6e9;
+  --cor-texto-sobre-destaque: #202224;
+  --cor-link: #d2d7dd;
+  --cor-destaque: #aeb6c0;
+  --cor-foco: #d9dde2;
+
+  /* Fundos, textos e bordas */
+  --cor-fundo: #18191b;
+  --cor-superficie: #232528;
+  --cor-superficie-hover: #303338;
+  --cor-texto: #eff0f2;
+  --cor-texto-secundario: #c3c7cc;
+  --cor-texto-auxiliar: #afb5bc;
+  --cor-texto-descricao: #bdc2c9;
+  --cor-texto-placeholder: #aeb4bb;
+  --cor-texto-botao-secundario: #e1e4e7;
+  --cor-borda: #42464d;
+  --cor-divisor: #393d43;
+  --cor-borda-botao-secundario: #747d88;
+  --cor-borda-campo: #828a94;
+
+  /* Contadores e lista vazia */
+  --cor-texto-contador: #d6d9de;
+  --cor-titulo-lista-vazia: #e2e5e9;
+  --cor-icone-lista-vazia: #d4d8de;
+  --cor-fundo-icone-lista-vazia: #373b42;
+
+  /* Status, valores e mensagens */
+  --cor-texto-status-ativo: #e7eaed;
+  --cor-fundo-status-ativo: #41474f;
+  --cor-texto-status-inativo: #c2c6cc;
+  --cor-fundo-status-inativo: #303236;
+  --cor-texto-sucesso: #a9e5c9;
+  --cor-fundo-sucesso: #20342e;
+  --cor-borda-sucesso: #497466;
+  --cor-perigo: #ffa5a3;
+  --cor-texto-sobre-perigo: #321719;
+  --cor-texto-erro: #ffd0cb;
+  --cor-fundo-erro: #39282b;
+  --cor-borda-erro: #915b62;
+  --cor-fundo-confirmacao-exclusao: #33272a;
+  --cor-borda-confirmacao-exclusao: #a46c7b;
+  --cor-valor-positivo: #83d5b1;
+
+  /* Sombras e sobreposição atrás da popup */
+  --cor-sombra-painel: #0a0b0d40;
+  --cor-sombra-modal: #08090b80;
+  --cor-fundo-sobreposicao: #0a0b0dc4;
 }
