@@ -7,6 +7,9 @@ import java.util.Map;
 import br.com.financas.backend.categoria.CategoriaEmUsoException;
 import br.com.financas.backend.categoria.CategoriaNaoEncontradaException;
 import br.com.financas.backend.categoria.NomeCategoriaDuplicadoException;
+import br.com.financas.backend.capitalreservado.CapitalReservadoNaoEncontradoException;
+import br.com.financas.backend.capitalreservado.PropositoComReservasPendentesException;
+import br.com.financas.backend.capitalreservado.PropositoComSaldoPositivoException;
 import br.com.financas.backend.grupo.CategoriasDoGrupoIndisponiveisException;
 import br.com.financas.backend.grupo.GrupoOrcamentarioEmUsoException;
 import br.com.financas.backend.grupo.GrupoOrcamentarioNaoEncontradoException;
@@ -72,6 +75,29 @@ public class ApiExceptionHandler {
     public ProblemDetail previsaoNaoEncontrada(PrevisaoGastoNaoEncontradaException exception, Locale locale) {
         return problema(HttpStatus.NOT_FOUND, "PREVISAO_GASTO_NAO_ENCONTRADA", "previsao.naoEncontrada",
                 locale, exception.getId().toString());
+    }
+
+    @ExceptionHandler(CapitalReservadoNaoEncontradoException.class)
+    public ProblemDetail capitalReservadoNaoEncontrado(CapitalReservadoNaoEncontradoException exception, Locale locale) {
+        var id = exception.getId().toString();
+        return switch (exception.getRecurso()) {
+            case PROPOSITO -> problema(HttpStatus.NOT_FOUND, "CAPITAL_RESERVADO_PROPOSITO_NAO_ENCONTRADO",
+                    "capitalReservado.proposito.naoEncontrado", locale, id);
+            case RESERVA -> problema(HttpStatus.NOT_FOUND, "CAPITAL_RESERVADO_RESERVA_NAO_ENCONTRADA",
+                    "capitalReservado.reserva.naoEncontrada", locale, id);
+        };
+    }
+
+    @ExceptionHandler(PropositoComReservasPendentesException.class)
+    public ProblemDetail propositoComReservasPendentes(PropositoComReservasPendentesException exception, Locale locale) {
+        return problema(HttpStatus.CONFLICT, "CAPITAL_RESERVADO_PROPOSITO_COM_RESERVAS_PENDENTES",
+                "capitalReservado.proposito.comReservasPendentes", locale, exception.getId().toString());
+    }
+
+    @ExceptionHandler(PropositoComSaldoPositivoException.class)
+    public ProblemDetail propositoComSaldoPositivo(PropositoComSaldoPositivoException exception, Locale locale) {
+        return problema(HttpStatus.CONFLICT, "CAPITAL_RESERVADO_PROPOSITO_COM_SALDO_POSITIVO",
+                "capitalReservado.proposito.comSaldoPositivo", locale, exception.getId().toString());
     }
 
     @ExceptionHandler(OrcamentoNaoEncontradoException.class)

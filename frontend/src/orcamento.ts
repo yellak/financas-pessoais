@@ -3,6 +3,8 @@ import { i18n } from './i18n'
 import { ErroApi } from './services/http'
 import type { OrcamentoDespesa, OrcamentoEntrada } from './services/orcamentos'
 
+export { formatarReais, normalizarDecimal, paraCampoDecimal } from './valores'
+
 export type EdicaoLancamentoOrcamento =
   | { tipo: 'entrada'; item: OrcamentoEntrada | null }
   | { tipo: 'despesa'; item: OrcamentoDespesa | null }
@@ -28,26 +30,6 @@ export function formatarCompetencia(competencia: string, locale: string) {
     month: 'long',
   }).format(new Date(competencia + '-01T00:00:00Z'))
   return mes.charAt(0).toLocaleUpperCase(locale) + mes.slice(1)
-}
-
-export function formatarReais(valor: string, formato: Intl.NumberFormat) {
-  const [inteiro = '0', fracao = '00'] = valor.split('.')
-  const reais = BigInt(inteiro)
-  const base = reais === 0n && valor.startsWith('-') ? -0 : reais
-  return formato
-    .formatToParts(base)
-    .map((parte) => (parte.type === 'fraction' ? fracao : parte.value))
-    .join('')
-}
-
-export function normalizarDecimal(valor: string, casas: number) {
-  const decimal = valor.trim().replace(',', '.')
-  const fracao = decimal.split('.')[1] ?? ''
-  return /^\d{1,17}(?:\.\d+)?$/.test(decimal) && fracao.length <= casas ? decimal : null
-}
-
-export function paraCampoDecimal(valor: string | null) {
-  return valor?.replace('.', ',') ?? ''
 }
 
 function inteiroEscalado(decimal: string, casas: number) {

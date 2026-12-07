@@ -1,0 +1,349 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<mxfile host="app.diagrams.net" type="device" compressed="false" pages="2">
+  <diagram id="telas" name="Capital Reservado e Reservar">
+    <mxGraphModel grid="0" guides="1" tooltips="1" connect="1" page="1" pageScale="1" pageWidth="1120" pageHeight="620" background="#f0f7fd" adaptiveColors="none">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="capital-painel" value="" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#fbfdff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=15;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="30" y="26" width="504" height="554" />
+        </mxCell>
+        <mxCell id="capital-titulo" value="Capital Reservado" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=24;fontStyle=1;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="48" y="41" width="300" height="35" />
+        </mxCell>
+        <mxCell id="reservar-painel" value="" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#fbfdff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=15;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="586" y="26" width="504" height="554" />
+        </mxCell>
+        <mxCell id="reservar-titulo" value="Reservar" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=24;fontStyle=1;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="604" y="41" width="300" height="35" />
+        </mxCell>
+        <mxCell id="abrir-reservar" value="Reservar" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#154e7d;strokeColor=#154e7d;fontColor=#ffffff;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="428" y="45" width="88" height="30" />
+        </mxCell>
+        <mxCell id="voltar" value="← Voltar" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="984" y="45" width="88" height="30" />
+        </mxCell>
+        <mxCell id="navegar-reservar" parent="1" edge="1" style="endArrow=open;endFill=0;strokeColor=#154e7d;strokeWidth=2;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="544" y="60" />
+            <mxPoint as="targetPoint" x="576" y="60" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="saldo-total" value="" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#e8f4ff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=10;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="48" y="89" width="468" height="65" />
+        </mxCell>
+        <mxCell id="saldo-total-rotulo" value="Total reservado" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="59" y="94" width="446" height="19" />
+        </mxCell>
+        <mxCell id="saldo-total-valor" value="R$ 6.640,20" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=23;fontStyle=1;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="59" y="113" width="446" height="30" />
+        </mxCell>
+        <mxCell id="saldo-renda" value="" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=10;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="48" y="161" width="230" height="55" />
+        </mxCell>
+        <mxCell id="saldo-renda-rotulo" value="Renda Fixa" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="59" y="166" width="208" height="19" />
+        </mxCell>
+        <mxCell id="saldo-renda-valor" value="R$ 6.545,20" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=16;fontStyle=1;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="59" y="185" width="208" height="23" />
+        </mxCell>
+        <mxCell id="saldo-poupanca" value="" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=10;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="286" y="161" width="230" height="55" />
+        </mxCell>
+        <mxCell id="saldo-poupanca-rotulo" value="Poupança" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="297" y="166" width="208" height="19" />
+        </mxCell>
+        <mxCell id="saldo-poupanca-valor" value="R$ 95,00" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=16;fontStyle=1;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="297" y="185" width="208" height="23" />
+        </mxCell>
+        <mxCell id="pendente-total" value="" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#e8f4ff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=10;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="604" y="89" width="468" height="65" />
+        </mxCell>
+        <mxCell id="pendente-total-rotulo" value="Total pendente" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="615" y="94" width="446" height="19" />
+        </mxCell>
+        <mxCell id="pendente-total-valor" value="R$ 130,00" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=23;fontStyle=1;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="615" y="113" width="446" height="30" />
+        </mxCell>
+        <mxCell id="pendente-renda" value="" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=10;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="604" y="161" width="230" height="55" />
+        </mxCell>
+        <mxCell id="pendente-renda-rotulo" value="Renda Fixa" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="615" y="166" width="208" height="19" />
+        </mxCell>
+        <mxCell id="pendente-renda-valor" value="R$ 150,00" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=16;fontStyle=1;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="615" y="185" width="208" height="23" />
+        </mxCell>
+        <mxCell id="pendente-poupanca" value="" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=10;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="842" y="161" width="230" height="55" />
+        </mxCell>
+        <mxCell id="pendente-poupanca-rotulo" value="Poupança" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="853" y="166" width="208" height="19" />
+        </mxCell>
+        <mxCell id="pendente-poupanca-valor" value="−R$ 20,00" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=16;fontStyle=1;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="853" y="185" width="208" height="23" />
+        </mxCell>
+        <mxCell id="propositos-titulo" value="Propósitos" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=17;fontStyle=1;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="48" y="229" width="200" height="30" />
+        </mxCell>
+        <mxCell id="novo-proposito" value="Novo propósito" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="390" y="229" width="126" height="30" />
+        </mxCell>
+        <mxCell id="casamento-linha" value="" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#cad9e7;strokeColor=none;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="48" y="266" width="468" height="1" />
+        </mxCell>
+        <mxCell id="casamento-nome" value="Casamento" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=14;fontStyle=1;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="48" y="272" width="300" height="20" />
+        </mxCell>
+        <mxCell id="casamento-valor" value="R$ 6.545,20" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=14;fontStyle=1;align=right;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="361" y="272" width="155" height="20" />
+        </mxCell>
+        <mxCell id="casamento-detalhe" value="Renda Fixa · Estimado R$ 20.000,00" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="48" y="291" width="468" height="16" />
+        </mxCell>
+        <mxCell id="casamento-ver" value="Visualizar" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="48" y="311" width="79" height="30" />
+        </mxCell>
+        <mxCell id="casamento-editar" value="Editar" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="133" y="311" width="57" height="30" />
+        </mxCell>
+        <mxCell id="casamento-excluir" value="Excluir" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#698095;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="196" y="311" width="62" height="30" />
+        </mxCell>
+        <mxCell id="casamento-bloqueio" value="Retire o saldo pela tela Reservar para excluir." style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="48" y="343" width="468" height="17" />
+        </mxCell>
+        <mxCell id="capa-linha" value="" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#cad9e7;strokeColor=none;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="48" y="362" width="468" height="1" />
+        </mxCell>
+        <mxCell id="capa-nome" value="Capa de chuva" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=14;fontStyle=1;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="48" y="368" width="300" height="20" />
+        </mxCell>
+        <mxCell id="capa-valor" value="R$ 95,00" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=14;fontStyle=1;align=right;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="361" y="368" width="155" height="20" />
+        </mxCell>
+        <mxCell id="capa-detalhe" value="Poupança · Estimado R$ 175,00" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="48" y="387" width="468" height="16" />
+        </mxCell>
+        <mxCell id="capa-ver" value="Visualizar" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="48" y="407" width="79" height="30" />
+        </mxCell>
+        <mxCell id="capa-editar" value="Editar" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="133" y="407" width="57" height="30" />
+        </mxCell>
+        <mxCell id="capa-excluir" value="Excluir" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#698095;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="196" y="407" width="62" height="30" />
+        </mxCell>
+        <mxCell id="capa-bloqueio" value="Retire o saldo pela tela Reservar para excluir." style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="48" y="439" width="468" height="17" />
+        </mxCell>
+        <mxCell id="cafeteira-linha" value="" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#cad9e7;strokeColor=none;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="48" y="458" width="468" height="1" />
+        </mxCell>
+        <mxCell id="cafeteira-nome" value="Cafeteira" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=14;fontStyle=1;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="48" y="464" width="300" height="20" />
+        </mxCell>
+        <mxCell id="cafeteira-valor" value="R$ 0,00" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=14;fontStyle=1;align=right;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="361" y="464" width="155" height="20" />
+        </mxCell>
+        <mxCell id="cafeteira-detalhe" value="Poupança" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="48" y="483" width="468" height="16" />
+        </mxCell>
+        <mxCell id="cafeteira-ver" value="Visualizar" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="48" y="503" width="79" height="30" />
+        </mxCell>
+        <mxCell id="cafeteira-editar" value="Editar" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="133" y="503" width="57" height="30" />
+        </mxCell>
+        <mxCell id="cafeteira-excluir" value="Excluir" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="196" y="503" width="62" height="30" />
+        </mxCell>
+        <mxCell id="conferencia-inicio" value="" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#cad9e7;strokeColor=none;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="604" y="226" width="468" height="1" />
+        </mxCell>
+        <mxCell id="espera-se" value="Espera-se" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=14;fontStyle=1;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="604" y="238" width="75" height="31" />
+        </mxCell>
+        <mxCell id="valor-esperado" value="150,00" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#a3212d;fontColor=#a3212d;fontSize=14;fontStyle=0;align=left;spacingLeft=8;rounded=1;absoluteArcSize=1;arcSize=7;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="686" y="238" width="386" height="31" />
+        </mxCell>
+        <mxCell id="diferenca" value="Total diferente" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#a3212d;fontSize=14;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="604" y="277" width="200" height="30" />
+        </mxCell>
+        <mxCell id="processar" value="Processar" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#154e7d;strokeColor=#154e7d;fontColor=#ffffff;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="973" y="277" width="99" height="30" />
+        </mxCell>
+        <mxCell id="conferencia-fim" value="" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#cad9e7;strokeColor=none;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="604" y="319" width="468" height="1" />
+        </mxCell>
+        <mxCell id="reservas-titulo" value="Reservas pendentes" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=17;fontStyle=1;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="604" y="329" width="230" height="30" />
+        </mxCell>
+        <mxCell id="nova-reserva" value="Nova reserva" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="951" y="329" width="121" height="30" />
+        </mxCell>
+        <mxCell id="aporte-linha" value="" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#cad9e7;strokeColor=none;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="604" y="366" width="468" height="1" />
+        </mxCell>
+        <mxCell id="aporte-nome" value="Casamento" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=14;fontStyle=1;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="604" y="372" width="300" height="20" />
+        </mxCell>
+        <mxCell id="aporte-valor" value="R$ 150,00" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=14;fontStyle=1;align=right;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="917" y="372" width="155" height="20" />
+        </mxCell>
+        <mxCell id="aporte-detalhe" value="Renda Fixa" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="604" y="391" width="468" height="16" />
+        </mxCell>
+        <mxCell id="aporte-ver" value="Visualizar" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="604" y="411" width="79" height="30" />
+        </mxCell>
+        <mxCell id="aporte-editar" value="Editar" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="689" y="411" width="57" height="30" />
+        </mxCell>
+        <mxCell id="aporte-excluir" value="Excluir" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="752" y="411" width="62" height="30" />
+        </mxCell>
+        <mxCell id="retirada-linha" value="" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#cad9e7;strokeColor=none;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="604" y="450" width="468" height="1" />
+        </mxCell>
+        <mxCell id="retirada-nome" value="Capa de chuva" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=14;fontStyle=1;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="604" y="456" width="300" height="20" />
+        </mxCell>
+        <mxCell id="retirada-valor" value="−R$ 20,00" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=14;fontStyle=1;align=right;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="917" y="456" width="155" height="20" />
+        </mxCell>
+        <mxCell id="retirada-detalhe" value="Poupança" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="604" y="475" width="468" height="16" />
+        </mxCell>
+        <mxCell id="retirada-ver" value="Visualizar" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="604" y="495" width="79" height="30" />
+        </mxCell>
+        <mxCell id="retirada-editar" value="Editar" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="689" y="495" width="57" height="30" />
+        </mxCell>
+        <mxCell id="retirada-excluir" value="Excluir" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="752" y="495" width="62" height="30" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="estados" name="Formulários e processamento">
+    <mxGraphModel grid="0" guides="1" tooltips="1" connect="1" page="1" pageScale="1" pageWidth="1120" pageHeight="545" background="#f0f7fd" adaptiveColors="none">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="novo-painel" value="" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#fbfdff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=14;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="30" y="26" width="328" height="346" />
+        </mxCell>
+        <mxCell id="novo-titulo" value="Novo propósito" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=19;fontStyle=1;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="46" y="40" width="296" height="29" />
+        </mxCell>
+        <mxCell id="editar-painel" value="" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#fbfdff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=14;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="382" y="26" width="328" height="346" />
+        </mxCell>
+        <mxCell id="editar-titulo" value="Editar propósito" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=19;fontStyle=1;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="398" y="40" width="296" height="29" />
+        </mxCell>
+        <mxCell id="processo-painel" value="" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#fbfdff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=14;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="734" y="26" width="328" height="222" />
+        </mxCell>
+        <mxCell id="processo-titulo" value="Processar reservas?" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=19;fontStyle=1;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="750" y="40" width="296" height="29" />
+        </mxCell>
+        <mxCell id="novo-nome-rotulo" value="Nome" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="46" y="77" width="296" height="19" />
+        </mxCell>
+        <mxCell id="novo-nome" value="" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=8;rounded=1;absoluteArcSize=1;arcSize=7;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="46" y="98" width="296" height="29" />
+        </mxCell>
+        <mxCell id="novo-local-rotulo" value="Local da reserva" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="46" y="132" width="296" height="19" />
+        </mxCell>
+        <mxCell id="novo-local" value="Renda Fixa" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=8;rounded=1;absoluteArcSize=1;arcSize=7;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="46" y="153" width="296" height="29" />
+        </mxCell>
+        <mxCell id="novo-estimado-rotulo" value="Valor estimado (opcional)" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="46" y="187" width="296" height="19" />
+        </mxCell>
+        <mxCell id="novo-estimado" value="" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=8;rounded=1;absoluteArcSize=1;arcSize=7;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="46" y="208" width="296" height="29" />
+        </mxCell>
+        <mxCell id="novo-saldo-rotulo" value="Valor reservado" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="46" y="242" width="296" height="19" />
+        </mxCell>
+        <mxCell id="novo-saldo" value="0,00" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=8;rounded=1;absoluteArcSize=1;arcSize=7;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="46" y="263" width="296" height="29" />
+        </mxCell>
+        <mxCell id="novo-regra" value="Saldo inicial editável" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="46" y="295" width="296" height="19" />
+        </mxCell>
+        <mxCell id="novo-cancelar" value="Cancelar" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="178" y="327" width="79" height="30" />
+        </mxCell>
+        <mxCell id="novo-salvar" value="Salvar" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#154e7d;strokeColor=#154e7d;fontColor=#ffffff;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="263" y="327" width="79" height="30" />
+        </mxCell>
+        <mxCell id="editar-nome-rotulo" value="Nome" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="398" y="77" width="296" height="19" />
+        </mxCell>
+        <mxCell id="editar-nome" value="Casamento" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=8;rounded=1;absoluteArcSize=1;arcSize=7;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="398" y="98" width="296" height="29" />
+        </mxCell>
+        <mxCell id="editar-local-rotulo" value="Local da reserva" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="398" y="132" width="296" height="19" />
+        </mxCell>
+        <mxCell id="editar-local" value="Renda Fixa" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=8;rounded=1;absoluteArcSize=1;arcSize=7;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="398" y="153" width="296" height="29" />
+        </mxCell>
+        <mxCell id="editar-estimado-rotulo" value="Valor estimado (opcional)" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="398" y="187" width="296" height="19" />
+        </mxCell>
+        <mxCell id="editar-estimado" value="20.000,00" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=8;rounded=1;absoluteArcSize=1;arcSize=7;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="398" y="208" width="296" height="29" />
+        </mxCell>
+        <mxCell id="editar-saldo-rotulo" value="Valor reservado" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="398" y="242" width="296" height="19" />
+        </mxCell>
+        <mxCell id="editar-saldo" value="6.545,20" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#e8f4ff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=8;rounded=1;absoluteArcSize=1;arcSize=7;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="398" y="263" width="296" height="29" />
+        </mxCell>
+        <mxCell id="editar-regra" value="Movimente o saldo pela tela Reservar." style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="398" y="295" width="296" height="19" />
+        </mxCell>
+        <mxCell id="editar-cancelar" value="Cancelar" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="530" y="327" width="79" height="30" />
+        </mxCell>
+        <mxCell id="editar-salvar" value="Salvar" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#154e7d;strokeColor=#154e7d;fontColor=#ffffff;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="615" y="327" width="79" height="30" />
+        </mxCell>
+        <mxCell id="processo-descricao" value="Aplicar 2 reservas pendentes (R$ 130,00) aos respectivos propósitos? Os lançamentos aplicados serão removidos da lista." style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="750" y="82" width="296" height="89" />
+        </mxCell>
+        <mxCell id="processo-cancelar" value="Cancelar" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="866" y="194" width="79" height="30" />
+        </mxCell>
+        <mxCell id="processo-confirmar" value="Confirmar" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#154e7d;strokeColor=#154e7d;fontColor=#ffffff;fontSize=13;fontStyle=0;align=center;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="951" y="194" width="95" height="30" />
+        </mxCell>
+        <mxCell id="conferencia-painel" value="" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#fbfdff;strokeColor=#cad9e7;fontColor=#182d41;fontSize=14;fontStyle=0;align=left;spacingLeft=0;rounded=1;absoluteArcSize=1;arcSize=14;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="734" y="264" width="328" height="148" />
+        </mxCell>
+        <mxCell id="conferencia-titulo" value="Conferência do total pendente" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=16;fontStyle=1;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="750" y="277" width="296" height="24" />
+        </mxCell>
+        <mxCell id="conferencia-espera-se" value="Espera-se" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#182d41;fontSize=14;fontStyle=1;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="750" y="312" width="69" height="31" />
+        </mxCell>
+        <mxCell id="conferencia-valor" value="130,00" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=#ffffff;strokeColor=#176441;fontColor=#176441;fontSize=14;fontStyle=0;align=left;spacingLeft=8;rounded=1;absoluteArcSize=1;arcSize=7;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="827" y="312" width="219" height="31" />
+        </mxCell>
+        <mxCell id="conferencia-correta" value="Total confere" style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#176441;fontSize=14;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="750" y="352" width="296" height="23" />
+        </mxCell>
+        <mxCell id="conferencia-sinal" value="Aceita valores positivos e negativos." style="html=1;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;verticalAlign=middle;spacing=0;shape=rectangle;fillColor=none;strokeColor=none;fontColor=#496176;fontSize=12;fontStyle=0;align=left;spacingLeft=0;rounded=0;absoluteArcSize=1;arcSize=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="750" y="376" width="296" height="22" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

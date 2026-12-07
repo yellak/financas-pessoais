@@ -94,7 +94,11 @@ npm run dev
 
 Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`. A página inicial abre `/transacoes` quando há uma sessão válida e redireciona para `/login` quando é preciso entrar. Na tela de acesso, use **Criar conta** para cadastrar e-mail e senha. Depois do cadastro, digite a senha para entrar. Use **Sair** no cabeçalho para encerrar a sessão. O proxy de desenvolvimento encaminha `/api` para `http://localhost:8080`.
 
-A navegação fica no botão de três pontos no canto direito do cabeçalho, com “Categorias”, “Transações”, “Previsão de Gastos”, “Orçamento Mensal”, “Grupo Orçamentário” e “Tema”. A opção “Tema” expande as escolhas Azul bebê, Azul bebê escuro, Verde e Chumbo e indica a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
+A navegação fica no botão de três pontos no canto direito do cabeçalho, com “Categorias”, “Transações”, “Previsão de Gastos”, “Orçamento Mensal”, “Grupo Orçamentário”, “Capital Reservado” e “Tema”. A opção “Tema” expande as escolhas Azul bebê, Azul bebê escuro, Verde e Chumbo e indica a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
+
+Em **Capital Reservado**, consulte o total e os saldos por local. Use **Novo propósito** para cadastrar um objetivo, com valor estimado e saldo inicial opcionais. Para movimentar o saldo de um propósito, abra **Reservar** e crie um lançamento positivo ou negativo. Para excluir um propósito, retire o saldo positivo e processe ou remova os lançamentos pendentes.
+
+Na tela **Reservar**, compare o total pendente com **Espera-se**. Use **Salvar valor esperado** para guardar o valor na conta. **Processar** pede confirmação, aplica os lançamentos aos saldos, esvazia a lista de pendências e zera **Espera-se**.
 
 Em **Previsão de Gastos**, vincule cada gasto estimado a uma categoria ou a um grupo orçamentário. **Ver totais** mostra o total geral e separa os valores por categoria e por grupo. **Zerar valores** pede confirmação e preserva os gastos e seus vínculos ao colocar os valores em zero.
 
@@ -452,6 +456,33 @@ Para criar ou atualizar, envie `{"nome":"Despesas essenciais","categoriaIds":[1,
 As respostas incluem `id`, `nome` e `categorias`, uma lista de objetos com `id`, `nome` e `ativa`. O PUT substitui o nome e a lista de vínculos. Excluir um grupo preserva suas categorias. Quando uma categoria é excluída pelo cadastro de categorias, ela também sai dos grupos que a usavam.
 
 Dados inválidos retornam `400`. Um grupo ou categoria inexistente ou de outra conta retorna `404`. Um nome já usado retorna `409` com código `GRUPO_ORCAMENTARIO_NOME_DUPLICADO`. Excluir um grupo vinculado a previsões de gastos ou despesas do Orçamento Mensal retorna `409` com código `GRUPO_ORCAMENTARIO_EM_USO`.
+
+## API de Capital Reservado
+
+As rotas abaixo usam o prefixo `/api/capital-reservado` e exigem [sessão](#sessão-do-aplicativo). POST, PUT e DELETE exigem o token CSRF.
+
+| Método | Caminho | Resposta de sucesso |
+| --- | --- | --- |
+| GET | raiz do prefixo | `200`, listas de propósitos e reservas pendentes com o resumo da conta |
+| GET | `/propositos` ou `/propositos/{id}` | `200`, lista ou detalhe dos propósitos da conta |
+| POST | `/propositos` | `201`, propósito criado e cabeçalho `Location` |
+| PUT | `/propositos/{id}` | `200`, propósito atualizado |
+| DELETE | `/propositos/{id}` | `204`, propósito excluído |
+| GET | `/reservas` ou `/reservas/{id}` | `200`, lista ou detalhe dos lançamentos pendentes da conta |
+| POST | `/reservas` | `201`, lançamento criado e cabeçalho `Location` |
+| PUT | `/reservas/{id}` | `200`, lançamento atualizado |
+| DELETE | `/reservas/{id}` | `204`, lançamento excluído |
+| GET | `/resumo` | `200`, totais dos propósitos e das reservas pendentes, com a conferência do valor esperado |
+| PUT | `/valor-esperado` | `204`, valor esperado atualizado |
+| POST | `/reservas/aplicar` | `204`, reservas pendentes aplicadas |
+
+- Propósito — envie `{"nome":"Viagem","valorEstimado":"2000.00","localReserva":"RENDA_FIXA"}`. O valor estimado é opcional e pode ser zero. Os locais disponíveis são `RENDA_FIXA` e `POUPANCA`. No cadastro, `valorReservado` é opcional e começa em `"0.00"` quando omitido. Depois do cadastro, o saldo é atualizado ao aplicar os lançamentos.
+- Reserva pendente — envie `{"propositoId":1,"valorReservado":"-25.50"}`. Valores positivos aumentam o saldo, e negativos reduzem o saldo, que pode ficar abaixo de zero. O agrupamento usa o local atual do propósito.
+- Valor esperado — envie `{"valorEsperado":"120.00"}`. O valor é próprio da conta e começa em `"0.00"`. O resumo informa `valorEsperadoAtingido` quando a soma dos lançamentos pendentes é exatamente igual ao valor esperado. A conferência é informativa.
+
+O resumo devolve `propositos` e `reservasPendentes`, cada um com `totalReservado` e um mapa `totaisPorLocal` com os dois locais. Os valores monetários das respostas são textos decimais com duas casas.
+
+A aplicação soma o valor líquido de cada propósito ao saldo atual, remove os lançamentos aplicados e zera o valor esperado na mesma transação. Com a lista vazia, a requisição retorna `204` sem gravar alterações. Dados inválidos retornam `400`, e propósitos ou lançamentos inexistentes ou de outra conta retornam `404`. Excluir um propósito com saldo positivo ou lançamentos pendentes retorna `409` com o código `CAPITAL_RESERVADO_PROPOSITO_COM_SALDO_POSITIVO` ou `CAPITAL_RESERVADO_PROPOSITO_COM_RESERVAS_PENDENTES`.
 
 ## API de usuários
 

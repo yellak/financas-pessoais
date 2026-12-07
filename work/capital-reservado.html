@@ -1,0 +1,376 @@
+<div id="capital-reservado-previa">
+  <section class="cr-screen" aria-labelledby="cr-title">
+    <header class="cr-heading">
+      <h2 id="cr-title" tabindex="-1">Capital Reservado</h2>
+      <button class="cr-primary" type="button" data-go="cr-reserve-title">Reservar <span aria-hidden="true">→</span></button>
+    </header>
+    <dl class="cr-metrics" aria-label="Saldos dos propósitos">
+      <div class="cr-total"><dt>Total reservado</dt><dd data-total="saldo-total">R$ 6.640,20</dd></div>
+      <div><dt>Renda Fixa</dt><dd data-total="saldo-Renda Fixa">R$ 6.545,20</dd></div>
+      <div><dt>Poupança</dt><dd data-total="saldo-Poupança">R$ 95,00</dd></div>
+    </dl>
+    <div class="cr-toolbar">
+      <h3>Propósitos</h3>
+      <button type="button" data-action="novo" data-kind="proposito">Novo propósito</button>
+    </div>
+    <ul class="cr-list" data-list="proposito"></ul>
+  </section>
+
+  <div class="cr-connector" aria-hidden="true"><span></span></div>
+
+  <section class="cr-screen" aria-labelledby="cr-reserve-title">
+    <header class="cr-heading">
+      <h2 id="cr-reserve-title" tabindex="-1">Reservar</h2>
+      <button type="button" data-go="cr-title"><span aria-hidden="true">←</span> Voltar</button>
+    </header>
+    <dl class="cr-metrics" aria-label="Saldos das reservas pendentes">
+      <div class="cr-total"><dt>Total pendente</dt><dd data-total="pendente-total">R$ 130,00</dd></div>
+      <div><dt>Renda Fixa</dt><dd data-total="pendente-Renda Fixa">R$ 150,00</dd></div>
+      <div><dt>Poupança</dt><dd data-total="pendente-Poupança">−R$ 20,00</dd></div>
+    </dl>
+    <div class="cr-check">
+      <label for="cr-expected">Espera-se
+        <input id="cr-expected" type="text" value="150,00" aria-describedby="cr-comparison">
+      </label>
+      <div class="cr-check-actions">
+        <p id="cr-comparison" role="status"></p>
+        <button type="button" class="cr-primary" data-action="processar">Processar</button>
+      </div>
+    </div>
+    <div class="cr-toolbar">
+      <h3>Reservas pendentes</h3>
+      <button type="button" data-action="novo" data-kind="reserva">Nova reserva</button>
+    </div>
+    <ul class="cr-list" data-list="reserva"></ul>
+    <p class="cr-feedback" role="status"></p>
+  </section>
+
+  <dialog aria-labelledby="cr-dialog-title">
+    <form>
+      <h3 id="cr-dialog-title"></h3>
+      <div class="cr-fields"></div>
+      <p class="cr-error" role="alert"></p>
+      <div class="cr-dialog-actions">
+        <button type="button" data-action="fechar">Cancelar</button>
+        <button type="submit" class="cr-primary"></button>
+      </div>
+    </form>
+  </dialog>
+</div>
+
+<style>
+  #capital-reservado-previa {
+    color-scheme: light dark;
+    --cr-surface: light-dark(#fbfdff, #18232f);
+    --cr-inset: light-dark(#fff, #202e3b);
+    --cr-sky: light-dark(#e8f4ff, #253e56);
+    --cr-text: light-dark(#182d41, #e4edf8);
+    --cr-muted: light-dark(#496176, #b7c8da);
+    --cr-line: light-dark(#cad9e7, #455e73);
+    --cr-action: light-dark(#154e7d, #a8d6fd);
+    --cr-action-text: light-dark(#fff, #152c41);
+    --cr-red: light-dark(#a3212d, #ffacb2);
+    --cr-green: light-dark(#176441, #8de2b1);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 35px minmax(0, 1fr);
+    align-items: stretch;
+    color: var(--cr-text);
+    font: 14px/1.4 system-ui, sans-serif;
+  }
+  #capital-reservado-previa * { box-sizing: border-box; }
+  #capital-reservado-previa :is(h2, h3, p, dl, dd, ul) { margin: 0; }
+  #capital-reservado-previa h2 { font-size: 22px; letter-spacing: -.025em; }
+  #capital-reservado-previa h3 { font-size: 16px; }
+  #capital-reservado-previa .cr-screen {
+    min-width: 0; background: var(--cr-surface); border: 1px solid var(--cr-line);
+    border-radius: 16px; padding: 16px;
+  }
+  #capital-reservado-previa .cr-heading,
+  #capital-reservado-previa .cr-toolbar,
+  #capital-reservado-previa .cr-check-actions {
+    display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 8px;
+  }
+  #capital-reservado-previa .cr-heading { margin-bottom: 14px; }
+  #capital-reservado-previa .cr-metrics {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 15px;
+  }
+  #capital-reservado-previa .cr-metrics > div {
+    background: var(--cr-inset); border: 1px solid var(--cr-line); border-radius: 9px; padding: 7px 10px;
+  }
+  #capital-reservado-previa .cr-metrics .cr-total { grid-column: 1 / -1; background: var(--cr-sky); }
+  #capital-reservado-previa dt, #capital-reservado-previa .cr-meta { font-size: 12px; color: var(--cr-muted); }
+  #capital-reservado-previa dd { font-size: 16px; font-weight: 650; }
+  #capital-reservado-previa .cr-total dd { font-size: 24px; }
+  #capital-reservado-previa :is(dd, .cr-number, input) { font-variant-numeric: tabular-nums; }
+  #capital-reservado-previa .cr-check {
+    padding: 10px 0; margin-bottom: 10px; border-block: 1px solid var(--cr-line);
+  }
+  #capital-reservado-previa .cr-check label {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px;
+  }
+  #capital-reservado-previa .cr-check-actions { margin-top: 8px; }
+  #capital-reservado-previa .cr-check :is(.cr-ok, .cr-warn),
+  #capital-reservado-previa .cr-error { color: var(--cr-red); }
+  #capital-reservado-previa .cr-check .cr-ok { color: var(--cr-green); }
+  #capital-reservado-previa .cr-check input.cr-ok { border-color: var(--cr-green); }
+  #capital-reservado-previa .cr-check input.cr-warn { border-color: var(--cr-red); }
+  #capital-reservado-previa .cr-list { list-style: none; padding: 0; margin-top: 7px; }
+  #capital-reservado-previa .cr-list li { border-top: 1px solid var(--cr-line); padding-block: 8px; }
+  #capital-reservado-previa .cr-row { display: flex; justify-content: space-between; gap: 5px 12px; flex-wrap: wrap; }
+  #capital-reservado-previa .cr-name { font-weight: 650; overflow-wrap: anywhere; }
+  #capital-reservado-previa .cr-number { font-weight: 650; white-space: nowrap; }
+  #capital-reservado-previa .cr-note { font-size: 12px; color: var(--cr-muted); }
+  #capital-reservado-previa .cr-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+  #capital-reservado-previa :is(button, input, select) {
+    color: inherit; background: var(--cr-inset); border: 1px solid var(--cr-line);
+    border-radius: 7px; padding: 5px 8px; font: inherit; min-width: 0;
+  }
+  #capital-reservado-previa button { cursor: pointer; }
+  #capital-reservado-previa button:disabled { color: var(--cr-muted); opacity: .65; cursor: default; }
+  #capital-reservado-previa .cr-primary { background: var(--cr-action); color: var(--cr-action-text); border-color: transparent; }
+  #capital-reservado-previa :is(input, select) { width: 100%; }
+  #capital-reservado-previa .cr-feedback:not(:empty) { margin-top: 8px; color: var(--cr-green); }
+  #capital-reservado-previa .cr-connector { display: grid; place-items: start center; padding-top: 34px; }
+  #capital-reservado-previa .cr-connector span { display: block; width: 21px; border-bottom: 1px solid var(--cr-action); position: relative; }
+  #capital-reservado-previa .cr-connector span::after {
+    content: ''; position: absolute; right: 0; bottom: -4px; width: 7px; height: 7px;
+    border-top: 1px solid var(--cr-action); border-right: 1px solid var(--cr-action); transform: rotate(45deg);
+  }
+  #capital-reservado-previa dialog {
+    width: min(390px, calc(100% - 24px)); color: inherit; background: var(--cr-surface);
+    border: 1px solid var(--cr-line); border-radius: 14px; padding: 18px;
+  }
+  #capital-reservado-previa dialog::backdrop { background: #101b2b65; }
+  #capital-reservado-previa .cr-fields { display: grid; gap: 8px; margin-block: 12px; }
+  #capital-reservado-previa .cr-fields label { display: grid; gap: 4px; }
+  #capital-reservado-previa .cr-error:not(:empty) { margin-bottom: 10px; }
+  #capital-reservado-previa .cr-dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+  @media (max-width: 645px) {
+    #capital-reservado-previa { grid-template-columns: minmax(0, 1fr); }
+    #capital-reservado-previa .cr-connector { min-height: 28px; place-items: center; padding: 0; }
+    #capital-reservado-previa .cr-connector span { transform: rotate(90deg); }
+  }
+  @media (pointer: coarse) {
+    #capital-reservado-previa button { min-height: 44px; }
+    #capital-reservado-previa :is(input, select) { font-size: 16px; }
+  }
+</style>
+
+<script>
+(() => {
+  const root = document.getElementById('capital-reservado-previa');
+  const locais = ['Renda Fixa', 'Poupança'];
+  let propositos = [
+    {id: 1, nome: 'Casamento', local: locais[0], estimado: 2000000, saldo: 654520},
+    {id: 2, nome: 'Capa de chuva', local: locais[1], estimado: 17500, saldo: 9500},
+    {id: 3, nome: 'Cafeteira', local: locais[1], estimado: null, saldo: 0}
+  ];
+  let reservas = [{id: 4, proposito: 1, valor: 15000}, {id: 5, proposito: 2, valor: -2000}];
+  let novoId = 6;
+  const moeda = new Intl.NumberFormat('pt-BR', {style: 'currency', currency: 'BRL'});
+  const decimal = new Intl.NumberFormat('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false});
+  const mostrar = valor => moeda.format(valor / 100);
+  const entrada = valor => valor === null ? '' : decimal.format(valor / 100);
+  const buscar = id => propositos.find(item => item.id === id);
+  const totalPendente = () => reservas.reduce((total, item) => total + item.valor, 0);
+  const motivoExclusao = item => item.saldo > 0 ? 'Retire o saldo pela tela Reservar para excluir.'
+    : reservas.some(reserva => reserva.proposito === item.id) ? 'Aplique ou exclua as reservas pendentes.' : '';
+  const lista = tipo => root.querySelector(`[data-list="${tipo}"]`);
+  const espera = root.querySelector('#cr-expected');
+  const comparacao = root.querySelector('#cr-comparison');
+  const dialogo = root.querySelector('dialog');
+  const formulario = dialogo.querySelector('form');
+  const campos = dialogo.querySelector('.cr-fields');
+  const cancelar = dialogo.querySelector('[data-action="fechar"]');
+  const confirmar = dialogo.querySelector('[type="submit"]');
+  const erro = dialogo.querySelector('.cr-error');
+  const aviso = root.querySelector('.cr-feedback');
+  let acaoConfirmada;
+  let ultimoControle;
+
+  function centavos(texto) {
+    const valor = texto.trim();
+    if (!/^[+-]?(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(valor)) return null;
+    const [inteiro, decimal = ''] = valor.replace(/\./g, '').replace(/^[+-]/, '').split(',');
+    const unidades = Number(inteiro) * 100 + Number(decimal.padEnd(2, '0'));
+    return Number.isSafeInteger(unidades) ? (valor.startsWith('-') ? -unidades : unidades) : null;
+  }
+
+  function elemento(tag, classe, texto) {
+    const item = document.createElement(tag);
+    item.className = classe;
+    if (texto !== undefined) item.textContent = texto;
+    return item;
+  }
+
+  function linha(tipo, item) {
+    const proposito = tipo === 'proposito' ? item : buscar(item.proposito);
+    const valor = tipo === 'proposito' ? item.saldo : item.valor;
+    const subtitulo = tipo === 'proposito' && proposito.estimado !== null
+      ? `${proposito.local} · Estimado ${mostrar(proposito.estimado)}` : proposito.local;
+    const li = elemento('li', '');
+    const resumo = elemento('div', 'cr-row');
+    resumo.append(elemento('span', 'cr-name', proposito.nome), elemento('span', 'cr-number', mostrar(valor)));
+    const botoes = elemento('div', 'cr-actions');
+    const bloqueio = tipo === 'proposito' ? motivoExclusao(item) : '';
+    for (const [acao, rotulo] of [['ver', 'Visualizar'], ['editar', 'Editar'], ['excluir', 'Excluir']]) {
+      const botao = elemento('button', '', rotulo);
+      botao.type = 'button';
+      Object.assign(botao.dataset, {action: acao, kind: tipo, id: item.id});
+      botao.setAttribute('aria-label', `${rotulo} ${tipo === 'reserva' ? 'reserva de ' : ''}${proposito.nome}`);
+      botao.disabled = acao === 'excluir' && Boolean(bloqueio);
+      botoes.append(botao);
+    }
+    li.append(resumo, elemento('p', 'cr-meta', subtitulo), botoes);
+    if (bloqueio) li.append(elemento('p', 'cr-note', bloqueio));
+    return li;
+  }
+
+  function comparar() {
+    const valor = centavos(espera.value);
+    const bate = valor !== null && valor === totalPendente();
+    espera.className = comparacao.className = bate ? 'cr-ok' : 'cr-warn';
+    comparacao.textContent = valor === null ? 'Informe um valor válido.' : bate ? 'Total confere' : 'Total diferente';
+  }
+
+  function renderizar() {
+    const exibirTotal = (chave, valor) => {
+      root.querySelector(`[data-total="${chave}"]`).textContent = mostrar(valor);
+    };
+    for (const local of [...locais, 'total']) {
+      exibirTotal(`saldo-${local}`, propositos.filter(item => local === 'total' || item.local === local)
+        .reduce((total, item) => total + item.saldo, 0));
+      exibirTotal(`pendente-${local}`, reservas.filter(item => local === 'total' || buscar(item.proposito).local === local)
+        .reduce((total, item) => total + item.valor, 0));
+    }
+    lista('proposito').replaceChildren(...(propositos.length ? propositos.map(item => linha('proposito', item))
+      : [elemento('li', 'cr-meta', 'Nenhum propósito cadastrado.')]));
+    lista('reserva').replaceChildren(...(reservas.length ? reservas.map(item => linha('reserva', item))
+      : [elemento('li', 'cr-meta', 'Nenhuma reserva pendente.')]));
+    root.querySelector('[data-action="processar"]').disabled = reservas.length === 0;
+    root.querySelector('[data-kind="reserva"][data-action="novo"]').disabled = propositos.length === 0;
+    comparar();
+  }
+
+  function campo(rotulo, nome, valor, opcoes, somenteLeitura = false) {
+    const label = elemento('label', '', rotulo);
+    const controle = document.createElement(opcoes ? 'select' : 'input');
+    controle.name = nome;
+    if (opcoes) {
+      for (const [id, texto] of opcoes) {
+        controle.add(new Option(texto, id));
+      }
+      controle.disabled = somenteLeitura;
+    } else {
+      controle.readOnly = somenteLeitura;
+    }
+    controle.value = valor;
+    label.append(controle);
+    campos.append(label);
+  }
+
+  function abrir(titulo, botao, executar) {
+    ultimoControle = document.activeElement;
+    dialogo.querySelector('h3').textContent = titulo;
+    cancelar.textContent = executar ? 'Cancelar' : 'Fechar';
+    confirmar.hidden = !executar;
+    confirmar.textContent = botao;
+    acaoConfirmada = executar;
+    erro.textContent = '';
+    dialogo.showModal();
+    if (!executar || botao === 'Confirmar' || botao === 'Excluir') cancelar.focus();
+  }
+
+  function abrirRegistro(acao, tipo, item) {
+    campos.replaceChildren();
+    const proposito = tipo === 'proposito';
+    const nome = proposito ? 'propósito' : 'reserva';
+    if (acao === 'excluir') {
+      if (proposito && motivoExclusao(item)) return;
+      const detalhe = proposito ? item.nome : buscar(item.proposito).nome;
+      campos.append(elemento('p', '', `Excluir ${proposito ? 'o propósito' : 'a reserva de'} ${detalhe}?`));
+      abrir('Confirmar exclusão', 'Excluir', () => {
+        if (proposito) propositos = propositos.filter(registro => registro.id !== item.id);
+        else reservas = reservas.filter(registro => registro.id !== item.id);
+      });
+      return;
+    }
+    const ver = acao === 'ver';
+    const novo = acao === 'novo';
+    if (proposito) {
+      campo('Nome', 'nome', item?.nome ?? '', null, ver);
+      campo('Local da reserva', 'local', item?.local ?? locais[0], locais.map(local => [local, local]), ver);
+      campo('Valor estimado (opcional)', 'estimado', entrada(item?.estimado ?? null), null, ver);
+      campo('Valor reservado', 'saldo', entrada(item?.saldo ?? 0), null, !novo);
+      if (acao === 'editar') campos.append(elemento('p', 'cr-note', 'Para movimentar o saldo, use a tela Reservar.'));
+    } else {
+      campo('Propósito', 'proposito', item?.proposito ?? propositos[0].id, propositos.map(p => [p.id, p.nome]), ver);
+      campo('Valor reservado', 'valor', entrada(item?.valor ?? null), null, ver);
+    }
+    const acaoTitulo = novo ? (proposito ? 'Novo' : 'Nova') : ver ? 'Visualizar' : 'Editar';
+    abrir(`${acaoTitulo} ${nome}`, 'Salvar', ver ? null : () => {
+      const dados = new FormData(formulario);
+      if (proposito) {
+        const nome = dados.get('nome').trim();
+        const estimado = centavos(dados.get('estimado'));
+        const saldo = novo ? centavos(dados.get('saldo')) : item.saldo;
+        if (!nome) return 'Informe o nome do propósito.';
+        if ((estimado === null && dados.get('estimado').trim()) || estimado < 0 || saldo === null) {
+          return 'Confira os valores informados.';
+        }
+        const alteracoes = {nome, local: dados.get('local'), estimado, saldo};
+        if (novo) propositos.push({id: novoId++, ...alteracoes});
+        else Object.assign(item, alteracoes);
+      } else {
+        const valor = centavos(dados.get('valor'));
+        if (valor === null || valor === 0) return 'Informe um valor positivo ou negativo.';
+        const alteracoes = {proposito: Number(dados.get('proposito')), valor};
+        if (novo) reservas.push({id: novoId++, ...alteracoes});
+        else Object.assign(item, alteracoes);
+      }
+    });
+  }
+
+  espera.addEventListener('input', comparar);
+  dialogo.addEventListener('close', () => {
+    const destino = ultimoControle?.isConnected && !ultimoControle.disabled ? ultimoControle :
+      root.querySelector(`[data-kind="${ultimoControle?.dataset.kind ?? 'reserva'}"][data-action="novo"]`);
+    destino?.focus();
+  });
+  formulario.addEventListener('submit', evento => {
+    evento.preventDefault();
+    if (!acaoConfirmada) return;
+    aviso.textContent = '';
+    const mensagem = acaoConfirmada();
+    if (mensagem) {
+      erro.textContent = mensagem;
+      return;
+    }
+    renderizar();
+    dialogo.close();
+  });
+  root.addEventListener('click', evento => {
+    const botao = evento.target.closest('button');
+    if (!botao || botao.disabled) return;
+    const {go, action, kind, id} = botao.dataset;
+    if (go) {
+      const destino = root.querySelector(`#${go}`);
+      destino.focus({preventScroll: true});
+      destino.scrollIntoView({block: 'nearest'});
+    } else if (action === 'fechar') {
+      dialogo.close();
+    } else if (action === 'processar') {
+      campos.replaceChildren(elemento('p', '', `Aplicar ${reservas.length} ${reservas.length === 1 ? 'reserva pendente' : 'reservas pendentes'} (${mostrar(totalPendente())}) aos respectivos propósitos? Os lançamentos aplicados serão removidos da lista.`));
+      abrir('Processar reservas?', 'Confirmar', () => {
+        for (const reserva of reservas) buscar(reserva.proposito).saldo += reserva.valor;
+        reservas = [];
+        aviso.textContent = 'Reservas processadas.';
+      });
+    } else if (kind) {
+      const itens = kind === 'proposito' ? propositos : reservas;
+      abrirRegistro(action, kind, itens.find(item => item.id === Number(id)));
+    }
+  });
+  renderizar();
+})();
+</script>

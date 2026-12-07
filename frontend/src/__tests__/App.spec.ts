@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '../App.vue'
+import CapitalReservadoView from '../views/CapitalReservadoView.vue'
 import CategoriasView from '../views/CategoriasView.vue'
 import GruposOrcamentariosView from '../views/GruposOrcamentariosView.vue'
 import OrcamentosMensaisView from '../views/OrcamentosMensaisView.vue'
@@ -27,7 +28,23 @@ async function montar(caminho = '/') {
                   totaisPorCategoria: [],
                   totaisPorGrupoOrcamentario: [],
                 }
-              : [],
+              : rota === '/api/capital-reservado'
+                ? {
+                    propositos: [],
+                    reservasPendentes: [],
+                    resumo: {
+                      propositos: {
+                        totalReservado: '0.00',
+                        totaisPorLocal: { RENDA_FIXA: '0.00', POUPANCA: '0.00' },
+                      },
+                      reservasPendentes: {
+                        totalReservado: '0.00',
+                        totaisPorLocal: { RENDA_FIXA: '0.00', POUPANCA: '0.00' },
+                      },
+                      valorEsperado: '0.00',
+                    },
+                  }
+                : [],
         ),
       ),
     ),
@@ -41,6 +58,13 @@ async function montar(caminho = '/') {
       { path: '/previsoes-gastos', component: PrevisoesGastosView },
       { path: '/orcamentos-mensais', name: 'orcamentos-mensais', component: OrcamentosMensaisView },
       { path: '/grupos-orcamentarios', component: GruposOrcamentariosView },
+      { path: '/capital-reservado', name: 'capital-reservado', component: CapitalReservadoView },
+      {
+        path: '/capital-reservado/reservar',
+        name: 'capital-reservado-reservar',
+        component: CapitalReservadoView,
+        props: { reservando: true },
+      },
     ],
   })
   await router.push(caminho)
@@ -154,6 +178,7 @@ describe('App', () => {
       'Previsão de Gastos',
       'Orçamento Mensal',
       'Grupo Orçamentário',
+      'Capital Reservado',
       'Tema',
     ])
     expect(pagina.find('fieldset').exists()).toBe(false)
@@ -205,6 +230,23 @@ describe('App', () => {
 
     expect(pagina.get('h1').text()).toBe('Grupo Orçamentário')
     expect(pagina.text()).toContain('Nenhum grupo orçamentário cadastrado.')
+  })
+
+  it('abre Capital Reservado pelo menu e navega para Reservar e de volta', async () => {
+    const pagina = await montar()
+    await pagina.get('[aria-label="Menu principal"]').trigger('click')
+    await pagina.get('nav a[href="/capital-reservado"]').trigger('click')
+    await flushPromises()
+
+    expect(pagina.get('h1').text()).toBe('Capital Reservado')
+    expect(pagina.text()).toContain('Nenhum propósito cadastrado.')
+    await pagina.get('main a[href="/capital-reservado/reservar"]').trigger('click')
+    await flushPromises()
+    expect(pagina.get('h1').text()).toBe('Reservar')
+    expect(pagina.text()).toContain('Cadastre um propósito antes de criar uma reserva.')
+    await pagina.get('main a[href="/capital-reservado"]').trigger('click')
+    await flushPromises()
+    expect(pagina.get('h1').text()).toBe('Capital Reservado')
   })
 
   it.each(['verde', 'azul-bebe-escuro', 'chumbo'] as const)(
