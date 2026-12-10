@@ -75,7 +75,7 @@ public class UsuarioSecurityConfiguration {
         var recursosDaConta = new OrRequestMatcher(caminhos.matcher("/api/categorias/**"),
                 caminhos.matcher("/api/transacoes/**"), caminhos.matcher("/api/previsoes-gastos/**"),
                 caminhos.matcher("/api/orcamentos-mensais/**"), caminhos.matcher("/api/grupos-orcamentarios/**"),
-                caminhos.matcher("/api/capital-reservado/**"));
+                caminhos.matcher("/api/capital-reservado/**"), caminhos.matcher("/api/distribuicao-valor/**"));
         var invalidarSessao = new SecurityContextLogoutHandler();
         AuthenticationEntryPoint autenticacaoObrigatoria = (requisicao, resposta, erro) -> {
             if (erro instanceof CredentialsExpiredException) {

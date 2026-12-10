@@ -94,13 +94,15 @@ npm run dev
 
 Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`. A página inicial abre `/transacoes` quando há uma sessão válida e redireciona para `/login` quando é preciso entrar. Na tela de acesso, use **Criar conta** para cadastrar e-mail e senha. Depois do cadastro, digite a senha para entrar. Use **Sair** no cabeçalho para encerrar a sessão. O proxy de desenvolvimento encaminha `/api` para `http://localhost:8080`.
 
-A navegação fica no botão de três pontos no canto direito do cabeçalho, com “Categorias”, “Transações”, “Previsão de Gastos”, “Orçamento Mensal”, “Grupo Orçamentário”, “Capital Reservado” e “Tema”. A opção “Tema” expande as escolhas Azul bebê, Azul bebê escuro, Verde e Chumbo e indica a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
+A navegação fica no botão de três pontos no canto direito do cabeçalho, com “Categorias”, “Transações”, “Previsão de Gastos”, “Distribuição de valor”, “Orçamento Mensal”, “Grupo Orçamentário”, “Capital Reservado” e “Tema”. A opção “Tema” expande as escolhas Azul bebê, Azul bebê escuro, Verde e Chumbo e indica a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
 
 Em **Capital Reservado**, consulte o total e os saldos por local. Use **Novo propósito** para cadastrar um objetivo, com valor estimado e saldo inicial opcionais. Para movimentar o saldo de um propósito, abra **Reservar** e crie um lançamento positivo ou negativo. Para excluir um propósito, retire o saldo positivo e processe ou remova os lançamentos pendentes.
 
 Na tela **Reservar**, compare o total pendente com **Espera-se**. Use **Salvar valor esperado** para guardar o valor na conta. **Processar** pede confirmação, aplica os lançamentos aos saldos, esvazia a lista de pendências e zera **Espera-se**.
 
 Em **Previsão de Gastos**, vincule cada gasto estimado a uma categoria ou a um grupo orçamentário. **Ver totais** mostra o total geral e separa os valores por categoria e por grupo. **Zerar valores** pede confirmação e preserva os gastos e seus vínculos ao colocar os valores em zero.
+
+Em **Distribuição de valor**, informe o valor a distribuir e escolha se deseja considerar o dízimo. O resumo mostra a prévia enquanto você edita. Use **Salvar alterações** para gravar a configuração e **Novo gasto** para incluir um item na lista. **Zerar tudo** pede confirmação, zera os valores e desmarca o dízimo, mantendo os gastos cadastrados.
 
 Em **Orçamento Mensal**, use **Novo orçamento** para escolher um mês, inclusive futuro. Selecione um orçamento para ver os totais e cadastrar ou editar entradas e despesas. Para uma despesa, escolha uma categoria ou um grupo orçamentário. Em uma despesa do tipo **Parcela**, o valor e a porcentagem são calculados conforme o campo editado. Em **Lista de valores**, adicione ou remova itens e acompanhe a soma antes de salvar.
 
@@ -407,6 +409,26 @@ O zeramento dispensa corpo de requisição e preserva os itens, suas descriçõe
 
 Dados inválidos retornam `400` com os códigos `DADOS_INVALIDOS` ou `REQUISICAO_INVALIDA`. Previsões, categorias e grupos inexistentes ou de outra conta retornam `404` com `PREVISAO_GASTO_NAO_ENCONTRADA`, `CATEGORIA_NAO_ENCONTRADA` ou `GRUPO_ORCAMENTARIO_NAO_ENCONTRADO`.
 
+## API de Distribuição de valor
+
+Cada conta tem uma distribuição, com valor a distribuir, opção de considerar dízimo e uma lista de gastos. Todas as rotas exigem [sessão](#sessão-do-aplicativo), e as operações de escrita exigem o token CSRF.
+
+| Método | Endpoint | Resposta de sucesso |
+| --- | --- | --- |
+| GET | `/api/distribuicao-valor` | `200`, configuração, totais e gastos da própria conta |
+| PUT | `/api/distribuicao-valor` | `200`, configuração salva, totais e gastos |
+| POST | `/api/distribuicao-valor/gastos` | `201`, gasto criado e cabeçalho `Location` |
+| GET | `/api/distribuicao-valor/gastos/{id}` | `200`, gasto da própria conta |
+| PUT | `/api/distribuicao-valor/gastos/{id}` | `200`, gasto atualizado |
+| DELETE | `/api/distribuicao-valor/gastos/{id}` | `204`, gasto excluído |
+| POST | `/api/distribuicao-valor/zerar-tudo` | `204`, valores zerados, dízimo desmarcado e lista de gastos preservada |
+
+Para salvar a configuração, envie `{"valorDistribuir":"1800.00","considerarDizimo":true}`. Para cadastrar ou editar um gasto, envie `{"nome":"Transporte","valor":"180.00"}`. O nome aceita até 100 caracteres. Os valores de entrada são maiores ou iguais a zero e aceitam até 17 dígitos inteiros e duas casas decimais.
+
+O resumo retorna `valorDistribuir`, `considerarDizimo`, `dizimo`, `totalGastos`, `restante` e `gastos`. Cada gasto tem `id`, `nome` e `valor`, e a lista é ordenada por ID. Os valores monetários da resposta são textos decimais com duas casas. O dízimo é de 10% quando selecionado, arredondado aos centavos com meio centavo para cima. O `totalGastos` soma os gastos, e o `restante` desconta essa soma e o dízimo do valor a distribuir. O restante pode ser negativo.
+
+Antes da primeira gravação, a consulta retorna valores zerados, dízimo desmarcado e lista vazia. O zeramento dispensa corpo de requisição e atualiza o valor a distribuir, a opção de dízimo e os valores dos gastos em uma transação. Dados inválidos retornam `400`, e gastos inexistentes ou de outra conta retornam `404` com `DISTRIBUICAO_GASTO_NAO_ENCONTRADO`.
+
 ## API de Orçamento Mensal
 
 Cada conta pode cadastrar um orçamento por competência, incluindo meses futuros. A API usa `AAAA-MM` e o PostgreSQL guarda o primeiro dia do mês em uma coluna `DATE`. As rotas exigem [sessão](#sessão-do-aplicativo), e as operações de escrita também exigem o token CSRF.
@@ -530,6 +552,8 @@ Os testes de service verificam as regras de negócio; os de controller verificam
 
 `PrevisaoGastoIntegrationTest` verifica a API de previsões de gastos, os totais por categoria, o zeramento por conta e as restrições do banco.
 
+`DistribuicaoValorIntegrationTest` verifica os cálculos, a lista de gastos, o zeramento, a concorrência no primeiro uso e o isolamento entre contas com PostgreSQL 18 via Testcontainers.
+
 `OrcamentoMensalIntegrationTest` verifica a API de orçamento mensal, os cálculos das parcelas e das listas, o isolamento entre contas e as restrições do banco.
 
 `GrupoOrcamentarioIntegrationTest` verifica o cadastro e os vínculos dos grupos, a exclusão, o isolamento entre contas e as restrições do banco.
@@ -550,6 +574,6 @@ npm run lint
 
 Os testes usam Vitest e Vue Test Utils com HTTP simulado. A suíte cobre o fluxo de acesso e as operações de categorias, transações, previsões de gastos, orçamentos mensais e grupos orçamentários. O build verifica TypeScript e gera arquivos em `dist/`. O script de lint existente aplica correções automáticas.
 
-O proxy Vite é uma configuração de desenvolvimento. Ao hospedar `dist/`, configure o servidor para encaminhar `/api` ao backend na mesma origem e servir `index.html` para rotas do Vue Router, incluindo `/orcamentos-mensais`, `/orcamentos-mensais/{id}` e `/grupos-orcamentarios`.
+O proxy Vite é uma configuração de desenvolvimento. Ao hospedar `dist/`, configure o servidor para encaminhar `/api` ao backend na mesma origem e servir `index.html` para rotas do Vue Router, incluindo `/distribuicao-valor`, `/orcamentos-mensais`, `/orcamentos-mensais/{id}` e `/grupos-orcamentarios`.
 
 Se aparecer `Non-resolvable parent POM` junto de `maven.logusinfo.com.br: Name or service not known`, o Maven está tentando acessar um espelho corporativo cujo domínio não foi encontrado. Confirme que o comando foi executado dentro de `backend/`, usando a configuração `.mvn/` deste projeto. No IntelliJ, caso a importação Maven ignore `maven.config`, selecione `backend/.mvn/settings.xml` como arquivo de configurações do Maven deste projeto e recarregue-o.

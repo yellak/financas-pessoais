@@ -3,6 +3,7 @@ import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router
 import { sessaoApi } from '@/services/sessao'
 import CapitalReservadoView from '../views/CapitalReservadoView.vue'
 import CategoriasView from '../views/CategoriasView.vue'
+import DistribuicaoValorView from '../views/DistribuicaoValorView.vue'
 import GruposOrcamentariosView from '../views/GruposOrcamentariosView.vue'
 import LoginView from '../views/LoginView.vue'
 import OrcamentoMensalView from '../views/OrcamentoMensalView.vue'
@@ -34,6 +35,12 @@ const router = createRouter({
       name: 'previsoes-gastos',
       component: PrevisoesGastosView,
       meta: { requerSessao: true, tituloPagina: 'previsoes.tituloPagina' },
+    },
+    {
+      path: '/distribuicao-valor',
+      name: 'distribuicao-valor',
+      component: DistribuicaoValorView,
+      meta: { requerSessao: true, tituloPagina: 'distribuicao.tituloPagina' },
     },
     {
       path: '/orcamentos-mensais',

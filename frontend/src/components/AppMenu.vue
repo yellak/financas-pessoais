@@ -105,6 +105,15 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', fecharAoClicar
         </li>
         <li>
           <RouterLink
+            :to="{ name: 'distribuicao-valor' }"
+            class="app-menu-link"
+            @click="fechar(true)"
+          >
+            {{ t('distribuicao.titulo') }}
+          </RouterLink>
+        </li>
+        <li>
+          <RouterLink
             :to="{ name: 'orcamentos-mensais' }"
             class="app-menu-link"
             :class="{ 'router-link-active': rota.name === 'orcamento-mensal' }"

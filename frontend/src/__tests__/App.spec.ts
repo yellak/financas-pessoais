@@ -4,6 +4,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '../App.vue'
 import CapitalReservadoView from '../views/CapitalReservadoView.vue'
 import CategoriasView from '../views/CategoriasView.vue'
+import DistribuicaoValorView from '../views/DistribuicaoValorView.vue'
 import GruposOrcamentariosView from '../views/GruposOrcamentariosView.vue'
 import OrcamentosMensaisView from '../views/OrcamentosMensaisView.vue'
 import PrevisoesGastosView from '../views/PrevisoesGastosView.vue'
@@ -16,8 +17,20 @@ let wrapper: VueWrapper | undefined
 async function montar(caminho = '/') {
   vi.stubGlobal(
     'fetch',
-    vi.fn((rota: string) =>
-      Promise.resolve(
+    vi.fn((rota: string) => {
+      if (rota === '/api/distribuicao-valor') {
+        return Promise.resolve(
+          Response.json({
+            valorDistribuir: '0.00',
+            considerarDizimo: false,
+            dizimo: '0.00',
+            totalGastos: '0.00',
+            restante: '0.00',
+            gastos: [],
+          }),
+        )
+      }
+      return Promise.resolve(
         Response.json(
           rota.startsWith('/api/transacoes')
             ? { itens: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 }
@@ -46,8 +59,8 @@ async function montar(caminho = '/') {
                   }
                 : [],
         ),
-      ),
-    ),
+      )
+    }),
   )
   const router = createRouter({
     history: createMemoryHistory(),
@@ -56,6 +69,7 @@ async function montar(caminho = '/') {
       { path: '/categorias', component: CategoriasView },
       { path: '/transacoes', component: TransacoesView },
       { path: '/previsoes-gastos', component: PrevisoesGastosView },
+      { path: '/distribuicao-valor', name: 'distribuicao-valor', component: DistribuicaoValorView },
       { path: '/orcamentos-mensais', name: 'orcamentos-mensais', component: OrcamentosMensaisView },
       { path: '/grupos-orcamentarios', component: GruposOrcamentariosView },
       { path: '/capital-reservado', name: 'capital-reservado', component: CapitalReservadoView },
@@ -176,6 +190,7 @@ describe('App', () => {
       'Categorias',
       'Transações',
       'Previsão de Gastos',
+      'Distribuição de valor',
       'Orçamento Mensal',
       'Grupo Orçamentário',
       'Capital Reservado',
@@ -220,6 +235,16 @@ describe('App', () => {
 
     expect(pagina.get('h1').text()).toBe('Orçamento Mensal')
     expect(pagina.text()).toContain('Nenhum orçamento cadastrado.')
+  })
+
+  it('abre a distribuição de valor pelo menu principal', async () => {
+    const pagina = await montar()
+    await pagina.get('[aria-label="Menu principal"]').trigger('click')
+    await pagina.get('nav a[href="/distribuicao-valor"]').trigger('click')
+    await flushPromises()
+
+    expect(pagina.get('h1').text()).toBe('Distribuição de valor')
+    expect(pagina.text()).toContain('Nenhum gasto cadastrado.')
   })
 
   it('abre os grupos orçamentários pelo menu principal', async () => {

@@ -14,6 +14,10 @@
 - Verifique alterações com `cd backend && ./mvnw verify` e, no frontend, `npm run test:unit -- --run`, `npm run build` e `npm run lint`. Testes de integração exigem Docker e usam banco descartável via Testcontainers; informe testes pulados e limitações.
 - Atualize o README quando mudar comandos ou configuração. Não publique no GitHub sem autorização explícita.
 
+## Diagramas
+
+- Ao criar ou atualizar diagramas, mockups ou UML em `.drawio`, leia e siga [Gerar diagramas](.agents/skills/gerar-diagramas/SKILL.md). Salve os arquivos editáveis na pasta `diagramas/` da raiz do repositório para abrir diretamente no diagrams.net.
+
 ## Logs no backend
 
 - Use SLF4J com o logger da classe e campos estruturados via `addKeyValue`. Mantenha a mensagem estável e inclua só os metadados necessários, como `categoriaId`. O `RequisicaoLogFilter` já disponibiliza o `requestId` no MDC durante a chamada HTTP.
