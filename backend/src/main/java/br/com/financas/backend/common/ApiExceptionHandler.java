@@ -10,6 +10,7 @@ import br.com.financas.backend.categoria.NomeCategoriaDuplicadoException;
 import br.com.financas.backend.capitalreservado.CapitalReservadoNaoEncontradoException;
 import br.com.financas.backend.capitalreservado.PropositoComReservasPendentesException;
 import br.com.financas.backend.capitalreservado.PropositoComSaldoPositivoException;
+import br.com.financas.backend.distribuicao.DistribuicaoGastoNaoEncontradoException;
 import br.com.financas.backend.grupo.CategoriasDoGrupoIndisponiveisException;
 import br.com.financas.backend.grupo.GrupoOrcamentarioEmUsoException;
 import br.com.financas.backend.grupo.GrupoOrcamentarioNaoEncontradoException;
@@ -74,6 +75,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(PrevisaoGastoNaoEncontradaException.class)
     public ProblemDetail previsaoNaoEncontrada(PrevisaoGastoNaoEncontradaException exception, Locale locale) {
         return problema(HttpStatus.NOT_FOUND, "PREVISAO_GASTO_NAO_ENCONTRADA", "previsao.naoEncontrada",
+                locale, exception.getId().toString());
+    }
+
+    @ExceptionHandler(DistribuicaoGastoNaoEncontradoException.class)
+    public ProblemDetail distribuicaoGastoNaoEncontrado(DistribuicaoGastoNaoEncontradoException exception, Locale locale) {
+        return problema(HttpStatus.NOT_FOUND, "DISTRIBUICAO_GASTO_NAO_ENCONTRADO", "distribuicao.gasto.naoEncontrado",
                 locale, exception.getId().toString());
     }
 

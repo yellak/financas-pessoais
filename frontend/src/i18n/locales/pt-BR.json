@@ -435,6 +435,56 @@
     "categoriaInativa": "{nome} (inativa)",
     "obrigatoria": "Selecione uma categoria ou um grupo orçamentário."
   },
+  "distribuicao": {
+    "titulo": "Distribuição de valor",
+    "tituloPagina": "Distribuição de valor · Finanças pessoais",
+    "resumo": "Resumo da distribuição",
+    "carregando": "Carregando distribuição de valor…",
+    "tentarNovamente": "Tentar novamente",
+    "valorDistribuir": "Valor a distribuir",
+    "moeda": "R$",
+    "valorInvalido": "Informe um valor maior ou igual a zero, com até 17 dígitos inteiros e duas casas decimais.",
+    "considerarDizimo": "Considerar dízimo",
+    "dizimo": "Dízimo",
+    "dizimoPercentual": "10% do valor a distribuir",
+    "dizimoDesmarcado": "Opção desmarcada",
+    "totalGastos": "Total de gastos",
+    "restante": "Restante",
+    "restanteDescricao": "Após gastos e dízimo",
+    "totalIndisponivel": "—",
+    "gastos": "Gastos",
+    "listaVazia": "Nenhum gasto cadastrado.",
+    "gasto": {
+      "nome": "Nome",
+      "nomeInvalido": "Informe um nome válido de até {maximo} caracteres.",
+      "valor": "Valor",
+      "acoes": "Ações",
+      "novo": "Novo gasto",
+      "cadastrar": "Cadastrar gasto",
+      "editar": "Editar gasto",
+      "editarNome": "Editar {nome}",
+      "excluirNome": "Excluir {nome}"
+    },
+    "zeramento": {
+      "acao": "Zerar tudo",
+      "titulo": "Zerar tudo?",
+      "aviso": "O valor a distribuir e os valores dos gastos ficarão em {valor}. A opção de dízimo será desmarcada e a lista de gastos será mantida.",
+      "zerando": "Zerando valores…"
+    },
+    "exclusao": {
+      "titulo": "Excluir gasto",
+      "aviso": "Excluir o gasto “{nome}”? Esta ação é definitiva.",
+      "confirmar": "Confirmar exclusão",
+      "excluindo": "Excluindo gasto…"
+    },
+    "sucesso": {
+      "configuracaoSalva": "Distribuição salva.",
+      "criado": "Gasto cadastrado.",
+      "atualizado": "Gasto atualizado.",
+      "excluido": "Gasto excluído.",
+      "zerada": "Distribuição zerada. A lista de gastos foi mantida."
+    }
+  },
   "previsoes": {
     "titulo": "Previsão de Gastos",
     "tituloPagina": "Previsão de Gastos · Finanças pessoais",
