@@ -51,7 +51,9 @@ public class CategoriaService {
         } catch (DataIntegrityViolationException exception) {
             if (exception.getCause() instanceof ConstraintViolationException violacao
                     && ("fk_transacoes_categoria_usuario".equals(violacao.getConstraintName())
-                    || "fk_previsoes_gastos_categoria_usuario".equals(violacao.getConstraintName()))) {
+                    || "fk_previsoes_gastos_categoria_usuario".equals(violacao.getConstraintName())
+                    || "fk_orcamento_entradas_categoria_usuario".equals(violacao.getConstraintName())
+                    || "fk_orcamento_despesas_categoria_usuario".equals(violacao.getConstraintName()))) {
                 throw new CategoriaEmUsoException();
             }
             throw exception;

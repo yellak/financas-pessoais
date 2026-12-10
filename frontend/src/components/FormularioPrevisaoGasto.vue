@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { nextTick, onMounted, reactive, ref, useId } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
+import { chaveClassificacao, opcoesClassificacao } from '../classificacaoOrcamentaria'
 import { categoriasApi, type Categoria } from '../services/categorias'
+import { gruposApi, type GrupoOrcamentario } from '../services/grupos'
 import { ErroApi } from '../services/http'
 import { previsoesApi } from '../services/previsoes'
 import AppModal from './AppModal.vue'
@@ -13,14 +15,17 @@ const { t } = useI18n()
 const router = useRouter()
 const campoId = useId()
 const campoDescricao = ref<HTMLTextAreaElement | null>(null)
-const campoCategoria = ref<HTMLSelectElement | null>(null)
+const campoClassificacao = ref<HTMLSelectElement | null>(null)
 const campoValor = ref<HTMLInputElement | null>(null)
 const categorias = ref<Categoria[]>([])
-const formulario = reactive({ descricao: '', categoriaId: 0, valor: '' })
+const grupos = ref<GrupoOrcamentario[]>([])
+const formulario = reactive({ descricao: '', classificacao: '', valor: '' })
 const carregando = ref(true)
 const carregado = ref(false)
 const salvando = ref(false)
 const erro = ref('')
+
+const opcoes = computed(() => opcoesClassificacao(categorias.value, grupos.value))
 
 async function tratarErro(falha: unknown) {
   if (falha instanceof ErroApi && falha.status === 401) {
@@ -34,14 +39,16 @@ async function carregar() {
   carregando.value = true
   erro.value = ''
   try {
-    const [categoriasAtuais, previsao] = await Promise.all([
+    const [categoriasAtuais, gruposAtuais, previsao] = await Promise.all([
       categoriasApi.listar(),
+      gruposApi.listar(),
       props.id === null ? null : previsoesApi.buscar(props.id),
     ])
     categorias.value = categoriasAtuais
+    grupos.value = gruposAtuais
     if (previsao) {
       formulario.descricao = previsao.descricao
-      formulario.categoriaId = previsao.categoriaId
+      formulario.classificacao = chaveClassificacao(previsao)
       formulario.valor = previsao.valorEstimado.replace('.', ',')
     }
     carregado.value = true
@@ -62,18 +69,21 @@ function informarCampo(chave: string, campo: HTMLElement | null) {
 async function salvar() {
   if (!carregado.value || salvando.value) return
   const descricao = formulario.descricao.trim()
-  const { categoriaId } = formulario
+  const opcao = opcoes.value
+    .map((secao) => secao.itens)
+    .flat()
+    .find((item) => item.chave === formulario.classificacao)
   const valorEstimado = formulario.valor.trim().replace(',', '.')
   if (!descricao)
     return informarCampo('previsoes.formulario.descricaoObrigatoria', campoDescricao.value)
-  if (!categorias.value.some((categoria) => categoria.id === categoriaId))
-    return informarCampo('previsoes.formulario.categoriaObrigatoria', campoCategoria.value)
+  if (!opcao)
+    return informarCampo('classificacaoOrcamentaria.obrigatoria', campoClassificacao.value)
   if (!/^\d{1,17}(?:\.\d{1,2})?$/.test(valorEstimado))
     return informarCampo('previsoes.formulario.valorInvalido', campoValor.value)
 
   erro.value = ''
   salvando.value = true
-  const dados = { descricao, categoriaId, valorEstimado }
+  const dados = { descricao, ...opcao.vinculo, valorEstimado }
   try {
     if (props.id === null) await previsoesApi.criar(dados)
     else await previsoesApi.atualizar(props.id, dados)
@@ -101,7 +111,7 @@ onMounted(carregar)
     <div v-else class="editor">
       <p v-if="erro" class="notice error" role="alert">{{ erro }}</p>
       <form
-        v-if="carregado && categorias.length"
+        v-if="carregado && opcoes.length"
         novalidate
         :aria-busy="salvando"
         @submit.prevent="salvar"
@@ -122,25 +132,25 @@ onMounted(carregar)
         </div>
         <div class="campos">
           <div class="field">
-            <label :for="`${campoId}-categoria`">{{ t('previsoes.categoria') }}</label>
+            <label :for="`${campoId}-classificacao`">{{
+              t('classificacaoOrcamentaria.titulo')
+            }}</label>
             <select
-              :id="`${campoId}-categoria`"
-              ref="campoCategoria"
-              v-model="formulario.categoriaId"
-              name="categoriaId"
+              :id="`${campoId}-classificacao`"
+              ref="campoClassificacao"
+              v-model="formulario.classificacao"
+              name="classificacao"
               :disabled="salvando"
               required
             >
-              <option :value="0" disabled>
-                {{ t('previsoes.formulario.selecionarCategoria') }}
+              <option value="" disabled>
+                {{ t('classificacaoOrcamentaria.selecionar') }}
               </option>
-              <option v-for="categoria in categorias" :key="categoria.id" :value="categoria.id">
-                {{
-                  categoria.ativa
-                    ? categoria.nome
-                    : t('previsoes.formulario.categoriaInativa', { nome: categoria.nome })
-                }}
-              </option>
+              <optgroup v-for="secao in opcoes" :key="secao.tipo" :label="secao.rotulo">
+                <option v-for="item in secao.itens" :key="item.chave" :value="item.chave">
+                  {{ item.nome }}
+                </option>
+              </optgroup>
             </select>
           </div>
           <div class="field">
@@ -186,10 +196,13 @@ onMounted(carregar)
         </div>
       </form>
       <template v-else-if="carregado">
-        <p class="form-hint">{{ t('previsoes.formulario.semCategorias') }}</p>
+        <p class="form-hint">{{ t('previsoes.formulario.semClassificacoes') }}</p>
         <div class="form-actions">
           <RouterLink class="button primary" to="/categorias">
             {{ t('previsoes.formulario.abrirCategorias') }}
+          </RouterLink>
+          <RouterLink class="button secondary" to="/grupos-orcamentarios">
+            {{ t('previsoes.formulario.abrirGrupos') }}
           </RouterLink>
         </div>
       </template>

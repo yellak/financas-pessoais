@@ -7,6 +7,16 @@ import java.util.Map;
 import br.com.financas.backend.categoria.CategoriaEmUsoException;
 import br.com.financas.backend.categoria.CategoriaNaoEncontradaException;
 import br.com.financas.backend.categoria.NomeCategoriaDuplicadoException;
+import br.com.financas.backend.capitalreservado.CapitalReservadoNaoEncontradoException;
+import br.com.financas.backend.capitalreservado.PropositoComReservasPendentesException;
+import br.com.financas.backend.capitalreservado.PropositoComSaldoPositivoException;
+import br.com.financas.backend.grupo.CategoriasDoGrupoIndisponiveisException;
+import br.com.financas.backend.grupo.GrupoOrcamentarioEmUsoException;
+import br.com.financas.backend.grupo.GrupoOrcamentarioNaoEncontradoException;
+import br.com.financas.backend.grupo.NomeGrupoOrcamentarioDuplicadoException;
+import br.com.financas.backend.orcamento.CompetenciaOrcamentoDuplicadaException;
+import br.com.financas.backend.orcamento.LimiteImportacaoPrevisoesException;
+import br.com.financas.backend.orcamento.OrcamentoNaoEncontradoException;
 import br.com.financas.backend.previsao.PrevisaoGastoNaoEncontradaException;
 import br.com.financas.backend.transacao.TransacaoNaoEncontradaException;
 import br.com.financas.backend.usuario.EmailUsuarioDuplicadoException;
@@ -65,6 +75,77 @@ public class ApiExceptionHandler {
     public ProblemDetail previsaoNaoEncontrada(PrevisaoGastoNaoEncontradaException exception, Locale locale) {
         return problema(HttpStatus.NOT_FOUND, "PREVISAO_GASTO_NAO_ENCONTRADA", "previsao.naoEncontrada",
                 locale, exception.getId().toString());
+    }
+
+    @ExceptionHandler(CapitalReservadoNaoEncontradoException.class)
+    public ProblemDetail capitalReservadoNaoEncontrado(CapitalReservadoNaoEncontradoException exception, Locale locale) {
+        var id = exception.getId().toString();
+        return switch (exception.getRecurso()) {
+            case PROPOSITO -> problema(HttpStatus.NOT_FOUND, "CAPITAL_RESERVADO_PROPOSITO_NAO_ENCONTRADO",
+                    "capitalReservado.proposito.naoEncontrado", locale, id);
+            case RESERVA -> problema(HttpStatus.NOT_FOUND, "CAPITAL_RESERVADO_RESERVA_NAO_ENCONTRADA",
+                    "capitalReservado.reserva.naoEncontrada", locale, id);
+        };
+    }
+
+    @ExceptionHandler(PropositoComReservasPendentesException.class)
+    public ProblemDetail propositoComReservasPendentes(PropositoComReservasPendentesException exception, Locale locale) {
+        return problema(HttpStatus.CONFLICT, "CAPITAL_RESERVADO_PROPOSITO_COM_RESERVAS_PENDENTES",
+                "capitalReservado.proposito.comReservasPendentes", locale, exception.getId().toString());
+    }
+
+    @ExceptionHandler(PropositoComSaldoPositivoException.class)
+    public ProblemDetail propositoComSaldoPositivo(PropositoComSaldoPositivoException exception, Locale locale) {
+        return problema(HttpStatus.CONFLICT, "CAPITAL_RESERVADO_PROPOSITO_COM_SALDO_POSITIVO",
+                "capitalReservado.proposito.comSaldoPositivo", locale, exception.getId().toString());
+    }
+
+    @ExceptionHandler(OrcamentoNaoEncontradoException.class)
+    public ProblemDetail orcamentoNaoEncontrado(OrcamentoNaoEncontradoException exception, Locale locale) {
+        var id = exception.getId().toString();
+        return switch (exception.getRecurso()) {
+            case ORCAMENTO -> problema(HttpStatus.NOT_FOUND, "ORCAMENTO_NAO_ENCONTRADO", "orcamento.naoEncontrado",
+                    locale, id);
+            case ENTRADA -> problema(HttpStatus.NOT_FOUND, "ORCAMENTO_ENTRADA_NAO_ENCONTRADA",
+                    "orcamento.entrada.naoEncontrada", locale, id);
+            case DESPESA -> problema(HttpStatus.NOT_FOUND, "ORCAMENTO_DESPESA_NAO_ENCONTRADA",
+                    "orcamento.despesa.naoEncontrada", locale, id);
+        };
+    }
+
+    @ExceptionHandler(CompetenciaOrcamentoDuplicadaException.class)
+    public ProblemDetail competenciaDuplicada(CompetenciaOrcamentoDuplicadaException exception, Locale locale) {
+        return problema(HttpStatus.CONFLICT, "ORCAMENTO_COMPETENCIA_DUPLICADA", "orcamento.competencia.duplicada",
+                locale, exception.getCompetencia().toString());
+    }
+
+    @ExceptionHandler(LimiteImportacaoPrevisoesException.class)
+    public ProblemDetail limiteImportacaoPrevisoes(Locale locale) {
+        return problema(HttpStatus.CONFLICT, "ORCAMENTO_IMPORTACAO_LIMITE_EXCEDIDO",
+                "orcamento.importacao.limiteExcedido", locale);
+    }
+
+    @ExceptionHandler(GrupoOrcamentarioNaoEncontradoException.class)
+    public ProblemDetail grupoNaoEncontrado(GrupoOrcamentarioNaoEncontradoException exception, Locale locale) {
+        return problema(HttpStatus.NOT_FOUND, "GRUPO_ORCAMENTARIO_NAO_ENCONTRADO", "grupoOrcamentario.naoEncontrado",
+                locale, exception.getId().toString());
+    }
+
+    @ExceptionHandler(NomeGrupoOrcamentarioDuplicadoException.class)
+    public ProblemDetail nomeGrupoDuplicado(Locale locale) {
+        return problema(HttpStatus.CONFLICT, "GRUPO_ORCAMENTARIO_NOME_DUPLICADO",
+                "grupoOrcamentario.nomeDuplicado", locale);
+    }
+
+    @ExceptionHandler(GrupoOrcamentarioEmUsoException.class)
+    public ProblemDetail grupoEmUso(Locale locale) {
+        return problema(HttpStatus.CONFLICT, "GRUPO_ORCAMENTARIO_EM_USO", "grupoOrcamentario.emUso", locale);
+    }
+
+    @ExceptionHandler(CategoriasDoGrupoIndisponiveisException.class)
+    public ProblemDetail categoriasDoGrupoIndisponiveis(Locale locale) {
+        return problema(HttpStatus.CONFLICT, "GRUPO_ORCAMENTARIO_CATEGORIAS_INDISPONIVEIS",
+                "grupoOrcamentario.categoriasIndisponiveis", locale);
     }
 
     @ExceptionHandler(UsuarioNaoEncontradoException.class)

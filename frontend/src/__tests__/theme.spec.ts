@@ -18,14 +18,17 @@ describe('Preferência de tema', () => {
     expect(temaAtual.value).toBe('azul-bebe')
   })
 
-  it('restaura o tema verde salvo neste navegador', () => {
-    localStorage.setItem('financas-pessoais:tema', 'verde')
+  it.each(['verde', 'azul-bebe-escuro', 'chumbo'] as const)(
+    'restaura o tema %s salvo neste navegador',
+    (tema) => {
+      localStorage.setItem('financas-pessoais:tema', tema)
 
-    inicializarTema()
+      inicializarTema()
 
-    expect(document.documentElement.dataset.tema).toBe('verde')
-    expect(temaAtual.value).toBe('verde')
-  })
+      expect(document.documentElement.dataset.tema).toBe(tema)
+      expect(temaAtual.value).toBe(tema)
+    },
+  )
 
   it('usa o padrão quando a preferência salva é inválida', () => {
     localStorage.setItem('financas-pessoais:tema', 'tema-inexistente')

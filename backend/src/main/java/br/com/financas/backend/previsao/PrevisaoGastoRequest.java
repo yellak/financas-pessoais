@@ -2,6 +2,8 @@ package br.com.financas.backend.previsao;
 
 import java.math.BigDecimal;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
@@ -11,9 +13,10 @@ import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
 public record PrevisaoGastoRequest(
-        @NotNull(message = "{previsao.categoria.obrigatoria}")
         @Positive(message = "{previsao.categoria.invalida}")
         Long categoriaId,
+        @Positive(message = "{previsao.grupoOrcamentario.invalido}")
+        Long grupoOrcamentarioId,
         @NotBlank(message = "{previsao.descricao.obrigatoria}")
         @Size(max = 500, message = "{previsao.descricao.tamanho}")
         String descricao,
@@ -25,5 +28,11 @@ public record PrevisaoGastoRequest(
 
     public PrevisaoGastoRequest {
         descricao = descricao == null ? null : descricao.strip();
+    }
+
+    @AssertTrue(message = "{previsao.classificacao.exclusiva}")
+    @JsonIgnore
+    public boolean isClassificacaoValida() {
+        return (categoriaId == null) != (grupoOrcamentarioId == null);
     }
 }

@@ -3,6 +3,7 @@ package br.com.financas.backend.previsao;
 import java.math.BigDecimal;
 
 import com.jayway.jsonpath.JsonPath;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -196,6 +197,101 @@ class PrevisaoGastoIntegrationTest {
         assertThat(ana.sessao().isInvalid()).isTrue();
     }
 
+    @Test
+    void somaCategoriasEGruposSeparadamenteEPermiteTrocarAClassificacao() throws Exception {
+        var conta = entrar("ana@example.com");
+        long categoria = categoria(conta, "Mercado");
+        long grupo = grupo(conta, "Essenciais");
+        jdbc.update("INSERT INTO grupo_orcamentario_categorias (usuario_id, grupo_id, categoria_id) VALUES (?, ?, ?)",
+                conta.id(), grupo, categoria);
+        long compra = criar(conta, categoria, "Compra", "10.25");
+        var resposta = requisitar(post(LISTA).contentType(APPLICATION_JSON).content(jsonGrupo(grupo, "Semana", "20.10")), conta)
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.grupoOrcamentarioId").value(grupo))
+                .andExpect(jsonPath("$.grupoOrcamentarioNome").value("Essenciais"))
+                .andExpect(jsonPath("$.categoriaId").doesNotExist()).andReturn().getResponse();
+        long semana = ((Number) JsonPath.read(resposta.getContentAsString(), "$.id")).longValue();
+
+        requisitar(get(LISTA), conta).andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens.length()").value(2))
+                .andExpect(jsonPath("$.totalEstimado").value("30.35"))
+                .andExpect(jsonPath("$.totaisPorCategoria[0].totalEstimado").value("10.25"))
+                .andExpect(jsonPath("$.totaisPorGrupoOrcamentario[0].grupoOrcamentarioId").value(grupo))
+                .andExpect(jsonPath("$.totaisPorGrupoOrcamentario[0].totalEstimado").value("20.10"));
+
+        requisitar(put(ITEM, compra).contentType(APPLICATION_JSON).content(jsonGrupo(grupo, "Compra", "10.25")), conta)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.categoriaId").doesNotExist());
+        requisitar(get(LISTA), conta).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totaisPorCategoria").isEmpty())
+                .andExpect(jsonPath("$.totaisPorGrupoOrcamentario[0].totalEstimado").value("30.35"));
+        requisitar(put(ITEM, semana).contentType(APPLICATION_JSON).content(json(categoria, "Semana", "20.10")), conta)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.grupoOrcamentarioId").doesNotExist());
+
+        requisitar(post(ZERAR), conta).andExpect(status().isNoContent());
+        requisitar(get(LISTA), conta).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalEstimado").value("0.00"))
+                .andExpect(jsonPath("$.totaisPorCategoria[0].totalEstimado").value("0.00"))
+                .andExpect(jsonPath("$.totaisPorGrupoOrcamentario[0].totalEstimado").value("0.00"));
+
+        requisitar(delete("/api/grupos-orcamentarios/{id}", grupo), conta).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("GRUPO_ORCAMENTARIO_EM_USO"));
+        requisitar(get("/api/grupos-orcamentarios/{id}", grupo), conta).andExpect(status().isOk())
+                .andExpect(jsonPath("$.categorias[0].id").value(categoria));
+        jdbc.update("DELETE FROM usuarios WHERE id = ?", conta.id());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM previsoes_gastos WHERE usuario_id = ?", Long.class, conta.id()))
+                .isZero();
+    }
+
+    @Test
+    void exigeUmUnicoVinculoDaPropriaContaNaApiENoBanco() throws Exception {
+        var ana = entrar("ana@example.com");
+        var bia = entrar("bia@example.com");
+        long categoria = categoria(ana, "Mercado");
+        long grupo = grupo(ana, "Essenciais");
+        long grupoBia = grupo(bia, "Essenciais");
+        long previsao = criar(ana, categoria, "Compra", "10");
+
+        requisitar(post(LISTA).contentType(APPLICATION_JSON).content("""
+                {"descricao":"Compra","valorEstimado":"10.00"}
+                """), ana).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros.classificacaoValida").exists());
+        requisitar(put(ITEM, previsao).contentType(APPLICATION_JSON).content("""
+                {"categoriaId":%d,"grupoOrcamentarioId":%d,"descricao":"Compra","valorEstimado":"10.00"}
+                """.formatted(categoria, grupo)), ana).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros.classificacaoValida").exists());
+        requisitar(put(ITEM, previsao).contentType(APPLICATION_JSON).content(jsonGrupo(grupoBia, "Compra", "10")), ana)
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.codigo").value("GRUPO_ORCAMENTARIO_NAO_ENCONTRADO"));
+        assertThatThrownBy(() -> jdbc.update("UPDATE previsoes_gastos SET categoria_id = NULL WHERE id = ?", previsao))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("UPDATE previsoes_gastos SET grupo_orcamentario_id = ? WHERE id = ?",
+                grupo, previsao)).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("""
+                UPDATE previsoes_gastos SET categoria_id = NULL, grupo_orcamentario_id = ? WHERE id = ?
+                """, grupoBia, previsao)).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void migraPrevisaoLegadaPreservandoValorECategoria() {
+        var flyway = Flyway.configure().dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+                .schemas("teste_migracao_previsoes");
+        flyway.target("9").load().migrate();
+        jdbc.update("INSERT INTO teste_migracao_previsoes.usuarios (id, email, senha_hash) VALUES (?, ?, ?)",
+                1L, "ana@example.com", senhas.encode(SENHA));
+        jdbc.update("INSERT INTO teste_migracao_previsoes.categorias (id, usuario_id, nome) VALUES (?, ?, ?)",
+                2L, 1L, "Mercado");
+        jdbc.update("""
+                INSERT INTO teste_migracao_previsoes.previsoes_gastos
+                    (id, usuario_id, categoria_id, descricao, valor_estimado)
+                VALUES (3, 1, 2, 'Compra', 45.60)
+                """);
+
+        flyway.target("latest").load().migrate();
+
+        assertThat(jdbc.queryForMap("SELECT * FROM teste_migracao_previsoes.previsoes_gastos WHERE id = 3"))
+                .containsEntry("categoria_id", 2L).containsEntry("usuario_id", 1L)
+                .containsEntry("descricao", "Compra").containsEntry("valor_estimado", new BigDecimal("45.60"))
+                .containsEntry("grupo_orcamentario_id", null);
+    }
+
     private Conta entrar(String email) throws Exception {
         Long id = jdbc.queryForObject("INSERT INTO usuarios (email, senha_hash) VALUES (?, ?) RETURNING id",
                 Long.class, email, senhas.encode(SENHA));
@@ -218,6 +314,11 @@ class PrevisaoGastoIntegrationTest {
                 Long.class, conta.id(), nome);
     }
 
+    private long grupo(Conta conta, String nome) {
+        return jdbc.queryForObject("INSERT INTO grupos_orcamentarios (usuario_id, nome) VALUES (?, ?) RETURNING id",
+                Long.class, conta.id(), nome);
+    }
+
     private long criar(Conta conta, long categoria, String descricao, String valor) throws Exception {
         var resposta = requisitar(post(LISTA).contentType(APPLICATION_JSON).content(json(categoria, descricao, valor)), conta)
                 .andExpect(status().isCreated()).andReturn().getResponse();
@@ -230,6 +331,12 @@ class PrevisaoGastoIntegrationTest {
         return """
                 {"categoriaId":%d,"descricao":"%s","valorEstimado":"%s"}
                 """.formatted(categoria, descricao, valor);
+    }
+
+    private static String jsonGrupo(long grupo, String descricao, String valor) {
+        return """
+                {"grupoOrcamentarioId":%d,"descricao":"%s","valorEstimado":"%s"}
+                """.formatted(grupo, descricao, valor);
     }
 
     private ResultActions requisitar(MockHttpServletRequestBuilder requisicao, Conta conta) throws Exception {

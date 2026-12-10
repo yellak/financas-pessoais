@@ -6,10 +6,14 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import br.com.financas.backend.categoria.Categoria;
 import br.com.financas.backend.categoria.CategoriaNaoEncontradaException;
 import br.com.financas.backend.categoria.CategoriaRepository;
+import br.com.financas.backend.grupo.GrupoOrcamentario;
+import br.com.financas.backend.grupo.GrupoOrcamentarioNaoEncontradoException;
+import br.com.financas.backend.grupo.GrupoOrcamentarioRepository;
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,16 +32,20 @@ public class PrevisaoGastoService {
 
     private final PrevisaoGastoRepository repository;
     private final CategoriaRepository categorias;
+    private final GrupoOrcamentarioRepository grupos;
 
-    public PrevisaoGastoService(PrevisaoGastoRepository repository, CategoriaRepository categorias) {
+    public PrevisaoGastoService(PrevisaoGastoRepository repository, CategoriaRepository categorias,
+            GrupoOrcamentarioRepository grupos) {
         this.repository = repository;
         this.categorias = categorias;
+        this.grupos = grupos;
     }
 
     public PrevisoesGastosResponse listar(Long usuarioId) {
         var previsoes = repository.findAllByUsuarioIdOrderByIdAsc(usuarioId);
         List<PrevisaoGastoResponse> itens = new ArrayList<>(previsoes.size());
-        Map<Long, TotalCategoria> totais = new HashMap<>();
+        Map<Long, TotalClassificacao> categoriasSomadas = new HashMap<>();
+        Map<Long, TotalClassificacao> gruposSomados = new HashMap<>();
         BigDecimal totalEstimado = BigDecimal.ZERO.setScale(2);
 
         for (var previsao : previsoes) {
@@ -45,16 +53,22 @@ public class PrevisaoGastoService {
             itens.add(item);
             BigDecimal valor = previsao.getValorEstimado();
             totalEstimado = totalEstimado.add(valor);
-            totais.compute(item.categoriaId(), (id, total) ->
-                    new TotalCategoria(id, item.categoriaNome(), total == null ? valor : total.valor().add(valor)));
+            if (item.categoriaId() != null) {
+                somar(categoriasSomadas, item.categoriaId(), item.categoriaNome(), valor);
+            } else {
+                somar(gruposSomados, item.grupoOrcamentarioId(), item.grupoOrcamentarioNome(), valor);
+            }
         }
 
-        var totaisPorCategoria = totais.values().stream()
-                .sorted(Comparator.comparing(TotalCategoria::valor).reversed().thenComparing(TotalCategoria::id))
+        var totaisPorCategoria = ordenar(categoriasSomadas)
                 .map(total -> new PrevisoesGastosResponse.TotalPorCategoria(total.id(), total.nome(),
                         total.valor().toPlainString()))
                 .toList();
-        return new PrevisoesGastosResponse(itens, totalEstimado.toPlainString(), totaisPorCategoria);
+        var totaisPorGrupo = ordenar(gruposSomados)
+                .map(total -> new PrevisoesGastosResponse.TotalPorGrupoOrcamentario(total.id(), total.nome(),
+                        total.valor().toPlainString()))
+                .toList();
+        return new PrevisoesGastosResponse(itens, totalEstimado.toPlainString(), totaisPorCategoria, totaisPorGrupo);
     }
 
     public PrevisaoGastoResponse buscar(Long usuarioId, Long id) {
@@ -65,7 +79,8 @@ public class PrevisaoGastoService {
     @Transactional
     public PrevisaoGastoResponse criar(Long usuarioId, PrevisaoGastoRequest request) {
         var categoria = buscarCategoria(usuarioId, request.categoriaId());
-        return salvar(new PrevisaoGasto(usuarioId, categoria, request), "Previsão de gasto criada");
+        var grupo = buscarGrupo(usuarioId, request.grupoOrcamentarioId());
+        return salvar(new PrevisaoGasto(usuarioId, categoria, grupo, request), "Previsão de gasto criada");
     }
 
     @Transactional
@@ -73,7 +88,8 @@ public class PrevisaoGastoService {
         var previsao = repository.buscarParaAlterar(id, usuarioId)
                 .orElseThrow(() -> new PrevisaoGastoNaoEncontradaException(id));
         var categoria = buscarCategoria(usuarioId, request.categoriaId());
-        previsao.atualizar(categoria, request);
+        var grupo = buscarGrupo(usuarioId, request.grupoOrcamentarioId());
+        previsao.atualizar(categoria, grupo, request);
         return salvar(previsao, "Previsão de gasto atualizada");
     }
 
@@ -94,8 +110,19 @@ public class PrevisaoGastoService {
     }
 
     private Categoria buscarCategoria(Long usuarioId, Long categoriaId) {
+        if (categoriaId == null) {
+            return null;
+        }
         return categorias.findByIdAndUsuarioId(categoriaId, usuarioId)
                 .orElseThrow(() -> new CategoriaNaoEncontradaException(categoriaId));
+    }
+
+    private GrupoOrcamentario buscarGrupo(Long usuarioId, Long grupoId) {
+        if (grupoId == null) {
+            return null;
+        }
+        return grupos.buscarReferencia(grupoId, usuarioId)
+                .orElseThrow(() -> new GrupoOrcamentarioNaoEncontradoException(grupoId));
     }
 
     private PrevisaoGastoResponse salvar(PrevisaoGasto previsao, String evento) {
@@ -106,6 +133,9 @@ public class PrevisaoGastoService {
             if (exception.getCause() instanceof ConstraintViolationException violacao) {
                 if ("fk_previsoes_gastos_categoria_usuario".equals(violacao.getConstraintName())) {
                     throw new CategoriaNaoEncontradaException(previsao.getCategoria().getId());
+                }
+                if ("fk_previsoes_gastos_grupo_usuario".equals(violacao.getConstraintName())) {
+                    throw new GrupoOrcamentarioNaoEncontradoException(previsao.getGrupoOrcamentario().getId());
                 }
                 if ("fk_previsoes_gastos_usuario".equals(violacao.getConstraintName())) {
                     throw new CredentialsExpiredException(null);
@@ -126,6 +156,16 @@ public class PrevisaoGastoService {
         });
     }
 
-    private record TotalCategoria(Long id, String nome, BigDecimal valor) {
+    private void somar(Map<Long, TotalClassificacao> totais, Long id, String nome, BigDecimal valor) {
+        totais.compute(id, (chave, total) ->
+                new TotalClassificacao(chave, nome, total == null ? valor : total.valor().add(valor)));
+    }
+
+    private Stream<TotalClassificacao> ordenar(Map<Long, TotalClassificacao> totais) {
+        return totais.values().stream()
+                .sorted(Comparator.comparing(TotalClassificacao::valor).reversed().thenComparing(TotalClassificacao::id));
+    }
+
+    private record TotalClassificacao(Long id, String nome, BigDecimal valor) {
     }
 }

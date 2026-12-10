@@ -1,21 +1,23 @@
+import type { ClassificacaoOrcamentaria, VinculoOrcamentario } from '../classificacaoOrcamentaria'
 import { requisitar } from './http'
 import { cabecalhoCsrf } from './sessao'
 
-export interface PrevisaoGastoInput {
+interface DadosPrevisao {
   descricao: string
-  categoriaId: number
   valorEstimado: string
 }
 
-export interface PrevisaoGasto extends PrevisaoGastoInput {
+export type PrevisaoGastoInput = DadosPrevisao & VinculoOrcamentario
+
+export interface PrevisaoGasto extends DadosPrevisao, ClassificacaoOrcamentaria {
   id: number
-  categoriaNome: string
 }
 
 export interface ListaPrevisoes {
   itens: PrevisaoGasto[]
   totalEstimado: string
   totaisPorCategoria: { categoriaId: number; nome: string; totalEstimado: string }[]
+  totaisPorGrupoOrcamentario: { grupoOrcamentarioId: number; nome: string; totalEstimado: string }[]
 }
 
 const rota = '/api/previsoes-gastos'

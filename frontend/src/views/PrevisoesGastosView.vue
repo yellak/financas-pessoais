@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import { nomeClassificacao } from '../classificacaoOrcamentaria'
 import AppModal from '../components/AppModal.vue'
 import FormularioPrevisaoGasto from '../components/FormularioPrevisaoGasto.vue'
 import { ErroApi } from '../services/http'
@@ -28,13 +29,35 @@ const ocupado = computed(() => carregando.value || confirmando.value)
 const formatoMoeda = computed(
   () => new Intl.NumberFormat(locale.value, { style: 'currency', currency: 'BRL' }),
 )
-const totaisPorCategoria = computed(() => {
-  const totais = lista.value?.totaisPorCategoria ?? []
-  const maior = Number(totais[0]?.totalEstimado ?? 0)
-  return totais.map((total) => ({
-    ...total,
-    largura: maior === 0 ? 0 : (Number(total.totalEstimado) / maior) * 100,
-  }))
+const secoesTotais = computed(() => {
+  const secoes = [
+    {
+      tipo: 'categorias',
+      titulo: t('previsoes.totaisPorCategoria'),
+      totais: (lista.value?.totaisPorCategoria ?? []).map((total) => ({
+        ...total,
+        id: total.categoriaId,
+      })),
+    },
+    {
+      tipo: 'grupos',
+      titulo: t('previsoes.totaisPorGrupo'),
+      totais: (lista.value?.totaisPorGrupoOrcamentario ?? []).map((total) => ({
+        ...total,
+        id: total.grupoOrcamentarioId,
+      })),
+    },
+  ]
+  const maior = Math.max(...secoes.map(({ totais }) => Number(totais[0]?.totalEstimado ?? 0)))
+  return secoes
+    .filter(({ totais }) => totais.length)
+    .map((secao) => ({
+      ...secao,
+      totais: secao.totais.map((total) => ({
+        ...total,
+        largura: maior === 0 ? 0 : (Number(total.totalEstimado) / maior) * 100,
+      })),
+    }))
 })
 const confirmacao = computed(() => {
   const atual = janela.value
@@ -193,7 +216,7 @@ onMounted(carregar)
           <tr role="row">
             <th scope="col" role="columnheader">{{ t('previsoes.tipoGasto') }}</th>
             <th scope="col" role="columnheader" class="coluna-categoria">
-              {{ t('previsoes.categoria') }}
+              {{ t('classificacaoOrcamentaria.titulo') }}
             </th>
             <th scope="col" role="columnheader" class="coluna-valor">{{ t('previsoes.valor') }}</th>
             <th scope="col" role="columnheader" class="coluna-acoes">{{ t('previsoes.acoes') }}</th>
@@ -203,7 +226,7 @@ onMounted(carregar)
           <tr v-for="gasto in lista.itens" :key="gasto.id" role="row">
             <th scope="row" role="rowheader" class="gasto-descricao">{{ gasto.descricao }}</th>
             <td role="cell" class="gasto-categoria">
-              <span class="categoria">{{ gasto.categoriaNome }}</span>
+              <span class="categoria">{{ nomeClassificacao(gasto) }}</span>
             </td>
             <td role="cell" class="gasto-valor">{{ formatarValor(gasto.valorEstimado) }}</td>
             <td role="cell" class="gasto-acoes">
@@ -244,7 +267,7 @@ onMounted(carregar)
 
     <AppModal
       v-else-if="janela?.tipo === 'totais' && lista"
-      :titulo="t('previsoes.totaisPorCategoria')"
+      :titulo="t('previsoes.totais')"
       @fechar="fecharJanela"
     >
       <div class="modal-corpo">
@@ -252,15 +275,26 @@ onMounted(carregar)
           <strong>{{ t('previsoes.totalEstimado') }}</strong>
           <strong class="total-popup-valor">{{ formatarValor(lista.totalEstimado) }}</strong>
         </div>
-        <ul v-if="totaisPorCategoria.length" class="totais">
-          <li v-for="total in totaisPorCategoria" :key="total.categoriaId" class="total-categoria">
-            <span class="total-categoria-nome">{{ total.nome }}</span>
-            <span class="trilho" aria-hidden="true">
-              <span class="barra" :style="{ width: `${total.largura}%` }" />
-            </span>
-            <strong class="total-categoria-valor">{{ formatarValor(total.totalEstimado) }}</strong>
-          </li>
-        </ul>
+        <div v-if="secoesTotais.length" class="secoes-totais">
+          <section
+            v-for="secao in secoesTotais"
+            :key="secao.tipo"
+            :aria-labelledby="`previsao-totais-${secao.tipo}`"
+          >
+            <h3 :id="`previsao-totais-${secao.tipo}`">{{ secao.titulo }}</h3>
+            <ul class="totais">
+              <li v-for="total in secao.totais" :key="total.id" class="total-categoria">
+                <span class="total-categoria-nome">{{ total.nome }}</span>
+                <span class="trilho" aria-hidden="true">
+                  <span class="barra" :style="{ width: `${total.largura}%` }" />
+                </span>
+                <strong class="total-categoria-valor">{{
+                  formatarValor(total.totalEstimado)
+                }}</strong>
+              </li>
+            </ul>
+          </section>
+        </div>
         <p v-else class="totais-vazios">{{ t('previsoes.listaVazia') }}</p>
         <div class="form-actions">
           <button type="button" class="button secondary" @click="fecharJanela">
@@ -452,11 +486,17 @@ onMounted(carregar)
   font-size: 21px;
 }
 
+.secoes-totais {
+  display: grid;
+  gap: 20px;
+  margin: 20px 0 24px;
+}
+
 .totais {
   display: grid;
   gap: 14px;
   padding: 0;
-  margin: 20px 0 24px;
+  margin: 12px 0 0;
   list-style: none;
 }
 

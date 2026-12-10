@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '../App.vue'
+import CapitalReservadoView from '../views/CapitalReservadoView.vue'
 import CategoriasView from '../views/CategoriasView.vue'
+import GruposOrcamentariosView from '../views/GruposOrcamentariosView.vue'
+import OrcamentosMensaisView from '../views/OrcamentosMensaisView.vue'
 import PrevisoesGastosView from '../views/PrevisoesGastosView.vue'
 import TransacoesView from '../views/TransacoesView.vue'
 import { inicializarTema } from '../theme'
@@ -19,8 +22,29 @@ async function montar(caminho = '/') {
           rota.startsWith('/api/transacoes')
             ? { itens: [], pagina: 0, tamanho: 20, totalElementos: 0, totalPaginas: 0 }
             : rota === '/api/previsoes-gastos'
-              ? { itens: [], totalEstimado: '0.00', totaisPorCategoria: [] }
-              : [],
+              ? {
+                  itens: [],
+                  totalEstimado: '0.00',
+                  totaisPorCategoria: [],
+                  totaisPorGrupoOrcamentario: [],
+                }
+              : rota === '/api/capital-reservado'
+                ? {
+                    propositos: [],
+                    reservasPendentes: [],
+                    resumo: {
+                      propositos: {
+                        totalReservado: '0.00',
+                        totaisPorLocal: { RENDA_FIXA: '0.00', POUPANCA: '0.00' },
+                      },
+                      reservasPendentes: {
+                        totalReservado: '0.00',
+                        totaisPorLocal: { RENDA_FIXA: '0.00', POUPANCA: '0.00' },
+                      },
+                      valorEsperado: '0.00',
+                    },
+                  }
+                : [],
         ),
       ),
     ),
@@ -32,6 +56,15 @@ async function montar(caminho = '/') {
       { path: '/categorias', component: CategoriasView },
       { path: '/transacoes', component: TransacoesView },
       { path: '/previsoes-gastos', component: PrevisoesGastosView },
+      { path: '/orcamentos-mensais', name: 'orcamentos-mensais', component: OrcamentosMensaisView },
+      { path: '/grupos-orcamentarios', component: GruposOrcamentariosView },
+      { path: '/capital-reservado', name: 'capital-reservado', component: CapitalReservadoView },
+      {
+        path: '/capital-reservado/reservar',
+        name: 'capital-reservado-reservar',
+        component: CapitalReservadoView,
+        props: { reservando: true },
+      },
     ],
   })
   await router.push(caminho)
@@ -139,7 +172,15 @@ describe('App', () => {
     await pagina.get('[aria-label="Menu principal"]').trigger('click')
 
     const opcoes = pagina.findAll('nav > ul > li').map((item) => item.get('a, button').text())
-    expect(opcoes).toEqual(['Categorias', 'Transações', 'Previsão de Gastos', 'Tema'])
+    expect(opcoes).toEqual([
+      'Categorias',
+      'Transações',
+      'Previsão de Gastos',
+      'Orçamento Mensal',
+      'Grupo Orçamentário',
+      'Capital Reservado',
+      'Tema',
+    ])
     expect(pagina.find('fieldset').exists()).toBe(false)
     const tema = pagina.get('nav button')
     await tema.trigger('click')
@@ -149,7 +190,9 @@ describe('App', () => {
     expect(pagina.get('fieldset').attributes('aria-label')).toBe('Tema da aplicação')
     expect(pagina.findAll('fieldset label').map((opcao) => opcao.text())).toEqual([
       'Azul bebê',
+      'Azul bebê escuro',
       'Verde',
+      'Chumbo',
     ])
     expect((pagina.get('input[value="azul-bebe"]').element as HTMLInputElement).checked).toBe(true)
     expect(pagina.get('input[value="azul-bebe"]').element).toBe(document.activeElement)
@@ -169,29 +212,72 @@ describe('App', () => {
     expect(pagina.find('nav').exists()).toBe(false)
   })
 
-  it('aplica e salva o tema escolhido e mantém a seleção ao reabrir o menu', async () => {
+  it('abre o orçamento mensal pelo menu principal', async () => {
     const pagina = await montar()
-    const menu = pagina.get('[aria-label="Menu principal"]')
-    await menu.trigger('click')
-    await pagina.get('nav button').trigger('click')
-    await pagina.get('input[value="verde"]').setValue(true)
+    await pagina.get('[aria-label="Menu principal"]').trigger('click')
+    await pagina.get('nav a[href="/orcamentos-mensais"]').trigger('click')
+    await flushPromises()
 
-    expect(document.documentElement.dataset.tema).toBe('verde')
-    expect(localStorage.getItem('financas-pessoais:tema')).toBe('verde')
-    expect((pagina.get('input[value="azul-bebe"]').element as HTMLInputElement).checked).toBe(false)
-    expect(pagina.find('nav').exists()).toBe(true)
-    expect(pagina.get('h1').text()).toBe('Transações')
-
-    await pagina.get('input[value="verde"]').trigger('keydown', { key: 'Escape' })
-    await menu.trigger('click')
-    expect(pagina.find('fieldset').exists()).toBe(false)
-    await pagina.get('nav button').trigger('click')
-    expect((pagina.get('input[value="verde"]').element as HTMLInputElement).checked).toBe(true)
-    await pagina.get('input[value="azul-bebe"]').setValue(true)
-
-    expect(document.documentElement.dataset.tema).toBe('azul-bebe')
-    expect(localStorage.getItem('financas-pessoais:tema')).toBe('azul-bebe')
+    expect(pagina.get('h1').text()).toBe('Orçamento Mensal')
+    expect(pagina.text()).toContain('Nenhum orçamento cadastrado.')
   })
+
+  it('abre os grupos orçamentários pelo menu principal', async () => {
+    const pagina = await montar()
+    await pagina.get('[aria-label="Menu principal"]').trigger('click')
+    await pagina.get('nav a[href="/grupos-orcamentarios"]').trigger('click')
+    await flushPromises()
+
+    expect(pagina.get('h1').text()).toBe('Grupo Orçamentário')
+    expect(pagina.text()).toContain('Nenhum grupo orçamentário cadastrado.')
+  })
+
+  it('abre Capital Reservado pelo menu e navega para Reservar e de volta', async () => {
+    const pagina = await montar()
+    await pagina.get('[aria-label="Menu principal"]').trigger('click')
+    await pagina.get('nav a[href="/capital-reservado"]').trigger('click')
+    await flushPromises()
+
+    expect(pagina.get('h1').text()).toBe('Capital Reservado')
+    expect(pagina.text()).toContain('Nenhum propósito cadastrado.')
+    await pagina.get('main a[href="/capital-reservado/reservar"]').trigger('click')
+    await flushPromises()
+    expect(pagina.get('h1').text()).toBe('Reservar')
+    expect(pagina.text()).toContain('Cadastre um propósito antes de criar uma reserva.')
+    await pagina.get('main a[href="/capital-reservado"]').trigger('click')
+    await flushPromises()
+    expect(pagina.get('h1').text()).toBe('Capital Reservado')
+  })
+
+  it.each(['verde', 'azul-bebe-escuro', 'chumbo'] as const)(
+    'aplica o tema %s e conserva a seleção ao reabrir o menu',
+    async (tema) => {
+      const pagina = await montar()
+      const menu = pagina.get('[aria-label="Menu principal"]')
+      await menu.trigger('click')
+      await pagina.get('nav button').trigger('click')
+      const opcaoTema = `input[value="${tema}"]`
+      await pagina.get(opcaoTema).setValue(true)
+
+      expect(document.documentElement.dataset.tema).toBe(tema)
+      expect(localStorage.getItem('financas-pessoais:tema')).toBe(tema)
+      expect((pagina.get('input[value="azul-bebe"]').element as HTMLInputElement).checked).toBe(
+        false,
+      )
+      expect(pagina.find('nav').exists()).toBe(true)
+      expect(pagina.get('h1').text()).toBe('Transações')
+
+      await pagina.get(opcaoTema).trigger('keydown', { key: 'Escape' })
+      await menu.trigger('click')
+      expect(pagina.find('fieldset').exists()).toBe(false)
+      await pagina.get('nav button').trigger('click')
+      expect((pagina.get(opcaoTema).element as HTMLInputElement).checked).toBe(true)
+      await pagina.get('input[value="azul-bebe"]').setValue(true)
+
+      expect(document.documentElement.dataset.tema).toBe('azul-bebe')
+      expect(localStorage.getItem('financas-pessoais:tema')).toBe('azul-bebe')
+    },
+  )
 
   it('não fecha antes de registrar o clique no texto da opção de tema', async () => {
     const pagina = await montar()

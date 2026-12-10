@@ -94,9 +94,19 @@ npm run dev
 
 Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`. A página inicial abre `/transacoes` quando há uma sessão válida e redireciona para `/login` quando é preciso entrar. Na tela de acesso, use **Criar conta** para cadastrar e-mail e senha. Depois do cadastro, digite a senha para entrar. Use **Sair** no cabeçalho para encerrar a sessão. O proxy de desenvolvimento encaminha `/api` para `http://localhost:8080`.
 
-A navegação fica no botão de três pontos no canto direito do cabeçalho, com “Categorias”, “Transações”, “Previsão de Gastos” e “Tema”. A opção “Tema” expande as escolhas Azul bebê e Verde e indica a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
+A navegação fica no botão de três pontos no canto direito do cabeçalho, com “Categorias”, “Transações”, “Previsão de Gastos”, “Orçamento Mensal”, “Grupo Orçamentário”, “Capital Reservado” e “Tema”. A opção “Tema” expande as escolhas Azul bebê, Azul bebê escuro, Verde e Chumbo e indica a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
 
-Em **Previsão de Gastos**, adicione valores estimados para os gastos que quiser acompanhar. **Ver totais** abre o total geral e os totais por categoria. **Zerar valores** pede confirmação e mantém os gastos cadastrados com valor zero.
+Em **Capital Reservado**, consulte o total e os saldos por local. Use **Novo propósito** para cadastrar um objetivo, com valor estimado e saldo inicial opcionais. Para movimentar o saldo de um propósito, abra **Reservar** e crie um lançamento positivo ou negativo. Para excluir um propósito, retire o saldo positivo e processe ou remova os lançamentos pendentes.
+
+Na tela **Reservar**, compare o total pendente com **Espera-se**. Use **Salvar valor esperado** para guardar o valor na conta. **Processar** pede confirmação, aplica os lançamentos aos saldos, esvazia a lista de pendências e zera **Espera-se**.
+
+Em **Previsão de Gastos**, vincule cada gasto estimado a uma categoria ou a um grupo orçamentário. **Ver totais** mostra o total geral e separa os valores por categoria e por grupo. **Zerar valores** pede confirmação e preserva os gastos e seus vínculos ao colocar os valores em zero.
+
+Em **Orçamento Mensal**, use **Novo orçamento** para escolher um mês, inclusive futuro. Selecione um orçamento para ver os totais e cadastrar ou editar entradas e despesas. Para uma despesa, escolha uma categoria ou um grupo orçamentário. Em uma despesa do tipo **Parcela**, o valor e a porcentagem são calculados conforme o campo editado. Em **Lista de valores**, adicione ou remova itens e acompanhe a soma antes de salvar.
+
+Use **Criar e importar gastos previstos** ao escolher um mês ou **Importar gastos previstos** na seção **Despesas** de um orçamento aberto. Cada total por categoria ou grupo orçamentário gera uma nova despesa do tipo **Valor fixo**. Os lançamentos já cadastrados são preservados.
+
+Em **Grupo Orçamentário**, escolha **Novo grupo**, informe o nome e marque as categorias que quer vincular. Use **Editar** para alterar os vínculos e **Excluir** para remover o grupo e preservar as categorias.
 
 A interface lista as categorias e abre janelas modais para cadastrar, editar ou visualizar os detalhes. Os formulários permitem ativar/desativar categorias e exibem os erros dentro da janela; ao salvar com sucesso, a janela fecha e a lista é atualizada. As janelas podem ser fechadas pelo botão de fechar, por Cancelar ou pela tecla Esc, e ficam bloqueadas durante o salvamento. A exclusão continua exigindo confirmação na lista. Há estados de lista vazia, carregamento, sucesso, erros de validação e falhas de conexão.
 
@@ -190,7 +200,7 @@ O HTTP local é permitido na variante `debug`. Use uma URL HTTPS para builds de 
 
 ### Alterar as cores
 
-As cores da interface, incluindo as popups e os indicadores de status, ficam nas variáveis CSS de [`frontend/src/assets/theme.css`](frontend/src/assets/theme.css), importadas pelo CSS global. Há duas paletas: `azul-bebe` (padrão) e `verde` (paleta original). Cada uma tem seu bloco `:root[data-tema='...']`; o primeiro bloco `:root` reúne as cores compartilhadas. O azul bebê também serve de fallback quando o atributo está ausente. Algumas variáveis usadas pelo tema azul bebê:
+As cores da interface, incluindo as popups e os indicadores de status, ficam nas variáveis CSS de [`frontend/src/assets/theme.css`](frontend/src/assets/theme.css), importadas pelo CSS global. As paletas são `azul-bebe` (padrão), `azul-bebe-escuro`, `verde` e `chumbo`. Cada uma tem seu bloco `:root[data-tema='...']`. O primeiro bloco `:root` reúne as cores compartilhadas. O azul bebê também serve de fallback quando o atributo está ausente. O exemplo mostra algumas variáveis do tema azul bebê.
 
 ```css
 :root {
@@ -211,7 +221,7 @@ As cores de sucesso, erro e status têm variáveis próprias. Ao mudar o tema, a
 
 ### Selecionar o tema pela interface
 
-Use o botão de três pontos do cabeçalho, abra “Tema” e escolha Azul bebê ou Verde. O tema inicial é azul bebê quando ainda não existe uma preferência válida salva. Se o armazenamento do navegador estiver indisponível, a seleção continua funcionando durante o uso da página.
+Use o botão de três pontos do cabeçalho, abra “Tema” e escolha Azul bebê, Azul bebê escuro, Verde ou Chumbo. O tema inicial é azul bebê quando ainda não existe uma preferência válida salva. Se o armazenamento do navegador estiver indisponível, a seleção continua funcionando durante o uso da página.
 
 [`frontend/src/theme.ts`](frontend/src/theme.ts) centraliza `temasDisponiveis`, o tipo `Tema`, o `temaPadrao`, o estado reativo `temaAtual` e as funções `inicializarTema` e `aplicarTema`. Antes de montar a aplicação, o frontend restaura a preferência salva no `localStorage`, na chave `financas-pessoais:tema`. Outros componentes também podem chamar:
 
@@ -379,7 +389,7 @@ Cada conta tem uma lista de gastos previstos que pode ser reutilizada para qualq
 | DELETE | `/api/previsoes-gastos/{id}` | `204`, item excluído |
 | POST | `/api/previsoes-gastos/zerar-valores` | `204`, valores da conta zerados em uma operação |
 
-Para criar ou atualizar um item, envie os três campos abaixo. A descrição é obrigatória e tem até 500 caracteres. A categoria precisa pertencer à conta da sessão. O valor pode ser zero e aceita até 17 dígitos inteiros e duas casas decimais.
+Para criar ou atualizar um item, envie `descricao`, `valorEstimado` e um único vínculo, `categoriaId` ou `grupoOrcamentarioId`. A categoria ou o grupo deve pertencer à conta da sessão. A descrição é obrigatória e tem até 500 caracteres. O valor pode ser zero e aceita até 17 dígitos inteiros e duas casas decimais.
 
 ```json
 {
@@ -389,11 +399,90 @@ Para criar ou atualizar um item, envie os três campos abaixo. A descrição é 
 }
 ```
 
-A consulta retorna `itens`, `totalEstimado` e `totaisPorCategoria`. Cada item inclui `id`, `descricao`, `categoriaId`, `categoriaNome` e `valorEstimado`. Cada total por categoria inclui `categoriaId`, `nome` e `totalEstimado`. Os itens saem em ordem crescente de ID e os totais por categoria em ordem decrescente de valor, com desempate pelo ID da categoria. Todos os valores monetários da resposta são textos decimais com duas casas.
+A consulta retorna `itens`, `totalEstimado`, `totaisPorCategoria` e `totaisPorGrupoOrcamentario`. Cada item inclui `id`, `descricao`, `valorEstimado`, `categoriaId`, `categoriaNome`, `grupoOrcamentarioId` e `grupoOrcamentarioNome`. Os campos do vínculo ausente são `null`. Cada total inclui o ID da categoria ou do grupo, `nome` e `totalEstimado`. Os itens saem em ordem crescente de ID. Cada lista de totais vem em ordem decrescente de valor, com desempate pelo ID. Todos os valores monetários da resposta são textos decimais com duas casas.
 
-O zeramento dispensa corpo de requisição e preserva os itens, suas descrições e categorias. A consulta continua incluindo as categorias dos itens zerados. Para uma conta com a lista vazia, a consulta retorna duas listas vazias e total `"0.00"`, e o zeramento retorna `204`.
+O valor de uma previsão associada a um grupo entra integralmente no total daquele grupo. O total geral soma cada previsão uma vez.
 
-Dados inválidos retornam `400` com os códigos `DADOS_INVALIDOS` ou `REQUISICAO_INVALIDA`. Previsões e categorias inexistentes ou de outra conta retornam `404` com `PREVISAO_GASTO_NAO_ENCONTRADA` ou `CATEGORIA_NAO_ENCONTRADA`, respectivamente.
+O zeramento dispensa corpo de requisição e preserva os itens, suas descrições e vínculos. As categorias e os grupos dos itens zerados continuam nas listas de totais. Uma conta sem previsões recebe listas vazias e total `"0.00"`, e o zeramento retorna `204`.
+
+Dados inválidos retornam `400` com os códigos `DADOS_INVALIDOS` ou `REQUISICAO_INVALIDA`. Previsões, categorias e grupos inexistentes ou de outra conta retornam `404` com `PREVISAO_GASTO_NAO_ENCONTRADA`, `CATEGORIA_NAO_ENCONTRADA` ou `GRUPO_ORCAMENTARIO_NAO_ENCONTRADO`.
+
+## API de Orçamento Mensal
+
+Cada conta pode cadastrar um orçamento por competência, incluindo meses futuros. A API usa `AAAA-MM` e o PostgreSQL guarda o primeiro dia do mês em uma coluna `DATE`. As rotas exigem [sessão](#sessão-do-aplicativo), e as operações de escrita também exigem o token CSRF.
+
+| Método | Endpoint | Resposta de sucesso |
+| --- | --- | --- |
+| GET | `/api/orcamentos-mensais` | `200`, resumos do mês mais recente ao mais antigo. Aceita `?ano=2027` |
+| POST | `/api/orcamentos-mensais` | `201`, orçamento criado e cabeçalho `Location` |
+| GET | `/api/orcamentos-mensais/{id}` | `200`, orçamento com as listas de entradas e despesas |
+| DELETE | `/api/orcamentos-mensais/{id}` | `204`, orçamento e lançamentos excluídos |
+| POST | `/api/orcamentos-mensais/{id}/entradas` ou `/despesas` | `201`, lançamento criado e cabeçalho `Location` |
+| POST | `/api/orcamentos-mensais/{id}/despesas/importar-previsoes` | `200`, quantidade importada e orçamento atualizado |
+| GET, PUT, DELETE | `/api/orcamentos-mensais/{id}/entradas/{itemId}` ou `/despesas/{itemId}` | `200` para consulta ou edição, `204` para exclusão |
+
+Para criar um orçamento, envie `{"competencia":"2027-01"}`. Cada resumo inclui `id`, `competencia`, `totalEntradas`, `totalDespesas` e `saldoPrevisto`. O saldo é a diferença entre os totais, e a consulta de detalhe inclui também `entradas` e `despesas`.
+
+Envie também `"importarGastosPrevistos":true` para criar o orçamento e importar os gastos previstos da conta na mesma transação. Em um orçamento já cadastrado, o endpoint de importação recebe uma requisição sem corpo e retorna `quantidadeImportada` (despesas criadas) e `orcamento`. Em ambos os casos, a API soma as previsões por categoria ou grupo orçamentário e cria uma despesa `FIXO` por total, inclusive quando já existe uma despesa com a mesma classificação. Se um total ultrapassar o limite de 17 dígitos inteiros de uma despesa, a operação inteira retorna `409` com o código `ORCAMENTO_IMPORTACAO_LIMITE_EXCEDIDO`.
+
+Para criar ou editar uma entrada, envie `categoriaId` e `valor`. Para uma despesa, envie um único vínculo, `categoriaId` ou `grupoOrcamentarioId`, além de `tipo` e dos campos indicados abaixo. A categoria ou o grupo deve pertencer à conta da sessão. Cada operação de edição substitui os campos do lançamento.
+
+| Tipo | Campos adicionais |
+| --- | --- |
+| `FIXO` | `valorInformado` |
+| `PARCELA` | Somente `valorInformado` ou `percentualInformado`, de acordo com o último campo editado |
+| `LISTA_VALORES` | `itens`, um array de objetos com `valor` e `comentario` |
+
+Use decimais com ponto, como `"129.90"`. Valores informados aceitam até 17 dígitos inteiros e duas casas decimais. Porcentagens informadas aceitam até 17 dígitos inteiros e seis casas decimais. Os comentários aceitam até 500 caracteres. Uma lista vazia vale zero.
+
+A resposta de despesa inclui o `valor` calculado, o `percentual` quando aplicável e os campos originalmente informados. A classificação é retornada em `categoriaId`, `categoriaNome`, `grupoOrcamentarioId` e `grupoOrcamentarioNome`, com `null` nos campos do vínculo ausente. O valor da parcela baseada em porcentagem é arredondado para centavos. Em uma parcela baseada em valor, a porcentagem é calculada com até seis casas decimais e vem como `null` quando o total de entradas é zero. Os totais e valores da resposta usam textos decimais com duas casas.
+
+Dados inválidos retornam `400`. Orçamentos, lançamentos, categorias ou grupos inexistentes ou de outra conta retornam `404`. Cadastrar duas vezes a mesma competência na mesma conta retorna `409` com o código `ORCAMENTO_COMPETENCIA_DUPLICADA`.
+
+## API de Grupo Orçamentário
+
+Todas as rotas exigem [sessão](#sessão-do-aplicativo), e POST, PUT e DELETE exigem o token CSRF.
+
+| Método | Endpoint | Resposta de sucesso |
+| --- | --- | --- |
+| GET | `/api/grupos-orcamentarios` | `200`, grupos da conta com suas categorias |
+| GET | `/api/grupos-orcamentarios/{id}` | `200`, grupo da conta com suas categorias |
+| POST | `/api/grupos-orcamentarios` | `201`, grupo criado e cabeçalho `Location` |
+| PUT | `/api/grupos-orcamentarios/{id}` | `200`, grupo atualizado |
+| DELETE | `/api/grupos-orcamentarios/{id}` | `204`, grupo e seus vínculos excluídos |
+
+Para criar ou atualizar, envie `{"nome":"Despesas essenciais","categoriaIds":[1,2]}`. O nome é obrigatório, tem até 100 caracteres e é único por conta sem distinguir maiúsculas de minúsculas. Cada ID deve identificar uma categoria da conta, inclusive inativa, e aparecer uma vez na lista. Envie `[]` para um grupo sem vínculos. A mesma categoria pode pertencer a vários grupos.
+
+As respostas incluem `id`, `nome` e `categorias`, uma lista de objetos com `id`, `nome` e `ativa`. O PUT substitui o nome e a lista de vínculos. Excluir um grupo preserva suas categorias. Quando uma categoria é excluída pelo cadastro de categorias, ela também sai dos grupos que a usavam.
+
+Dados inválidos retornam `400`. Um grupo ou categoria inexistente ou de outra conta retorna `404`. Um nome já usado retorna `409` com código `GRUPO_ORCAMENTARIO_NOME_DUPLICADO`. Excluir um grupo vinculado a previsões de gastos ou despesas do Orçamento Mensal retorna `409` com código `GRUPO_ORCAMENTARIO_EM_USO`.
+
+## API de Capital Reservado
+
+As rotas abaixo usam o prefixo `/api/capital-reservado` e exigem [sessão](#sessão-do-aplicativo). POST, PUT e DELETE exigem o token CSRF.
+
+| Método | Caminho | Resposta de sucesso |
+| --- | --- | --- |
+| GET | raiz do prefixo | `200`, listas de propósitos e reservas pendentes com o resumo da conta |
+| GET | `/propositos` ou `/propositos/{id}` | `200`, lista ou detalhe dos propósitos da conta |
+| POST | `/propositos` | `201`, propósito criado e cabeçalho `Location` |
+| PUT | `/propositos/{id}` | `200`, propósito atualizado |
+| DELETE | `/propositos/{id}` | `204`, propósito excluído |
+| GET | `/reservas` ou `/reservas/{id}` | `200`, lista ou detalhe dos lançamentos pendentes da conta |
+| POST | `/reservas` | `201`, lançamento criado e cabeçalho `Location` |
+| PUT | `/reservas/{id}` | `200`, lançamento atualizado |
+| DELETE | `/reservas/{id}` | `204`, lançamento excluído |
+| GET | `/resumo` | `200`, totais dos propósitos e das reservas pendentes, com a conferência do valor esperado |
+| PUT | `/valor-esperado` | `204`, valor esperado atualizado |
+| POST | `/reservas/aplicar` | `204`, reservas pendentes aplicadas |
+
+- Propósito — envie `{"nome":"Viagem","valorEstimado":"2000.00","localReserva":"RENDA_FIXA"}`. O valor estimado é opcional e pode ser zero. Os locais disponíveis são `RENDA_FIXA` e `POUPANCA`. No cadastro, `valorReservado` é opcional e começa em `"0.00"` quando omitido. Depois do cadastro, o saldo é atualizado ao aplicar os lançamentos.
+- Reserva pendente — envie `{"propositoId":1,"valorReservado":"-25.50"}`. Valores positivos aumentam o saldo, e negativos reduzem o saldo, que pode ficar abaixo de zero. O agrupamento usa o local atual do propósito.
+- Valor esperado — envie `{"valorEsperado":"120.00"}`. O valor é próprio da conta e começa em `"0.00"`. O resumo informa `valorEsperadoAtingido` quando a soma dos lançamentos pendentes é exatamente igual ao valor esperado. A conferência é informativa.
+
+O resumo devolve `propositos` e `reservasPendentes`, cada um com `totalReservado` e um mapa `totaisPorLocal` com os dois locais. Os valores monetários das respostas são textos decimais com duas casas.
+
+A aplicação soma o valor líquido de cada propósito ao saldo atual, remove os lançamentos aplicados e zera o valor esperado na mesma transação. Com a lista vazia, a requisição retorna `204` sem gravar alterações. Dados inválidos retornam `400`, e propósitos ou lançamentos inexistentes ou de outra conta retornam `404`. Excluir um propósito com saldo positivo ou lançamentos pendentes retorna `409` com o código `CAPITAL_RESERVADO_PROPOSITO_COM_SALDO_POSITIVO` ou `CAPITAL_RESERVADO_PROPOSITO_COM_RESERVAS_PENDENTES`.
 
 ## API de usuários
 
@@ -402,7 +491,7 @@ Dados inválidos retornam `400` com os códigos `DADOS_INVALIDOS` ou `REQUISICAO
 | POST | `/api/usuarios` | `201`, conta criada e cabeçalho `Location` |
 | GET | `/api/usuarios/{id}` | `200`, dados da própria conta |
 | PUT | `/api/usuarios/{id}` | `200`, dados atualizados da própria conta |
-| DELETE | `/api/usuarios/{id}` | `204`, conta, categorias, transações e previsões de gastos excluídas definitivamente |
+| DELETE | `/api/usuarios/{id}` | `204`, conta e seus dados excluídos definitivamente |
 | GET | `/api/usuarios/csrf` | `200`, token CSRF para a atualização e a exclusão |
 
 Envie `email` e `senha` em JSON no cadastro. Na atualização, envie `email` e inclua `senha` para trocá-la. Se a senha for omitida ou `null`, a senha atual permanece válida. Senhas novas devem ter entre 8 e 128 caracteres e incluir pelo menos uma letra maiúscula, um número e um símbolo. O e-mail é único sem distinguir maiúsculas de minúsculas, inclusive no banco. As respostas de conta contêm `id`, `email` e `criadoEm`. A senha é armazenada como hash Argon2id.
@@ -420,7 +509,7 @@ Erros usam Problem Details. Dados inválidos retornam `400`, credenciais ausente
 | GET | `/api/sessao` | `200`, dados da conta autenticada |
 | DELETE | `/api/sessao` | `204`, sessão encerrada |
 
-O `POST` recebe `email` e `senha` como `application/x-www-form-urlencoded`. Para entrar, sair ou gravar categorias, transações e previsões de gastos, preserve o cookie de sessão `JSESSIONID` recebido pelo cliente e envie o `token` de `/api/sessao/csrf` no cabeçalho indicado por `headerName`. Faça uma nova consulta de CSRF após entrar. A API retorna `401` para credenciais inválidas ou consulta sem sessão válida e `403` para token CSRF ausente ou inválido nas operações de sessão.
+O `POST` recebe `email` e `senha` como `application/x-www-form-urlencoded`. Para entrar, sair ou gravar dados da conta, preserve o cookie de sessão `JSESSIONID` recebido pelo cliente e envie o `token` de `/api/sessao/csrf` no cabeçalho indicado por `headerName`. Faça uma nova consulta de CSRF após entrar. A API retorna `401` para credenciais inválidas ou consulta sem sessão válida e `403` para token CSRF ausente ou inválido nas operações de sessão.
 
 ## Testes e builds
 
@@ -441,10 +530,14 @@ Os testes de service verificam as regras de negócio; os de controller verificam
 
 `PrevisaoGastoIntegrationTest` verifica a API de previsões de gastos, os totais por categoria, o zeramento por conta e as restrições do banco.
 
+`OrcamentoMensalIntegrationTest` verifica a API de orçamento mensal, os cálculos das parcelas e das listas, o isolamento entre contas e as restrições do banco.
+
+`GrupoOrcamentarioIntegrationTest` verifica o cadastro e os vínculos dos grupos, a exclusão, o isolamento entre contas e as restrições do banco.
+
 Sem acesso ao Docker, os testes de integração são marcados como **pulados**, enquanto os demais continuam executando. Para executar apenas a integração com Docker disponível:
 
 ```bash
-./mvnw -Dtest=CategoriaIntegrationTest,UsuarioIntegrationTest,TransacaoIntegrationTest,PrevisaoGastoIntegrationTest test
+./mvnw '-Dtest=*IntegrationTest' test
 ```
 
 Frontend, a partir de `frontend/`:
@@ -455,8 +548,8 @@ npm run build
 npm run lint
 ```
 
-Os testes usam Vitest e Vue Test Utils com HTTP simulado. A suíte cobre o fluxo de acesso e as operações de categorias, transações e previsões de gastos. O build verifica TypeScript e gera arquivos em `dist/`. O script de lint existente aplica correções automáticas.
+Os testes usam Vitest e Vue Test Utils com HTTP simulado. A suíte cobre o fluxo de acesso e as operações de categorias, transações, previsões de gastos, orçamentos mensais e grupos orçamentários. O build verifica TypeScript e gera arquivos em `dist/`. O script de lint existente aplica correções automáticas.
 
-O proxy Vite é uma configuração de desenvolvimento. Ao hospedar `dist/`, configure o servidor para encaminhar `/api` ao backend na mesma origem e servir `index.html` para rotas do Vue Router, como `/login`, `/categorias`, `/transacoes` e `/previsoes-gastos`.
+O proxy Vite é uma configuração de desenvolvimento. Ao hospedar `dist/`, configure o servidor para encaminhar `/api` ao backend na mesma origem e servir `index.html` para rotas do Vue Router, incluindo `/orcamentos-mensais`, `/orcamentos-mensais/{id}` e `/grupos-orcamentarios`.
 
 Se aparecer `Non-resolvable parent POM` junto de `maven.logusinfo.com.br: Name or service not known`, o Maven está tentando acessar um espelho corporativo cujo domínio não foi encontrado. Confirme que o comando foi executado dentro de `backend/`, usando a configuração `.mvn/` deste projeto. No IntelliJ, caso a importação Maven ignore `maven.config`, selecione `backend/.mvn/settings.xml` como arquivo de configurações do Maven deste projeto e recarregue-o.

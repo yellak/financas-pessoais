@@ -1,8 +1,12 @@
 import { Capacitor } from '@capacitor/core'
 import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
 import { sessaoApi } from '@/services/sessao'
+import CapitalReservadoView from '../views/CapitalReservadoView.vue'
 import CategoriasView from '../views/CategoriasView.vue'
+import GruposOrcamentariosView from '../views/GruposOrcamentariosView.vue'
 import LoginView from '../views/LoginView.vue'
+import OrcamentoMensalView from '../views/OrcamentoMensalView.vue'
+import OrcamentosMensaisView from '../views/OrcamentosMensaisView.vue'
 import PrevisoesGastosView from '../views/PrevisoesGastosView.vue'
 import TransacoesView from '../views/TransacoesView.vue'
 
@@ -30,6 +34,37 @@ const router = createRouter({
       name: 'previsoes-gastos',
       component: PrevisoesGastosView,
       meta: { requerSessao: true, tituloPagina: 'previsoes.tituloPagina' },
+    },
+    {
+      path: '/orcamentos-mensais',
+      name: 'orcamentos-mensais',
+      component: OrcamentosMensaisView,
+      meta: { requerSessao: true, tituloPagina: 'orcamentos.tituloPagina' },
+    },
+    {
+      path: '/grupos-orcamentarios',
+      name: 'grupos-orcamentarios',
+      component: GruposOrcamentariosView,
+      meta: { requerSessao: true, tituloPagina: 'grupos.tituloPagina' },
+    },
+    {
+      path: '/capital-reservado',
+      name: 'capital-reservado',
+      component: CapitalReservadoView,
+      meta: { requerSessao: true, tituloPagina: 'capitalReservado.tituloPagina' },
+    },
+    {
+      path: '/capital-reservado/reservar',
+      name: 'capital-reservado-reservar',
+      component: CapitalReservadoView,
+      props: { reservando: true },
+      meta: { requerSessao: true, tituloPagina: 'capitalReservado.reservar.tituloPagina' },
+    },
+    {
+      path: '/orcamentos-mensais/:id',
+      name: 'orcamento-mensal',
+      component: OrcamentoMensalView,
+      meta: { requerSessao: true, tituloPagina: 'orcamentos.tituloPagina' },
     },
   ],
 })

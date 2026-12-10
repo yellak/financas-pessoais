@@ -12,10 +12,10 @@ import org.springframework.data.jpa.repository.Query;
 
 interface PrevisaoGastoRepository extends JpaRepository<PrevisaoGasto, Long> {
 
-    @EntityGraph(attributePaths = "categoria")
+    @EntityGraph(attributePaths = {"categoria", "grupoOrcamentario"})
     List<PrevisaoGasto> findAllByUsuarioIdOrderByIdAsc(Long usuarioId);
 
-    @EntityGraph(attributePaths = "categoria")
+    @EntityGraph(attributePaths = {"categoria", "grupoOrcamentario"})
     Optional<PrevisaoGasto> findByIdAndUsuarioId(Long id, Long usuarioId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

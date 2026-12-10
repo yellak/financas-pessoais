@@ -73,7 +73,9 @@ public class UsuarioSecurityConfiguration {
         var caminhos = PathPatternRequestMatcher.withDefaults();
         var sair = caminhos.matcher(HttpMethod.DELETE, "/api/sessao");
         var recursosDaConta = new OrRequestMatcher(caminhos.matcher("/api/categorias/**"),
-                caminhos.matcher("/api/transacoes/**"), caminhos.matcher("/api/previsoes-gastos/**"));
+                caminhos.matcher("/api/transacoes/**"), caminhos.matcher("/api/previsoes-gastos/**"),
+                caminhos.matcher("/api/orcamentos-mensais/**"), caminhos.matcher("/api/grupos-orcamentarios/**"),
+                caminhos.matcher("/api/capital-reservado/**"));
         var invalidarSessao = new SecurityContextLogoutHandler();
         AuthenticationEntryPoint autenticacaoObrigatoria = (requisicao, resposta, erro) -> {
             if (erro instanceof CredentialsExpiredException) {
