@@ -31,6 +31,12 @@ const router = createRouter({
       meta: { requerSessao: true, tituloPagina: 'transacoes.tituloPagina' },
     },
     {
+      path: '/transacoes/importacao',
+      name: 'transacoes-a-inserir',
+      component: () => import('../views/TransacoesAInserirView.vue'),
+      meta: { requerSessao: true, tituloPagina: 'transacoes.importacao.tituloPagina' },
+    },
+    {
       path: '/previsoes-gastos',
       name: 'previsoes-gastos',
       component: PrevisoesGastosView,

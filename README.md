@@ -114,6 +114,8 @@ A interface lista as categorias e abre janelas modais para cadastrar, editar ou 
 
 Em `/transacoes`, o extrato paginado mostra os lançamentos mais recentes primeiro. Use **Nova transação** para cadastrar e as ações de cada linha para visualizar, editar ou excluir. No formulário, digite o valor e use o botão de sinal para alternar entre despesa (`-` em vermelho) e receita (`+` em verde). Novas transações começam como despesas.
 
+Use **Importar** para anexar um extrato bancário ou de cartão em reais. O aplicativo aceita OFX 1.x e 2.x de até 1 MB e 5.000 lançamentos. Em **Transações a inserir**, complete a categoria de cada lançamento e revise a data, a descrição e o valor. **Finalizar** grava o lote e atualiza o extrato. Ao escolher **Voltar para Transações**, confirme o descarte para apagar a revisão.
+
 No extrato, use **Adicionar filtro** para montar as condições e **Aplicar filtros** para atualizar a lista. Cada condição pode ser negada individualmente. Para voltar à lista completa, remova os filtros e aplique novamente.
 
 **Saldo atual** soma o saldo inicial aos lançamentos da conta até hoje, no horário de São Paulo. Use **Editar saldo atual** no cartão para informar o total desejado. O aplicativo recalcula o saldo inicial e esse ajuste também entra nos saldos históricos. Quando os filtros deslocam a referência para outra data, **Saldo em** mostra o total acumulado nessa data e a edição fica desabilitada. Filtros de categoria, descrição e valor alteram as linhas do extrato.
@@ -329,6 +331,9 @@ curl -i -X POST http://localhost:8080/api/categorias \
 | PUT | `/api/transacoes/saldo-atual` | `200`, saldo atual ajustado |
 | GET | `/api/transacoes/{id}` | `200`, transação da própria conta |
 | POST | `/api/transacoes/busca` | `200`, extrato paginado com filtros combinados |
+| POST | `/api/transacoes/importacao` | `200`, identificador da revisão e lançamentos novos |
+| POST | `/api/transacoes/importacao/{id}/finalizar` | `200`, contagens de lançamentos inseridos e duplicatas ignoradas |
+| DELETE | `/api/transacoes/importacao/{id}` | `204`, revisão descartada |
 | POST | `/api/transacoes` | `201`, transação criada e cabeçalho `Location` |
 | PUT | `/api/transacoes/{id}` | `200`, transação atualizada |
 | DELETE | `/api/transacoes/{id}` | `204`, transação excluída definitivamente |
@@ -345,6 +350,10 @@ Para criar ou atualizar uma transação, envie `data`, `categoriaId`, `descricao
 ```
 
 A data segue o formato `AAAA-MM-DD`. A categoria deve pertencer à conta da sessão. A descrição é obrigatória e tem até 500 caracteres. O valor tem até 17 dígitos inteiros e duas casas decimais. Despesas têm valor negativo e receitas têm valor positivo. O valor zero retorna `400`.
+
+Envie o OFX como `multipart/form-data`, no campo `arquivo`. A prévia devolve `{ id, transacoes }` com data, descrição e valor em texto para cada lançamento. Se todos já tiverem sido importados, o identificador é `null` e a lista é vazia. Para finalizar, envie `{ transacoes: [...] }` com os quatro campos obrigatórios de cada transação, na ordem da prévia. A resposta traz `{ inseridas, ignoradas }`.
+
+A revisão fica na sessão e a gravação do lote é atômica. O banco identifica duplicatas do mesmo usuário pelo par `conta_origem_id` e `codigo_transacao` (FITID), quando ambos estão preenchidos. Para conta bancária, a origem usa `banco;agência;conta` e deixa o trecho da agência vazio quando ela não aparece no OFX. Para cartão, a origem usa o emissor identificado pelo par `ORG` e `FID` e o identificador da conta do cartão.
 
 | Parâmetro do extrato | Comportamento |
 | --- | --- |

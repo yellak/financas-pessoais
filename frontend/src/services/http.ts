@@ -9,7 +9,7 @@ interface ProblemaApi {
 
 interface OpcoesRequisicao {
   method?: string
-  body?: string
+  body?: string | FormData
   headers?: Record<string, string>
   parametros?: Record<string, string>
 }
@@ -23,16 +23,38 @@ export class ErroApi extends Error {
   }
 }
 
+async function serializarFormulario(formulario: FormData) {
+  return Promise.all(
+    Array.from(formulario, async ([key, campo]) => {
+      if (typeof campo === 'string') return { key, value: campo, type: 'string' }
+      const value = await new Promise<string>((resolve, reject) => {
+        const leitor = new FileReader()
+        leitor.onload = () => resolve(String(leitor.result).split(',', 2)[1] ?? '')
+        leitor.onerror = () => reject(leitor.error)
+        leitor.readAsDataURL(campo)
+      })
+      return {
+        key,
+        value,
+        type: 'base64File',
+        contentType: campo.type || 'application/octet-stream',
+        fileName: campo.name,
+      }
+    }),
+  )
+}
+
 export async function requisitar<T>(
   operacao: string,
   rota: string,
   { parametros, ...opcoes }: OpcoesRequisicao = {},
 ): Promise<T> {
   const consulta = new URLSearchParams(parametros)
+  const formulario = opcoes.body instanceof FormData ? opcoes.body : null
   const headers = {
     Accept: 'application/json',
     'Accept-Language': i18n.global.locale.value,
-    ...(opcoes.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(opcoes.body && !formulario ? { 'Content-Type': 'application/json' } : {}),
     ...opcoes.headers,
   }
   let resposta: Response
@@ -49,8 +71,9 @@ export async function requisitar<T>(
       } = await CapacitorHttp.request({
         url: url.href,
         method: opcoes.method,
-        data: opcoes.body,
-        headers,
+        data: formulario ? await serializarFormulario(formulario) : opcoes.body,
+        ...(formulario ? { dataType: 'formData' } : {}),
+        headers: formulario ? { ...headers, 'Content-Type': 'multipart/form-data' } : headers,
       })
       const corpo = typeof data === 'string' ? data : JSON.stringify(data)
       resposta = new Response(status === 204 ? null : corpo || null, {

@@ -1,6 +1,8 @@
 package br.com.financas.backend.transacao;
 
 import java.math.BigDecimal;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -14,12 +16,13 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -30,6 +33,7 @@ import static org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -45,6 +49,7 @@ class TransacaoIntegrationTest {
     private static final String EXTRATO = "/api/transacoes";
     private static final String SALDO_ATUAL = EXTRATO + "/saldo-atual";
     private static final String ITEM = EXTRATO + "/{id}";
+    private static final String IMPORTACAO = EXTRATO + "/importacao";
     private static final String SENHA = "credencial temporária de teste";
 
     @Container
@@ -335,6 +340,136 @@ class TransacaoIntegrationTest {
         assertThat(ana.sessao().isInvalid()).isTrue();
     }
 
+    @Test
+    void importaOfxLegadoEmRevisaoEIgnoraDuplicatasDaMesmaConta() throws Exception {
+        Conta ana = entrar("ana@example.com");
+        Conta bia = entrar("bia@example.com");
+        long categoria = categoria(ana, "Alimentação");
+        String arquivo = ofxLegado("001", "0123", "004567-8", "<FITID>000425", 2);
+        var lote = anexar(ana, arquivo, Charset.forName("windows-1252"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.transacoes.length()").value(1))
+                .andExpect(jsonPath("$.transacoes[0].descricao").value("Padaria Açúcar"))
+                .andExpect(jsonPath("$.transacoes[0].data").value("2026-11-10"))
+                .andExpect(jsonPath("$.transacoes[0].valor").value("-25.00"))
+                .andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(lote, "$.id");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM transacoes", Long.class)).isZero();
+        var dados = json(categoria, "2026-11-11", "Descrição revisada", "\"-29.90\"");
+        finalizar(bia, id, dados).andExpect(status().isNotFound());
+        finalizar(ana, id, dados).andExpect(status().isOk()).andExpect(jsonPath("$.inseridas").value(1));
+        assertThat(jdbc.queryForMap("""
+                SELECT conta_origem_id, codigo_transacao, descricao, valor FROM transacoes
+                """)).containsEntry("conta_origem_id", "001;0123;004567-8")
+                .containsEntry("codigo_transacao", "000425").containsEntry("descricao", "Descrição revisada")
+                .containsEntry("valor", new BigDecimal("-29.90"));
+
+        anexar(ana, arquivo, Charset.forName("windows-1252")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.transacoes").isEmpty());
+        anexar(bia, arquivo, Charset.forName("windows-1252")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.transacoes.length()").value(1));
+        anexar(ana, ofxLegado("001", "0123", "004567-9", "<FITID>000425", 1),
+                Charset.forName("windows-1252")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.transacoes.length()").value(1));
+    }
+
+    @Test
+    void descartaOfxXmlSemGravarEPermiteRepetirAFinalizacaoSemFitid() throws Exception {
+        Conta ana = entrar("ana@example.com");
+        long categoria = categoria(ana, "Alimentação");
+        String arquivo = """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <?OFX OFXHEADER="200" VERSION="220" SECURITY="NONE" OLDFILEUID="NONE" NEWFILEUID="NONE"?>
+                <OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS>
+                  <CURDEF>BRL</CURDEF>
+                  <BANKACCTFROM><BANKID>001</BANKID><ACCTID>00001234</ACCTID></BANKACCTFROM>
+                  <BANKTRANLIST><STMTTRN>
+                    <DTPOSTED>20261110</DTPOSTED><TRNAMT>-25.00</TRNAMT>
+                    <NAME/><MEMO>Mercado e padaria</MEMO>
+                  </STMTTRN></BANKTRANLIST>
+                </STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>
+                """;
+        String id = JsonPath.read(anexar(ana, arquivo, StandardCharsets.UTF_8)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.transacoes[0].descricao").value("Mercado e padaria"))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        requisitar(delete(IMPORTACAO + "/{id}", id), ana).andExpect(status().isNoContent());
+        String dados = json(categoria, "2026-11-10", "Mercado e padaria", "-25");
+        finalizar(ana, id, dados).andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM transacoes", Long.class)).isZero();
+
+        String novoId = JsonPath.read(anexar(ana, arquivo, StandardCharsets.UTF_8).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        finalizar(ana, novoId, dados).andExpect(status().isOk()).andExpect(jsonPath("$.inseridas").value(1));
+        finalizar(ana, novoId, dados).andExpect(status().isOk()).andExpect(jsonPath("$.inseridas").value(1));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM transacoes", Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForMap("SELECT conta_origem_id, codigo_transacao FROM transacoes"))
+                .containsEntry("conta_origem_id", "001;;00001234").containsEntry("codigo_transacao", null);
+        anexar(ana, "arquivo inválido", StandardCharsets.UTF_8).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("OFX_ARQUIVO_INVALIDO"));
+    }
+
+    @Test
+    void revalidaIdentificacaoNoBancoNaFinalizacao() throws Exception {
+        Conta ana = entrar("ana@example.com");
+        long categoria = categoria(ana, "Alimentação");
+        String arquivo = ofxLegado("001", "0123", "004567-8", "<FITID>000425", 1);
+        String id = JsonPath.read(anexar(ana, arquivo, Charset.forName("windows-1252")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        jdbc.update("""
+                INSERT INTO transacoes (usuario_id, categoria_id, data, descricao, valor, conta_origem_id, codigo_transacao)
+                VALUES (?, ?, DATE '2026-11-10', 'Importada em outra sessão', -25, '001;0123;004567-8', '000425')
+                """, ana.id(), categoria);
+        finalizar(ana, id, json(categoria, "2026-11-10", "Revisada", "-25")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.inseridas").value(0)).andExpect(jsonPath("$.ignoradas").value(1));
+        assertThat(jdbc.queryForObject("SELECT descricao FROM transacoes", String.class))
+                .isEqualTo("Importada em outra sessão");
+    }
+
+    private String ofxLegado(String banco, String agencia, String conta, String fitid, int quantidade) {
+        String lancamento = """
+                <STMTTRN>
+                <TRNTYPE>DEBIT
+                <DTPOSTED>20261110231500[-3:BRT]
+                <TRNAMT>-25.00
+                %s
+                <NAME>Padaria Açúcar
+                </STMTTRN>
+                """.formatted(fitid);
+        return """
+                OFXHEADER:100
+                DATA:OFXSGML
+                VERSION:102
+                SECURITY:NONE
+                ENCODING:USASCII
+                CHARSET:1252
+                COMPRESSION:NONE
+                OLDFILEUID:NONE
+                NEWFILEUID:NONE
+
+                <OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS>
+                <CURDEF>BRL
+                <BANKACCTFROM>
+                <BANKID>%s
+                <BRANCHID>%s
+                <ACCTID>%s
+                </BANKACCTFROM>
+                <BANKTRANLIST>
+                %s
+                </BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>
+                """.formatted(banco, agencia, conta, lancamento.repeat(quantidade));
+    }
+
+    private ResultActions anexar(Conta conta, String ofx, Charset charset) throws Exception {
+        return requisitar(multipart(IMPORTACAO)
+                .file(new MockMultipartFile("arquivo", "extrato.ofx", "application/octet-stream", ofx.getBytes(charset))),
+                conta);
+    }
+
+    private ResultActions finalizar(Conta conta, String id, String dados) throws Exception {
+        return requisitar(post(IMPORTACAO + "/{id}/finalizar", id).contentType(APPLICATION_JSON)
+                .content("{\"transacoes\":[" + dados + "]}"), conta);
+    }
+
     private List<Long> ordenar(Conta conta, String campo, String direcao) throws Exception {
         String resposta = requisitar(get(EXTRATO).param("ordenarPor", campo).param("direcao", direcao), conta)
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
@@ -377,7 +512,7 @@ class TransacaoIntegrationTest {
                 """.formatted(categoria, data, descricao, valor);
     }
 
-    private ResultActions requisitar(MockHttpServletRequestBuilder requisicao, Conta conta) throws Exception {
+    private ResultActions requisitar(AbstractMockHttpServletRequestBuilder<?> requisicao, Conta conta) throws Exception {
         return mvc.perform(requisicao.session(conta.sessao()).header(conta.csrf().cabecalho(), conta.csrf().token()));
     }
 
