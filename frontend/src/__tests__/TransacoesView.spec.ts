@@ -295,7 +295,7 @@ describe('Transações', () => {
 
   it('cadastra uma despesa por padrão e ignora o sinal digitado no campo', async () => {
     const pagina = await montar()
-    await pagina.get('.page-heading button').trigger('click')
+    await pagina.get('.page-heading button.primary').trigger('click')
     await pagina.get('#transacao-data').setValue(compra.data)
     await pagina.get('#transacao-categoria').setValue('7')
     await pagina.get('#transacao-descricao').setValue(compra.descricao)

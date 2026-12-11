@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import { Capacitor } from '@capacitor/core'
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
 import AppModal from '../components/AppModal.vue'
 import EditarSaldo from '../components/EditarSaldo.vue'
 import FiltrosTransacoes from '../components/FiltrosTransacoes.vue'
+import { resultadoImportacaoOfx, revisaoOfx } from '../importacaoOfx'
 import { categoriasApi, type Categoria } from '../services/categorias'
 import { ErroApi } from '../services/http'
+import { importacaoOfxApi } from '../services/importacaoOfx'
 import {
   transacoesApi,
   type FiltroTransacao,
@@ -27,6 +30,9 @@ const carregandoDetalhe = ref(false)
 const falhaCarregamento = ref(false)
 const salvando = ref(false)
 const excluindo = ref(false)
+const importando = ref(false)
+const seletorOfx = ref<HTMLInputElement | null>(null)
+const tiposArquivoOfx = Capacitor.isNativePlatform() ? undefined : '.ofx'
 const erro = ref('')
 const sucesso = ref('')
 const erroModal = ref('')
@@ -40,7 +46,12 @@ const formularioElemento = ref<HTMLFormElement | null>(null)
 const formulario = reactive({ data: '', categoriaId: 0, descricao: '', valor: '', receita: false })
 
 const ocupado = computed(
-  () => carregando.value || carregandoDetalhe.value || salvando.value || excluindo.value,
+  () =>
+    carregando.value ||
+    carregandoDetalhe.value ||
+    salvando.value ||
+    excluindo.value ||
+    importando.value,
 )
 const categoriasPorId = computed(
   () => new Map(categorias.value.map((categoria) => [categoria.id, categoria.nome])),
@@ -90,6 +101,34 @@ async function mensagemErro(falha: unknown) {
     return ''
   }
   return falha instanceof Error ? falha.message : t('erros.inesperado')
+}
+
+async function lerArquivoOfx(evento: Event) {
+  const campo = evento.currentTarget as HTMLInputElement
+  const arquivo = campo.files?.item(0)
+  campo.value = ''
+  if (!arquivo || ocupado.value) return
+  sucesso.value = ''
+  erro.value = ''
+  if (arquivo.size > 1024 ** 2) {
+    erro.value = t('transacoes.importacao.tamanhoArquivo')
+    return
+  }
+  importando.value = true
+  try {
+    const revisao = await importacaoOfxApi.preparar(arquivo)
+    if (!revisao.id || !revisao.transacoes.length) {
+      sucesso.value = t('transacoes.importacao.semNovas')
+      return
+    }
+    revisaoOfx.value = { ...revisao, id: revisao.id, arquivo: arquivo.name }
+    await router.push({ name: 'transacoes-a-inserir' })
+    if (router.currentRoute.value.name !== 'transacoes-a-inserir') revisaoOfx.value = null
+  } catch (falha) {
+    erro.value = await mensagemErro(falha)
+  } finally {
+    importando.value = false
+  }
 }
 
 async function carregar(pagina = paginaAtual.value, atualizarCategorias = false) {
@@ -268,21 +307,53 @@ async function excluir(id: number) {
   tituloExtrato.value?.focus()
 }
 
-onMounted(() => carregar(0, true))
+onMounted(() => {
+  const resultado = resultadoImportacaoOfx.value
+  resultadoImportacaoOfx.value = null
+  if (resultado) {
+    sucesso.value = resultado.inseridas
+      ? t('transacoes.importacao.inseridas', resultado.inseridas)
+      : t('transacoes.importacao.semNovas')
+    if (resultado.inseridas && resultado.ignoradas) {
+      sucesso.value = t('transacoes.importacao.parcial', {
+        inseridas: resultado.inseridas,
+        ignoradas: resultado.ignoradas,
+      })
+    }
+  }
+  return carregar(0, true)
+})
 </script>
 
 <template>
   <main class="page">
     <div class="page-heading">
       <h1>{{ t('transacoes.titulo') }}</h1>
-      <button
-        class="button primary"
-        type="button"
-        :disabled="ocupado || falhaCarregamento"
-        @click="abrirModal('criar')"
-      >
-        <span aria-hidden="true">＋</span> {{ t('transacoes.nova') }}
-      </button>
+      <div class="page-actions">
+        <input
+          ref="seletorOfx"
+          type="file"
+          :accept="tiposArquivoOfx"
+          hidden
+          @change="lerArquivoOfx"
+        />
+        <button
+          class="button secondary"
+          type="button"
+          :disabled="ocupado"
+          @click="seletorOfx?.click()"
+        >
+          {{ t(importando ? 'transacoes.importacao.validando' : 'transacoes.importacao.importar') }}
+        </button>
+        <button
+          class="button primary"
+          type="button"
+          :disabled="ocupado || falhaCarregamento"
+          @click="abrirModal('criar')"
+        >
+          <span aria-hidden="true">＋</span> {{ t('transacoes.nova') }}
+        </button>
+      </div>
     </div>
 
     <div v-if="erro" class="notice error" role="alert">{{ erro }}</div>
@@ -647,6 +718,11 @@ onMounted(() => carregar(0, true))
 </template>
 
 <style scoped>
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .balance-panel {
   display: flex;
   flex-wrap: wrap;

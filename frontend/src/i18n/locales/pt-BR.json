@@ -206,6 +206,32 @@
       "criada": "Transação cadastrada com sucesso.",
       "atualizada": "Transação atualizada com sucesso.",
       "excluida": "Transação excluída com sucesso."
+    },
+    "importacao": {
+      "titulo": "Transações a inserir",
+      "tituloPagina": "Transações a inserir · Finanças pessoais",
+      "importar": "Importar",
+      "validando": "Validando arquivo…",
+      "tamanhoArquivo": "Selecione um extrato OFX de até 1 MB.",
+      "semNovas": "O extrato não tem novas transações para inserir.",
+      "voltar": "Voltar para Transações",
+      "carregandoCategorias": "Carregando categorias…",
+      "tentarNovamente": "Tentar novamente",
+      "semDescricao": "Lançamento sem descrição",
+      "recolher": "Recolher",
+      "pronta": "Pronta",
+      "pendente": "Dados pendentes",
+      "progresso": "{prontas} de {total} transações prontas",
+      "finalizar": "Finalizar",
+      "finalizando": "Inserindo transações…",
+      "inseridas": "Uma transação importada. | {count} transações importadas.",
+      "parcial": "Transações importadas: {inseridas}. Duplicatas ignoradas: {ignoradas}.",
+      "descartar": {
+        "titulo": "Descartar as transações a inserir?",
+        "aviso": "Ao voltar, você perderá os lançamentos selecionados e as alterações desta revisão.",
+        "confirmar": "Descartar e voltar",
+        "descartando": "Descartando revisão…"
+      }
     }
   },
   "capitalReservado": {
