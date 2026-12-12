@@ -1,6 +1,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { createI18n } from 'vue-i18n'
+import type { Plugin } from 'vue'
 import App from '../App.vue'
 import CapitalReservadoView from '../views/CapitalReservadoView.vue'
 import CategoriasView from '../views/CategoriasView.vue'
@@ -21,6 +23,7 @@ async function montar(
   caminho = '/',
   propositos: PropositoReserva[] = [],
   orcamentos: AcompanhamentoOrcamento[] = [],
+  tradutor: Plugin = i18n,
 ) {
   vi.stubGlobal(
     'fetch',
@@ -115,7 +118,7 @@ async function montar(
   })
   await router.push(caminho)
   await router.isReady()
-  wrapper = mount(App, { attachTo: document.body, global: { plugins: [router, i18n] } })
+  wrapper = mount(App, { attachTo: document.body, global: { plugins: [router, tradutor] } })
   await flushPromises()
   return wrapper
 }
@@ -308,20 +311,20 @@ describe('App', () => {
     expect(importar.element).toBe(document.activeElement)
   })
 
-  it('lista as telas antes da opção Tema e expande as escolhas', async () => {
+  it('lista as telas em ordem alfabética antes da opção Tema e expande as escolhas', async () => {
     const pagina = await montar()
     await pagina.get('[aria-label="Menu principal"]').trigger('click')
 
     const opcoes = pagina.findAll('nav > ul > li').map((item) => item.get('a, button').text())
     expect(opcoes).toEqual([
-      'Dashboard',
-      'Categorias',
-      'Transações',
-      'Previsão de Gastos',
-      'Distribuição de valor',
-      'Orçamento Mensal',
-      'Grupo Orçamentário',
       'Capital Reservado',
+      'Categorias',
+      'Dashboard',
+      'Distribuição de valor',
+      'Grupo Orçamentário',
+      'Orçamento Mensal',
+      'Previsão de Gastos',
+      'Transações',
       'Tema',
     ])
     expect(pagina.find('fieldset').exists()).toBe(false)
@@ -343,6 +346,34 @@ describe('App', () => {
     await tema.trigger('click')
     expect(pagina.find('fieldset').exists()).toBe(false)
     expect(pagina.find('nav').exists()).toBe(true)
+  })
+
+  it('reordena os links pelos rótulos e pela colação do idioma ativo', async () => {
+    const portugues = i18n.global.getLocaleMessage('pt-BR')
+    const tradutor = createI18n<typeof portugues, 'pt-BR' | 'sv-SE', false>({
+      legacy: false,
+      locale: 'pt-BR',
+      messages: {
+        'pt-BR': portugues,
+        'sv-SE': {
+          ...portugues,
+          dashboard: { ...portugues.dashboard, titulo: 'Årsöversikt' },
+          categorias: { ...portugues.categorias, titulo: 'Zoner' },
+        },
+      },
+    })
+    const pagina = await montar('/', [], [], tradutor)
+    await pagina.get('[aria-label="Menu principal"]').trigger('click')
+    tradutor.global.locale.value = 'sv-SE'
+    await flushPromises()
+
+    expect(
+      pagina
+        .findAll('nav a')
+        .slice(-2)
+        .map((link) => link.text()),
+    ).toEqual(['Zoner', 'Årsöversikt'])
+    expect(pagina.get('nav li:last-child button').text()).toBe('Tema')
   })
 
   it('abre a previsão de gastos pelo menu principal', async () => {

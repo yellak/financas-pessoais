@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { aplicarTema, temaAtual, temasDisponiveis } from '../theme'
 import { useI18n } from 'vue-i18n'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const rota = useRoute()
 const aberto = ref(false)
 const temasAbertos = ref(false)
@@ -14,6 +14,27 @@ const menu = ref<HTMLElement | null>(null)
 const menuId = useId()
 const temasId = useId()
 const opcoesTema = ref<HTMLFieldSetElement | null>(null)
+
+const destinos = [
+  { para: '/dashboard', chave: 'dashboard.titulo' },
+  { para: '/categorias', chave: 'categorias.titulo' },
+  { para: '/transacoes', chave: 'transacoes.titulo' },
+  { para: '/previsoes-gastos', chave: 'previsoes.titulo' },
+  { para: { name: 'distribuicao-valor' }, chave: 'distribuicao.titulo' },
+  {
+    para: { name: 'orcamentos-mensais' },
+    chave: 'orcamentos.titulo',
+    rotaDetalhe: 'orcamento-mensal',
+  },
+  { para: '/grupos-orcamentarios', chave: 'grupos.titulo' },
+  { para: '/capital-reservado', chave: 'capitalReservado.titulo' },
+]
+
+const links = computed(() =>
+  destinos
+    .map((destino) => ({ ...destino, nome: t(destino.chave) }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, locale.value)),
+)
 
 function fechar(devolverFoco = false) {
   aberto.value = false
@@ -88,53 +109,14 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', fecharAoClicar
       :aria-label="t('menu.navegacao')"
     >
       <ul>
-        <li>
-          <RouterLink to="/dashboard" class="app-menu-link" @click="fechar(true)">
-            {{ t('dashboard.titulo') }}
-          </RouterLink>
-        </li>
-        <li>
-          <RouterLink to="/categorias" class="app-menu-link" @click="fechar(true)">
-            {{ t('categorias.titulo') }}
-          </RouterLink>
-        </li>
-        <li>
-          <RouterLink to="/transacoes" class="app-menu-link" @click="fechar(true)">
-            {{ t('transacoes.titulo') }}
-          </RouterLink>
-        </li>
-        <li>
-          <RouterLink to="/previsoes-gastos" class="app-menu-link" @click="fechar(true)">
-            {{ t('previsoes.titulo') }}
-          </RouterLink>
-        </li>
-        <li>
+        <li v-for="link in links" :key="link.chave">
           <RouterLink
-            :to="{ name: 'distribuicao-valor' }"
+            :to="link.para"
             class="app-menu-link"
+            :class="{ 'router-link-active': link.rotaDetalhe && rota.name === link.rotaDetalhe }"
             @click="fechar(true)"
           >
-            {{ t('distribuicao.titulo') }}
-          </RouterLink>
-        </li>
-        <li>
-          <RouterLink
-            :to="{ name: 'orcamentos-mensais' }"
-            class="app-menu-link"
-            :class="{ 'router-link-active': rota.name === 'orcamento-mensal' }"
-            @click="fechar(true)"
-          >
-            {{ t('orcamentos.titulo') }}
-          </RouterLink>
-        </li>
-        <li>
-          <RouterLink to="/grupos-orcamentarios" class="app-menu-link" @click="fechar(true)">
-            {{ t('grupos.titulo') }}
-          </RouterLink>
-        </li>
-        <li>
-          <RouterLink to="/capital-reservado" class="app-menu-link" @click="fechar(true)">
-            {{ t('capitalReservado.titulo') }}
+            {{ link.nome }}
           </RouterLink>
         </li>
         <li class="app-menu-theme">
