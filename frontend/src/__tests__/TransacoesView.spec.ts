@@ -48,7 +48,7 @@ function respostaPagina(
   })
 }
 
-async function montar() {
+async function montar(caminho = '/transacoes') {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -57,7 +57,7 @@ async function montar() {
       { path: '/login', name: 'login', component: { template: '<div />' } },
     ],
   })
-  await router.push('/transacoes')
+  await router.push(caminho)
   wrapper = mount(TransacoesView, { attachTo: document.body, global: { plugins: [router, i18n] } })
   await flushPromises()
   return wrapper
@@ -105,6 +105,13 @@ afterEach(() => {
 })
 
 describe('Transações', () => {
+  it('abre o cadastro quando recebe a ação do dashboard', async () => {
+    const pagina = await montar('/transacoes?acao=nova')
+    expect(pagina.get('dialog[open] h2').text()).toBe('Nova transação')
+    expect(pagina.find('dialog form').exists()).toBe(true)
+    expect(pagina.vm.$router.currentRoute.value.fullPath).toBe('/transacoes')
+  })
+
   it('lista o extrato por data decrescente e mostra categoria, data e valor com sinal', async () => {
     const pagina = await montar()
     expect(requisitar).toHaveBeenCalledWith(rotaPagina(0), expect.any(Object))

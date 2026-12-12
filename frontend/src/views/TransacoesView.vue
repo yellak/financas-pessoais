@@ -1,15 +1,14 @@
 <script setup lang="ts">
-import { Capacitor } from '@capacitor/core'
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppModal from '../components/AppModal.vue'
 import EditarSaldo from '../components/EditarSaldo.vue'
 import FiltrosTransacoes from '../components/FiltrosTransacoes.vue'
-import { resultadoImportacaoOfx, revisaoOfx } from '../importacaoOfx'
+import ImportarOfx from '../components/ImportarOfx.vue'
+import { resultadoImportacaoOfx } from '../importacaoOfx'
 import { categoriasApi, type Categoria } from '../services/categorias'
 import { ErroApi } from '../services/http'
-import { importacaoOfxApi } from '../services/importacaoOfx'
 import {
   transacoesApi,
   type FiltroTransacao,
@@ -21,6 +20,7 @@ type ModoModal = 'criar' | 'editar' | 'visualizar'
 const sinaisDoValor = /[+＋−－-]/gu
 
 const { t, locale } = useI18n()
+const rota = useRoute()
 const router = useRouter()
 const extrato = ref<PaginaTransacoes | null>(null)
 const filtrosAplicados = ref<FiltroTransacao[]>([])
@@ -31,8 +31,6 @@ const falhaCarregamento = ref(false)
 const salvando = ref(false)
 const excluindo = ref(false)
 const importando = ref(false)
-const seletorOfx = ref<HTMLInputElement | null>(null)
-const tiposArquivoOfx = Capacitor.isNativePlatform() ? undefined : '.ofx'
 const erro = ref('')
 const sucesso = ref('')
 const erroModal = ref('')
@@ -103,32 +101,9 @@ async function mensagemErro(falha: unknown) {
   return falha instanceof Error ? falha.message : t('erros.inesperado')
 }
 
-async function lerArquivoOfx(evento: Event) {
-  const campo = evento.currentTarget as HTMLInputElement
-  const arquivo = campo.files?.item(0)
-  campo.value = ''
-  if (!arquivo || ocupado.value) return
+function limparAvisos() {
   sucesso.value = ''
   erro.value = ''
-  if (arquivo.size > 1024 ** 2) {
-    erro.value = t('transacoes.importacao.tamanhoArquivo')
-    return
-  }
-  importando.value = true
-  try {
-    const revisao = await importacaoOfxApi.preparar(arquivo)
-    if (!revisao.id || !revisao.transacoes.length) {
-      sucesso.value = t('transacoes.importacao.semNovas')
-      return
-    }
-    revisaoOfx.value = { ...revisao, id: revisao.id, arquivo: arquivo.name }
-    await router.push({ name: 'transacoes-a-inserir' })
-    if (router.currentRoute.value.name !== 'transacoes-a-inserir') revisaoOfx.value = null
-  } catch (falha) {
-    erro.value = await mensagemErro(falha)
-  } finally {
-    importando.value = false
-  }
 }
 
 async function carregar(pagina = paginaAtual.value, atualizarCategorias = false) {
@@ -307,7 +282,7 @@ async function excluir(id: number) {
   tituloExtrato.value?.focus()
 }
 
-onMounted(() => {
+onMounted(async () => {
   const resultado = resultadoImportacaoOfx.value
   resultadoImportacaoOfx.value = null
   if (resultado) {
@@ -321,7 +296,11 @@ onMounted(() => {
       })
     }
   }
-  return carregar(0, true)
+  await carregar(0, true)
+  if (!falhaCarregamento.value && rota.query.acao === 'nova') {
+    await router.replace({ query: { ...rota.query, acao: undefined } })
+    await abrirModal('criar')
+  }
 })
 </script>
 
@@ -330,21 +309,13 @@ onMounted(() => {
     <div class="page-heading">
       <h1>{{ t('transacoes.titulo') }}</h1>
       <div class="page-actions">
-        <input
-          ref="seletorOfx"
-          type="file"
-          :accept="tiposArquivoOfx"
-          hidden
-          @change="lerArquivoOfx"
+        <ImportarOfx
+          v-model:importando="importando"
+          :desabilitado="ocupado"
+          @iniciar="limparAvisos"
+          @erro="erro = $event"
+          @sucesso="sucesso = $event"
         />
-        <button
-          class="button secondary"
-          type="button"
-          :disabled="ocupado"
-          @click="seletorOfx?.click()"
-        >
-          {{ t(importando ? 'transacoes.importacao.validando' : 'transacoes.importacao.importar') }}
-        </button>
         <button
           class="button primary"
           type="button"

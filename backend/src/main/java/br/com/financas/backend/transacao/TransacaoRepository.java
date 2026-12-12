@@ -3,6 +3,7 @@ package br.com.financas.backend.transacao;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -17,6 +18,27 @@ public interface TransacaoRepository extends JpaRepository<Transacao, Long>, Jpa
 
     @Query("select sum(t.valor) from Transacao t where t.usuarioId = :usuarioId and t.data <= :data")
     Optional<BigDecimal> somarAteData(Long usuarioId, LocalDate data);
+
+    @Query("""
+            select c.id as categoriaId, c.nome as categoriaNome,
+                   sum(case when t.valor > 0 then t.valor else 0 end) as entradas,
+                   sum(case when t.valor < 0 then -t.valor else 0 end) as saidas
+            from Transacao t join t.categoria c
+            where t.usuarioId = :usuarioId and t.data >= :inicio and t.data < :fim
+            group by c.id, c.nome
+            order by saidas desc, c.id asc
+            """)
+    List<TotaisPorCategoria> somarPorCategoriaNoPeriodo(Long usuarioId, LocalDate inicio, LocalDate fim);
+
+    interface TotaisPorCategoria {
+        Long getCategoriaId();
+
+        String getCategoriaNome();
+
+        BigDecimal getEntradas();
+
+        BigDecimal getSaidas();
+    }
 
     @Query(value = """
             SELECT codigo_transacao FROM transacoes

@@ -2,6 +2,7 @@ package br.com.financas.backend.transacao;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -42,6 +43,28 @@ public class TransacaoService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ResumoMensalTransacoesResponse resumirMes(Long usuarioId, String competencia) {
+        var hoje = DataSaldo.hoje();
+        var mes = competencia == null ? YearMonth.from(hoje) : YearMonth.parse(competencia);
+        var totais = repository.somarPorCategoriaNoPeriodo(usuarioId, mes.atDay(1), mes.plusMonths(1).atDay(1));
+        var entradas = totais.stream().map(TransacaoRepository.TotaisPorCategoria::getEntradas)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        var saidas = totais.stream().map(TransacaoRepository.TotaisPorCategoria::getSaidas)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        var gastos = totais.stream().filter(total -> total.getSaidas().signum() > 0).limit(5)
+                .map(total -> new ResumoMensalTransacoesResponse.GastoCategoria(total.getCategoriaId(),
+                        total.getCategoriaNome(), decimal(total.getSaidas())))
+                .toList();
+        var saldo = new ResumoMensalTransacoesResponse.SaldoAtual(hoje, decimal(saldos.calcular(usuarioId, hoje)));
+        return new ResumoMensalTransacoesResponse(mes.toString(), saldo, decimal(entradas), decimal(saidas),
+                decimal(entradas.subtract(saidas)), gastos);
+    }
+
+    private static String decimal(BigDecimal valor) {
+        return valor.setScale(2).toPlainString();
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PaginaTransacoesResponse listar(Long usuarioId, ConsultaTransacoes consulta) {
         var direcao = consulta.direcao();
         var ordem = switch (consulta.ordenarPor()) {
@@ -61,7 +84,7 @@ public class TransacaoService {
             return null;
         }
         var valor = saldos.calcular(usuarioId, dataSaldo.data());
-        return new PaginaTransacoesResponse.Saldo(dataSaldo.data(), valor.setScale(2).toPlainString(), dataSaldo.atual());
+        return new PaginaTransacoesResponse.Saldo(dataSaldo.data(), decimal(valor), dataSaldo.atual());
     }
 
     public TransacaoResponse buscar(Long usuarioId, Long id) {

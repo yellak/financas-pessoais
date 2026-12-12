@@ -1,0 +1,230 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" type="device" pages="1" compressed="false">
+  <diagram id="dashboard-proposta" name="Dashboard · Proposta">
+    <mxGraphModel grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="812" background="#f0f7fd" adaptiveColors="none">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" value="Dashboard" />
+        <mxCell id="cabecalho" value="" style="group;" vertex="1" parent="1" connectable="0">
+          <mxGeometry x="0" y="0" width="1200" height="76" as="geometry" />
+        </mxCell>
+        <mxCell id="cabecalho-fundo" value="" style="rectangle;fillColor=#ffffff;strokeColor=none;" vertex="1" parent="cabecalho" connectable="0">
+          <mxGeometry x="0" y="0" width="1200" height="76" as="geometry" />
+        </mxCell>
+        <mxCell id="cabecalho-borda" value="" style="rectangle;fillColor=#d4e5f2;strokeColor=none;" vertex="1" parent="cabecalho" connectable="0">
+          <mxGeometry x="0" y="75" width="1200" height="1" as="geometry" />
+        </mxCell>
+        <mxCell id="marca" value="Finanças pessoais" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=19;fontColor=#243e52;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="cabecalho" connectable="0">
+          <mxGeometry x="44" y="14" width="280" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="slogan" value="SEU DINHEIRO, MAIS ORGANIZADO" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=11;fontColor=#39698c;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="cabecalho" connectable="0">
+          <mxGeometry x="44" y="41" width="300" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="sair" value="Sair" style="rectangle;rounded=1;absoluteArcSize=1;arcSize=16;fillColor=#ffffff;strokeColor=#c6ddec;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=14;fontColor=#1e405b;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="cabecalho" connectable="0">
+          <mxGeometry x="1038" y="16" width="64" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="menu-fundo" value="" style="rectangle;fillColor=#ffffff;strokeColor=#c6ddec;rounded=1;absoluteArcSize=1;arcSize=16;" vertex="1" parent="cabecalho" connectable="0">
+          <mxGeometry x="1112" y="16" width="44" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="menu-ponto-1" value="" style="ellipse;fillColor=#39698c;strokeColor=none;" vertex="1" parent="cabecalho" connectable="0">
+          <mxGeometry x="1132" y="27" width="4" height="4" as="geometry" />
+        </mxCell>
+        <mxCell id="menu-ponto-2" value="" style="ellipse;fillColor=#39698c;strokeColor=none;" vertex="1" parent="cabecalho" connectable="0">
+          <mxGeometry x="1132" y="36" width="4" height="4" as="geometry" />
+        </mxCell>
+        <mxCell id="menu-ponto-3" value="" style="ellipse;fillColor=#39698c;strokeColor=none;" vertex="1" parent="cabecalho" connectable="0">
+          <mxGeometry x="1132" y="45" width="4" height="4" as="geometry" />
+        </mxCell>
+        <mxCell id="titulo" value="Dashboard" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=36;fontColor=#243e52;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry x="44" y="111" width="560" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="acao-importar-ofx" value="Importar OFX" style="rectangle;rounded=1;absoluteArcSize=1;arcSize=16;fillColor=#ffffff;strokeColor=#c6ddec;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=14;fontColor=#1e405b;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry x="824" y="113" width="148" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="acao-nova-transacao" value="+  Nova transação" style="rectangle;rounded=1;absoluteArcSize=1;arcSize=16;fillColor=#b3d9f2;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=14;fontColor=#1e405b;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry x="984" y="113" width="172" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="resumo-titulo" value="Resumo financeiro" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=21;fontColor=#243e52;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="1" connectable="0">
+          <mxGeometry x="44" y="191" width="470" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="seletor-mes" value="" style="group;" vertex="1" parent="1" connectable="0">
+          <mxGeometry x="944" y="186" width="212" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="seletor-fundo" value="" style="rectangle;fillColor=#ffffff;strokeColor=#c6ddec;rounded=1;absoluteArcSize=1;arcSize=16;" vertex="1" parent="seletor-mes" connectable="0">
+          <mxGeometry x="0" y="0" width="212" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="mes-selecionado" value="Dezembro de 2026" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=14;fontColor=#1e405b;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="seletor-mes" connectable="0">
+          <mxGeometry x="15" y="6" width="151" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="seletor-seta" value="" style="triangle;direction=south;fillColor=#2b638b;strokeColor=none;" vertex="1" parent="seletor-mes" connectable="0">
+          <mxGeometry x="184" y="18" width="10" height="6" as="geometry" />
+        </mxCell>
+        <mxCell id="saldo-atual" value="" style="group;" vertex="1" parent="1" connectable="0">
+          <mxGeometry x="44" y="244" width="266" height="119" as="geometry" />
+        </mxCell>
+        <mxCell id="saldo-atual-fundo" value="" style="rectangle;fillColor=#e3f1fb;strokeColor=#d4e5f2;rounded=1;absoluteArcSize=1;arcSize=24;" vertex="1" parent="saldo-atual" connectable="0">
+          <mxGeometry x="0" y="0" width="266" height="119" as="geometry" />
+        </mxCell>
+        <mxCell id="saldo-atual-rotulo" value="Saldo atual" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=14;fontColor=#243e52;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="saldo-atual" connectable="0">
+          <mxGeometry x="19" y="15" width="228" height="23" as="geometry" />
+        </mxCell>
+        <mxCell id="saldo-atual-valor" value="R$ 3.280,00" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=29;fontColor=#243e52;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="saldo-atual" connectable="0">
+          <mxGeometry x="19" y="41" width="228" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="saldo-atual-detalhe" value="Em 10/12/2026" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=12;fontColor=#50697d;fontStyle=0;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="saldo-atual" connectable="0">
+          <mxGeometry x="19" y="83" width="228" height="19" as="geometry" />
+        </mxCell>
+        <mxCell id="entradas" value="" style="group;" vertex="1" parent="1" connectable="0">
+          <mxGeometry x="326" y="244" width="266" height="119" as="geometry" />
+        </mxCell>
+        <mxCell id="entradas-fundo" value="" style="rectangle;fillColor=#ffffff;strokeColor=#d4e5f2;rounded=1;absoluteArcSize=1;arcSize=24;" vertex="1" parent="entradas" connectable="0">
+          <mxGeometry x="0" y="0" width="266" height="119" as="geometry" />
+        </mxCell>
+        <mxCell id="entradas-rotulo" value="Entradas do mês" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=14;fontColor=#243e52;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="entradas" connectable="0">
+          <mxGeometry x="19" y="15" width="228" height="23" as="geometry" />
+        </mxCell>
+        <mxCell id="entradas-valor" value="R$ 5.500,00" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=29;fontColor=#245c48;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="entradas" connectable="0">
+          <mxGeometry x="19" y="41" width="228" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="saidas" value="" style="group;" vertex="1" parent="1" connectable="0">
+          <mxGeometry x="608" y="244" width="266" height="119" as="geometry" />
+        </mxCell>
+        <mxCell id="saidas-fundo" value="" style="rectangle;fillColor=#ffffff;strokeColor=#d4e5f2;rounded=1;absoluteArcSize=1;arcSize=24;" vertex="1" parent="saidas" connectable="0">
+          <mxGeometry x="0" y="0" width="266" height="119" as="geometry" />
+        </mxCell>
+        <mxCell id="saidas-rotulo" value="Saídas do mês" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=14;fontColor=#243e52;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="saidas" connectable="0">
+          <mxGeometry x="19" y="15" width="228" height="23" as="geometry" />
+        </mxCell>
+        <mxCell id="saidas-valor" value="R$ 2.740,00" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=29;fontColor=#a3312f;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="saidas" connectable="0">
+          <mxGeometry x="19" y="41" width="228" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="resultado" value="" style="group;" vertex="1" parent="1" connectable="0">
+          <mxGeometry x="890" y="244" width="266" height="119" as="geometry" />
+        </mxCell>
+        <mxCell id="resultado-fundo" value="" style="rectangle;fillColor=#ffffff;strokeColor=#d4e5f2;rounded=1;absoluteArcSize=1;arcSize=24;" vertex="1" parent="resultado" connectable="0">
+          <mxGeometry x="0" y="0" width="266" height="119" as="geometry" />
+        </mxCell>
+        <mxCell id="resultado-rotulo" value="Resultado do mês" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=14;fontColor=#243e52;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="resultado" connectable="0">
+          <mxGeometry x="19" y="15" width="228" height="23" as="geometry" />
+        </mxCell>
+        <mxCell id="resultado-valor" value="+R$ 2.760,00" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=29;fontColor=#245c48;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="resultado" connectable="0">
+          <mxGeometry x="19" y="41" width="228" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="resultado-detalhe" value="Entradas menos saídas" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=12;fontColor=#50697d;fontStyle=0;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="resultado" connectable="0">
+          <mxGeometry x="19" y="83" width="228" height="19" as="geometry" />
+        </mxCell>
+        <mxCell id="gastos-categorias" value="" style="group;" vertex="1" parent="1" connectable="0">
+          <mxGeometry x="44" y="388" width="591" height="376" as="geometry" />
+        </mxCell>
+        <mxCell id="gastos-categorias-fundo" value="" style="rectangle;fillColor=#ffffff;strokeColor=#d4e5f2;rounded=1;absoluteArcSize=1;arcSize=24;" vertex="1" parent="gastos-categorias" connectable="0">
+          <mxGeometry x="0" y="0" width="591" height="376" as="geometry" />
+        </mxCell>
+        <mxCell id="gastos-categorias-titulo" value="Gastos por categoria" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=21;fontColor=#243e52;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="gastos-categorias" connectable="0">
+          <mxGeometry x="24" y="19" width="543" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="gastos-categorias-descricao" value="Despesas registradas em dezembro" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=13;fontColor=#50697d;fontStyle=0;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="gastos-categorias" connectable="0">
+          <mxGeometry x="24" y="53" width="543" height="21" as="geometry" />
+        </mxCell>
+        <mxCell id="gastos-categorias-divisor-topo" value="" style="rectangle;fillColor=#e7f0f8;strokeColor=none;" vertex="1" parent="gastos-categorias" connectable="0">
+          <mxGeometry x="0" y="89" width="591" height="1" as="geometry" />
+        </mxCell>
+        <mxCell id="gasto-moradia-rotulo" value="Moradia" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=15;fontColor=#243e52;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="gastos-categorias" connectable="0">
+          <mxGeometry x="24" y="103" width="300" height="23" as="geometry" />
+        </mxCell>
+        <mxCell id="gasto-moradia-valor" value="R$ 1.200,00" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=17;fontColor=#243e52;fontStyle=1;align=right;verticalAlign=middle;spacing=0;" vertex="1" parent="gastos-categorias" connectable="0">
+          <mxGeometry x="361" y="103" width="206" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="gasto-moradia-barra" value="" style="rectangle;fillColor=#2b638b;strokeColor=none;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="gastos-categorias" connectable="0">
+          <mxGeometry x="24" y="132" width="543" height="9" as="geometry" />
+        </mxCell>
+        <mxCell id="gasto-mercado-rotulo" value="Mercado" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=15;fontColor=#243e52;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="gastos-categorias" connectable="0">
+          <mxGeometry x="24" y="155" width="300" height="23" as="geometry" />
+        </mxCell>
+        <mxCell id="gasto-mercado-valor" value="R$ 580,00" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=17;fontColor=#243e52;fontStyle=1;align=right;verticalAlign=middle;spacing=0;" vertex="1" parent="gastos-categorias" connectable="0">
+          <mxGeometry x="361" y="155" width="206" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="gasto-mercado-barra" value="" style="rectangle;fillColor=#2b638b;strokeColor=none;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="gastos-categorias" connectable="0">
+          <mxGeometry x="24" y="184" width="262" height="9" as="geometry" />
+        </mxCell>
+        <mxCell id="gasto-transporte-rotulo" value="Transporte" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=15;fontColor=#243e52;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="gastos-categorias" connectable="0">
+          <mxGeometry x="24" y="207" width="300" height="23" as="geometry" />
+        </mxCell>
+        <mxCell id="gasto-transporte-valor" value="R$ 430,00" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=17;fontColor=#243e52;fontStyle=1;align=right;verticalAlign=middle;spacing=0;" vertex="1" parent="gastos-categorias" connectable="0">
+          <mxGeometry x="361" y="207" width="206" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="gasto-transporte-barra" value="" style="rectangle;fillColor=#2b638b;strokeColor=none;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="gastos-categorias" connectable="0">
+          <mxGeometry x="24" y="236" width="195" height="9" as="geometry" />
+        </mxCell>
+        <mxCell id="gasto-comida-bebida-rotulo" value="Comida &amp; Bebida" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=15;fontColor=#243e52;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="gastos-categorias" connectable="0">
+          <mxGeometry x="24" y="259" width="300" height="23" as="geometry" />
+        </mxCell>
+        <mxCell id="gasto-comida-bebida-valor" value="R$ 320,00" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=17;fontColor=#243e52;fontStyle=1;align=right;verticalAlign=middle;spacing=0;" vertex="1" parent="gastos-categorias" connectable="0">
+          <mxGeometry x="361" y="259" width="206" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="gasto-comida-bebida-barra" value="" style="rectangle;fillColor=#2b638b;strokeColor=none;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="gastos-categorias" connectable="0">
+          <mxGeometry x="24" y="288" width="145" height="9" as="geometry" />
+        </mxCell>
+        <mxCell id="gasto-saude-rotulo" value="Saúde" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=15;fontColor=#243e52;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="gastos-categorias" connectable="0">
+          <mxGeometry x="24" y="311" width="300" height="23" as="geometry" />
+        </mxCell>
+        <mxCell id="gasto-saude-valor" value="R$ 210,00" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=17;fontColor=#243e52;fontStyle=1;align=right;verticalAlign=middle;spacing=0;" vertex="1" parent="gastos-categorias" connectable="0">
+          <mxGeometry x="361" y="311" width="206" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="gasto-saude-barra" value="" style="rectangle;fillColor=#2b638b;strokeColor=none;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="gastos-categorias" connectable="0">
+          <mxGeometry x="24" y="340" width="95" height="9" as="geometry" />
+        </mxCell>
+        <mxCell id="reservado" value="" style="group;" vertex="1" parent="1" connectable="0">
+          <mxGeometry x="655" y="388" width="501" height="376" as="geometry" />
+        </mxCell>
+        <mxCell id="reservado-fundo" value="" style="rectangle;fillColor=#ffffff;strokeColor=#d4e5f2;rounded=1;absoluteArcSize=1;arcSize=24;" vertex="1" parent="reservado" connectable="0">
+          <mxGeometry x="0" y="0" width="501" height="376" as="geometry" />
+        </mxCell>
+        <mxCell id="reservado-titulo" value="Capital Reservado" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=21;fontColor=#243e52;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="reservado" connectable="0">
+          <mxGeometry x="24" y="19" width="453" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="reservado-total-rotulo" value="Total reservado" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=13;fontColor=#50697d;fontStyle=0;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="reservado" connectable="0">
+          <mxGeometry x="24" y="53" width="240" height="21" as="geometry" />
+        </mxCell>
+        <mxCell id="reservado-total-valor" value="R$ 6.000,00" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=30;fontColor=#243e52;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="reservado" connectable="0">
+          <mxGeometry x="24" y="77" width="453" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="reservado-divisor-topo" value="" style="rectangle;fillColor=#e7f0f8;strokeColor=none;" vertex="1" parent="reservado" connectable="0">
+          <mxGeometry x="0" y="131" width="501" height="1" as="geometry" />
+        </mxCell>
+        <mxCell id="proposito-emergencia-nome" value="Reserva de emergência" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=14;fontColor=#243e52;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="reservado" connectable="0">
+          <mxGeometry x="24" y="152" width="188" height="23" as="geometry" />
+        </mxCell>
+        <mxCell id="proposito-emergencia-valor" value="R$ 4.800,00 de R$ 8.000,00" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=13;fontColor=#50697d;fontStyle=0;align=right;verticalAlign=middle;spacing=0;" vertex="1" parent="reservado" connectable="0">
+          <mxGeometry x="226" y="152" width="251" height="23" as="geometry" />
+        </mxCell>
+        <mxCell id="proposito-emergencia-trilho" value="" style="rectangle;fillColor=#e3f1fb;strokeColor=none;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="reservado" connectable="0">
+          <mxGeometry x="24" y="182" width="453" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="proposito-emergencia-preenchimento" value="" style="rectangle;fillColor=#245c48;strokeColor=none;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="reservado" connectable="0">
+          <mxGeometry x="24" y="182" width="272" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="proposito-viagem-nome" value="Viagem" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=14;fontColor=#243e52;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="reservado" connectable="0">
+          <mxGeometry x="24" y="210" width="188" height="23" as="geometry" />
+        </mxCell>
+        <mxCell id="proposito-viagem-valor" value="R$ 1.200,00 de R$ 3.000,00" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=13;fontColor=#50697d;fontStyle=0;align=right;verticalAlign=middle;spacing=0;" vertex="1" parent="reservado" connectable="0">
+          <mxGeometry x="226" y="210" width="251" height="23" as="geometry" />
+        </mxCell>
+        <mxCell id="proposito-viagem-trilho" value="" style="rectangle;fillColor=#e3f1fb;strokeColor=none;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="reservado" connectable="0">
+          <mxGeometry x="24" y="240" width="453" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="proposito-viagem-preenchimento" value="" style="rectangle;fillColor=#245c48;strokeColor=none;rounded=1;absoluteArcSize=1;arcSize=8;" vertex="1" parent="reservado" connectable="0">
+          <mxGeometry x="24" y="240" width="181" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="reservas-pendentes-fundo" value="" style="rectangle;fillColor=#e3f1fb;strokeColor=none;rounded=1;absoluteArcSize=1;arcSize=16;" vertex="1" parent="reservado" connectable="0">
+          <mxGeometry x="24" y="282" width="453" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="reservas-pendentes-rotulo" value="Reservas pendentes" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=15;fontColor=#243e52;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="reservado" connectable="0">
+          <mxGeometry x="40" y="301" width="211" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="reservas-pendentes-qtd" value="2 lançamentos" style="text;fillColor=none;strokeColor=none;html=0;whiteSpace=wrap;fontFamily=Inter,Arial,sans-serif;fontSize=15;fontColor=#2b638b;fontStyle=1;align=right;verticalAlign=middle;spacing=0;" vertex="1" parent="reservado" connectable="0">
+          <mxGeometry x="273" y="301" width="188" height="28" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

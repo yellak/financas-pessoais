@@ -4,6 +4,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '../App.vue'
 import CapitalReservadoView from '../views/CapitalReservadoView.vue'
 import CategoriasView from '../views/CategoriasView.vue'
+import DashboardView from '../views/DashboardView.vue'
 import DistribuicaoValorView from '../views/DistribuicaoValorView.vue'
 import GruposOrcamentariosView from '../views/GruposOrcamentariosView.vue'
 import OrcamentosMensaisView from '../views/OrcamentosMensaisView.vue'
@@ -18,6 +19,18 @@ async function montar(caminho = '/') {
   vi.stubGlobal(
     'fetch',
     vi.fn((rota: string) => {
+      if (rota.startsWith('/api/transacoes/resumo-mensal?')) {
+        return Promise.resolve(
+          Response.json({
+            competencia: new URLSearchParams(rota.split('?')[1]).get('competencia'),
+            saldoAtual: { data: '2026-12-10', valor: '35.00' },
+            entradas: '25.00',
+            saidas: '25.50',
+            resultado: '-0.50',
+            gastosPorCategoria: [{ id: 1, nome: 'Mercado', valor: '25.50' }],
+          }),
+        )
+      }
       if (rota === '/api/distribuicao-valor') {
         return Promise.resolve(
           Response.json({
@@ -65,9 +78,10 @@ async function montar(caminho = '/') {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/', redirect: '/transacoes' },
+      { path: '/', redirect: '/dashboard' },
+      { path: '/dashboard', name: 'dashboard', component: DashboardView },
       { path: '/categorias', component: CategoriasView },
-      { path: '/transacoes', component: TransacoesView },
+      { path: '/transacoes', name: 'transacoes', component: TransacoesView },
       { path: '/previsoes-gastos', component: PrevisoesGastosView },
       { path: '/distribuicao-valor', name: 'distribuicao-valor', component: DistribuicaoValorView },
       { path: '/orcamentos-mensais', name: 'orcamentos-mensais', component: OrcamentosMensaisView },
@@ -106,7 +120,7 @@ describe('App', () => {
   it('abre categorias a partir da página inicial', async () => {
     const pagina = await montar()
 
-    expect(pagina.get('h1').text()).toBe('Transações')
+    expect(pagina.get('h1').text()).toBe('Dashboard')
     expect(pagina.get('.brand + .brand-tagline').text()).toBe('SEU DINHEIRO, MAIS ORGANIZADO')
     expect(pagina.find('nav').exists()).toBe(false)
     const botao = pagina.get('[aria-label="Menu principal"]')
@@ -115,9 +129,9 @@ describe('App', () => {
     await botao.trigger('click')
     expect(botao.attributes('aria-expanded')).toBe('true')
     expect(pagina.get('nav').attributes('id')).toBe(botao.attributes('aria-controls'))
-    expect(pagina.get('nav a').attributes('href')).toBe('/categorias')
-    expect(pagina.get('nav a').text()).toBe('Categorias')
-    await pagina.get('nav a').trigger('click')
+    const categorias = pagina.get('nav a[href="/categorias"]')
+    expect(categorias.text()).toBe('Categorias')
+    await categorias.trigger('click')
     await flushPromises()
 
     expect(pagina.find('nav').exists()).toBe(false)
@@ -126,13 +140,31 @@ describe('App', () => {
     expect(pagina.text().match(/SEU DINHEIRO, MAIS ORGANIZADO/g)).toHaveLength(1)
   })
 
-  it('volta para a tela inicial de transações pelo nome do aplicativo', async () => {
+  it('volta para o dashboard pelo nome do aplicativo', async () => {
     const pagina = await montar('/categorias')
     await pagina.get('a.brand').trigger('click')
     await flushPromises()
 
-    expect(pagina.get('h1').text()).toBe('Transações')
-    expect(pagina.text()).toContain('Nenhuma transação cadastrada')
+    expect(pagina.get('h1').text()).toBe('Dashboard')
+    expect(pagina.text()).toContain('Resumo financeiro')
+  })
+
+  it('atualiza as métricas mensais ao mudar o mês e mostra o saldo de hoje', async () => {
+    const pagina = await montar()
+    const buscar = vi.mocked(fetch)
+    const mes = pagina.get('input[type="month"]')
+
+    await mes.setValue('2026-11')
+    await flushPromises()
+
+    expect(buscar).toHaveBeenCalledWith(
+      '/api/transacoes/resumo-mensal?competencia=2026-11',
+      expect.anything(),
+    )
+    expect(pagina.get('.saldo').text()).toContain('10/12/2026')
+    expect(pagina.get('.metrica:last-child .negativo').text()).toBe('-R$\u00a00,50')
+    expect(pagina.get('.lista-barras').text()).toContain('Mercado')
+    expect(buscar.mock.calls.filter(([rota]) => rota === '/api/capital-reservado')).toHaveLength(1)
   })
 
   it('permite fechar o menu pelo próprio botão', async () => {
@@ -172,13 +204,13 @@ describe('App', () => {
   it('fecha quando o teclado leva o foco para fora do menu', async () => {
     const pagina = await montar()
     await pagina.get('[aria-label="Menu principal"]').trigger('click')
-    const atualizar = pagina.get('.panel .panel-heading button')
+    const importar = pagina.get('.acoes-dashboard button')
 
-    ;(atualizar.element as HTMLButtonElement).focus()
+    ;(importar.element as HTMLButtonElement).focus()
     await flushPromises()
 
     expect(pagina.find('nav').exists()).toBe(false)
-    expect(atualizar.element).toBe(document.activeElement)
+    expect(importar.element).toBe(document.activeElement)
   })
 
   it('lista as telas antes da opção Tema e expande as escolhas', async () => {
@@ -187,6 +219,7 @@ describe('App', () => {
 
     const opcoes = pagina.findAll('nav > ul > li').map((item) => item.get('a, button').text())
     expect(opcoes).toEqual([
+      'Dashboard',
       'Categorias',
       'Transações',
       'Previsão de Gastos',
@@ -290,7 +323,7 @@ describe('App', () => {
         false,
       )
       expect(pagina.find('nav').exists()).toBe(true)
-      expect(pagina.get('h1').text()).toBe('Transações')
+      expect(pagina.get('h1').text()).toBe('Dashboard')
 
       await pagina.get(opcaoTema).trigger('keydown', { key: 'Escape' })
       await menu.trigger('click')

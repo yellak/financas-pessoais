@@ -92,9 +92,11 @@ npm ci
 npm run dev
 ```
 
-Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`. A página inicial abre `/transacoes` quando há uma sessão válida e redireciona para `/login` quando é preciso entrar. Na tela de acesso, use **Criar conta** para cadastrar e-mail e senha. Depois do cadastro, digite a senha para entrar. Use **Sair** no cabeçalho para encerrar a sessão. O proxy de desenvolvimento encaminha `/api` para `http://localhost:8080`.
+Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`. A página inicial abre `/dashboard` quando há uma sessão válida e redireciona para `/login` quando é preciso entrar. Na tela de acesso, use **Criar conta** para cadastrar e-mail e senha. Depois do cadastro, digite a senha para entrar. Use **Sair** no cabeçalho para encerrar a sessão. O proxy de desenvolvimento encaminha `/api` para `http://localhost:8080`.
 
-A navegação fica no botão de três pontos no canto direito do cabeçalho, com “Categorias”, “Transações”, “Previsão de Gastos”, “Distribuição de valor”, “Orçamento Mensal”, “Grupo Orçamentário”, “Capital Reservado” e “Tema”. A opção “Tema” expande as escolhas Azul bebê, Azul bebê escuro, Verde e Chumbo e indica a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
+A navegação fica no botão de três pontos no canto direito do cabeçalho, com “Dashboard”, “Categorias”, “Transações”, “Previsão de Gastos”, “Distribuição de valor”, “Orçamento Mensal”, “Grupo Orçamentário”, “Capital Reservado” e “Tema”. A opção “Tema” expande as escolhas Azul bebê, Azul bebê escuro, Verde e Chumbo e indica a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
+
+No **Dashboard**, consulte o saldo de hoje, as entradas, saídas e o resultado do mês, além das cinco categorias com maior gasto. Use o seletor para consultar outro mês. O **Capital Reservado** mostra o total atual, o progresso dos propósitos com meta e a quantidade de reservas pendentes. **Nova transação** abre o formulário de cadastro no extrato e **Importar OFX** abre a seleção de arquivo para iniciar a revisão.
 
 Em **Capital Reservado**, consulte o total e os saldos por local. Use **Novo propósito** para cadastrar um objetivo, com valor estimado e saldo inicial opcionais. Para movimentar o saldo de um propósito, abra **Reservar** e crie um lançamento positivo ou negativo. Para excluir um propósito, retire o saldo positivo e processe ou remova os lançamentos pendentes.
 
@@ -327,6 +329,7 @@ curl -i -X POST http://localhost:8080/api/categorias \
 | Método | Endpoint | Resposta de sucesso |
 | --- | --- | --- |
 | GET | `/api/transacoes` | `200`, extrato paginado da própria conta |
+| GET | `/api/transacoes/resumo-mensal` | `200`, saldo atual, resumo do mês e maiores gastos por categoria |
 | GET | `/api/transacoes/saldo-atual` | `200`, saldo atual da própria conta |
 | PUT | `/api/transacoes/saldo-atual` | `200`, saldo atual ajustado |
 | GET | `/api/transacoes/{id}` | `200`, transação da própria conta |
@@ -364,6 +367,8 @@ A revisão fica na sessão e a gravação do lote é atômica. O banco identific
 O extrato retorna `itens`, `pagina`, `tamanho`, `totalElementos`, `totalPaginas` e `saldo`. Empates no campo de ordenação são resolvidos pelo ID da transação, na mesma direção.
 
 O objeto `saldo` traz `data` (data de referência), `valor` (decimal em texto, por exemplo `"125.90"`) e `atual` (indica o uso da data de hoje). O banco soma o saldo inicial a todos os lançamentos da conta até a data de referência, independentemente da página e dos filtros em outros campos. Quando as condições de data são incompatíveis, `saldo` é `null`.
+
+O resumo mensal aceita `?competencia=AAAA-MM` e usa o mês atual em São Paulo quando o parâmetro é omitido. Retorna `competencia`, `saldoAtual` com `data` e `valor`, `entradas`, `saidas`, `resultado` e até cinco itens em `gastosPorCategoria`, com `id`, `nome` e `valor`, do maior gasto para o menor. As saídas são exibidas em valores absolutos, o resultado é a diferença entre entradas e saídas do mês, e o saldo atual é calculado até hoje. Os valores monetários são textos com duas casas decimais.
 
 Para ajustar o saldo atual, envie o total desejado em `PUT /api/transacoes/saldo-atual`, com o token CSRF e um corpo como `{"valor":"-250.40"}`. O banco grava como saldo inicial a diferença entre o total informado e a soma dos lançamentos até hoje. GET e PUT devolvem `valor` em texto com duas casas decimais.
 

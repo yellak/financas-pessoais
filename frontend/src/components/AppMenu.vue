@@ -89,6 +89,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', fecharAoClicar
     >
       <ul>
         <li>
+          <RouterLink to="/dashboard" class="app-menu-link" @click="fechar(true)">
+            {{ t('dashboard.titulo') }}
+          </RouterLink>
+        </li>
+        <li>
           <RouterLink to="/categorias" class="app-menu-link" @click="fechar(true)">
             {{ t('categorias.titulo') }}
           </RouterLink>

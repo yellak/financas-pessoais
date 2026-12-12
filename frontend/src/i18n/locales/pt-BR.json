@@ -66,6 +66,28 @@
       "tentativaExpirada": "A tentativa expirou. Tente novamente."
     }
   },
+  "dashboard": {
+    "titulo": "Dashboard",
+    "tituloPagina": "Dashboard · Finanças pessoais",
+    "importarOfx": "Importar OFX",
+    "resumoFinanceiro": "Resumo financeiro",
+    "mesReferencia": "Mês de referência",
+    "formatoMes": "AAAA-MM",
+    "mesInvalido": "Informe um mês válido no formato AAAA-MM.",
+    "saldoEm": "Em {data}",
+    "entradasMes": "Entradas do mês",
+    "saidasMes": "Saídas do mês",
+    "resultadoMes": "Resultado do mês",
+    "calculoResultado": "Entradas menos saídas",
+    "gastosPorCategoria": "Gastos por categoria",
+    "maioresGastos": "Maiores gastos • {mes}",
+    "semGastos": "Nenhuma despesa registrada neste mês.",
+    "semMetas": "Nenhum propósito com meta definida.",
+    "progressoMeta": "{reservado} de {meta}",
+    "lancamentosPendentes": "Nenhum lançamento | 1 lançamento | {count} lançamentos",
+    "carregando": "Carregando resumo financeiro…",
+    "tentarNovamente": "Tentar novamente"
+  },
   "categorias": {
     "titulo": "Categorias",
     "tituloPagina": "Categorias · Finanças pessoais",
