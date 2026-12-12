@@ -114,7 +114,7 @@ Em **Grupo Orçamentário**, escolha **Novo grupo**, informe o nome e marque as 
 
 A interface lista as categorias e abre janelas modais para cadastrar, editar ou visualizar os detalhes. Os formulários permitem ativar/desativar categorias e exibem os erros dentro da janela; ao salvar com sucesso, a janela fecha e a lista é atualizada. As janelas podem ser fechadas pelo botão de fechar, por Cancelar ou pela tecla Esc, e ficam bloqueadas durante o salvamento. A exclusão continua exigindo confirmação na lista. Há estados de lista vazia, carregamento, sucesso, erros de validação e falhas de conexão.
 
-Em `/transacoes`, o extrato paginado mostra os lançamentos mais recentes primeiro. Use **Nova transação** para cadastrar e as ações de cada linha para visualizar, editar ou excluir. No formulário, digite o valor e use o botão de sinal para alternar entre despesa (`-` em vermelho) e receita (`+` em verde). Novas transações começam como despesas.
+Em `/transacoes`, o extrato paginado agrupa os lançamentos por dia em cada página, do mais recente para o mais antigo. Use **Nova transação** para cadastrar e as ações de cada linha para visualizar, editar ou excluir. No formulário, digite o valor e use o botão de sinal para alternar entre despesa (`-` em vermelho) e receita (`+` em verde). Novas transações começam como despesas.
 
 Use **Importar** para anexar um extrato bancário ou de cartão em reais. O aplicativo aceita OFX 1.x e 2.x de até 1 MB e 5.000 lançamentos. Em **Transações a inserir**, complete a categoria de cada lançamento e revise a data, a descrição e o valor. **Finalizar** grava o lote e atualiza o extrato. Ao escolher **Voltar para Transações**, confirme o descarte para apagar a revisão.
 
