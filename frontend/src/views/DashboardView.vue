@@ -37,14 +37,22 @@ const formatoResultado = computed(
 const formatoData = computed(() => new Intl.DateTimeFormat(locale.value, { timeZone: 'UTC' }))
 const rotuloMes = computed(() => formatarCompetencia(competencia.value, locale.value))
 const maiorGasto = computed(() => resumo.value?.gastosPorCategoria[0]?.valor ?? '0.00')
-const metas = computed(
-  () =>
-    capital.value?.propositos.flatMap((proposito) => {
+const metas = computed(() =>
+  (capital.value?.propositos ?? [])
+    .flatMap((proposito) => {
       const { valorEstimado } = proposito
-      return valorEstimado !== null && Number(valorEstimado) > 0
-        ? [{ ...proposito, valorEstimado }]
-        : []
-    }) ?? [],
+      if (valorEstimado === null) return []
+
+      const metaEmCentavos = BigInt(valorEstimado.replace('.', ''))
+      if (metaEmCentavos <= 0n) return []
+
+      const saldoEmCentavos = BigInt(proposito.valorReservado.replace('.', ''))
+      return [{ ...proposito, valorEstimado, metaEmCentavos, saldoEmCentavos }]
+    })
+    // O produto cruzado compara os percentuais antes do arredondamento.
+    .sort((a, b) =>
+      Number(b.saldoEmCentavos * a.metaEmCentavos - a.saldoEmCentavos * b.metaEmCentavos),
+    ),
 )
 
 function reais(valor: string) {

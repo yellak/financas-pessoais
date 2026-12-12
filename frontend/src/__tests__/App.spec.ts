@@ -12,10 +12,11 @@ import PrevisoesGastosView from '../views/PrevisoesGastosView.vue'
 import TransacoesView from '../views/TransacoesView.vue'
 import { inicializarTema } from '../theme'
 import { i18n } from '@/i18n'
+import type { PropositoReserva } from '../services/capitalReservado'
 
 let wrapper: VueWrapper | undefined
 
-async function montar(caminho = '/') {
+async function montar(caminho = '/', propositos: PropositoReserva[] = []) {
   vi.stubGlobal(
     'fetch',
     vi.fn((rota: string) => {
@@ -56,7 +57,7 @@ async function montar(caminho = '/') {
                 }
               : rota === '/api/capital-reservado'
                 ? {
-                    propositos: [],
+                    propositos,
                     reservasPendentes: [],
                     resumo: {
                       propositos: {
@@ -165,6 +166,26 @@ describe('App', () => {
     expect(pagina.get('.metrica:last-child .negativo').text()).toBe('-R$\u00a00,50')
     expect(pagina.get('.lista-barras').text()).toContain('Mercado')
     expect(buscar.mock.calls.filter(([rota]) => rota === '/api/capital-reservado')).toHaveLength(1)
+  })
+
+  it('ordena o capital reservado do maior para o menor percentual de preenchimento', async () => {
+    const localReserva = 'RENDA_FIXA'
+    const pagina = await montar('/', [
+      { id: 1, nome: 'Viagem', valorReservado: '500.00', valorEstimado: '1000.00', localReserva },
+      { id: 2, nome: 'Curso', valorReservado: '240.00', valorEstimado: '200.00', localReserva },
+      { id: 3, nome: 'Reserva', valorReservado: '130.00', valorEstimado: '100.00', localReserva },
+      { id: 4, nome: 'Saúde', valorReservado: '-10.00', valorEstimado: '100.00', localReserva },
+      { id: 5, nome: 'Sem meta', valorReservado: '500.00', valorEstimado: null, localReserva },
+      { id: 6, nome: 'Meta zero', valorReservado: '500.00', valorEstimado: '0.00', localReserva },
+    ])
+
+    const reservado = pagina.get('[aria-labelledby="titulo-reservado"]')
+    expect(reservado.findAll('.lista-barras li strong').map((item) => item.text())).toEqual([
+      'Reserva',
+      'Curso',
+      'Viagem',
+      'Saúde',
+    ])
   })
 
   it('permite fechar o menu pelo próprio botão', async () => {
