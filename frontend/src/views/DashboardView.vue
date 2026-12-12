@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
 import ImportarOfx from '../components/ImportarOfx.vue'
+import OrcamentoDashboard from '../components/OrcamentoDashboard.vue'
 import { competenciaAtual, formatarCompetencia } from '../orcamento'
 import { capitalReservadoApi, type CapitalReservado } from '../services/capitalReservado'
 import { ErroApi } from '../services/http'
@@ -212,6 +213,8 @@ onMounted(carregarCapital)
         </div>
       </dl>
     </section>
+
+    <OrcamentoDashboard :competencia="competencia" />
 
     <div class="paineis-dashboard">
       <section class="panel" aria-labelledby="titulo-gastos" :aria-busy="carregandoResumo">

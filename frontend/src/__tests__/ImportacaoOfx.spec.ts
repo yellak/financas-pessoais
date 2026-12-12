@@ -37,6 +37,9 @@ beforeEach(() => {
     if (url === '/api/categorias') {
       return Response.json([{ id: 7, nome: 'Alimentação', ativa: true, descricao: null }])
     }
+    if (typeof url === 'string' && url.startsWith('/api/orcamentos-mensais/acompanhamento?')) {
+      return Response.json({ competencia: '2026-12', orcamentoId: null, itens: [] })
+    }
     if (typeof url === 'string' && url.startsWith('/api/transacoes/resumo-mensal?')) {
       return Response.json({
         competencia: '2026-12',

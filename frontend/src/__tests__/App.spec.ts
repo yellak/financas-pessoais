@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '../App.vue'
@@ -13,13 +13,30 @@ import TransacoesView from '../views/TransacoesView.vue'
 import { inicializarTema } from '../theme'
 import { i18n } from '@/i18n'
 import type { PropositoReserva } from '../services/capitalReservado'
+import type { AcompanhamentoOrcamento } from '../services/orcamentos'
 
 let wrapper: VueWrapper | undefined
 
-async function montar(caminho = '/', propositos: PropositoReserva[] = []) {
+async function montar(
+  caminho = '/',
+  propositos: PropositoReserva[] = [],
+  orcamentos: AcompanhamentoOrcamento[] = [],
+) {
   vi.stubGlobal(
     'fetch',
     vi.fn((rota: string) => {
+      if (rota.startsWith('/api/orcamentos-mensais/acompanhamento?')) {
+        const competencia = new URLSearchParams(rota.split('?')[1]).get('competencia') ?? ''
+        return Promise.resolve(
+          Response.json(
+            orcamentos.find((orcamento) => orcamento.competencia === competencia) ?? {
+              competencia,
+              orcamentoId: null,
+              itens: [],
+            },
+          ),
+        )
+      }
       if (rota.startsWith('/api/transacoes/resumo-mensal?')) {
         return Promise.resolve(
           Response.json({
@@ -102,6 +119,23 @@ async function montar(caminho = '/', propositos: PropositoReserva[] = []) {
   await flushPromises()
   return wrapper
 }
+
+beforeAll(() => {
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = true
+      },
+    },
+    close: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = false
+      },
+    },
+  })
+})
 
 beforeEach(() => {
   localStorage.clear()
@@ -186,6 +220,46 @@ describe('App', () => {
       'Viagem',
       'Saúde',
     ])
+  })
+
+  it('mostra os quatro limites mais usados do mês filtrado e abre todos no diálogo', async () => {
+    const nomes = ['Essenciais', 'Mercado', 'Moradia', 'Transporte', 'Lazer']
+    const itens: AcompanhamentoOrcamento['itens'] = nomes.map((nome, indice) => ({
+      classificacao: {
+        tipo: indice === 0 ? 'GRUPO_ORCAMENTARIO' : 'CATEGORIA',
+        id: indice + 1,
+        nome,
+      },
+      previsto: '100.00',
+      realizado: `${110 - indice * 10}.00`,
+      percentualUtilizado: `${110 - indice * 10}.00`,
+      excedido: indice === 0,
+    }))
+    const pagina = await montar('/', [], [{ competencia: '2026-11', orcamentoId: 7, itens }])
+    const mes = pagina.get('input[type="month"]')
+    await mes.setValue('2026-11')
+    await flushPromises()
+    const orcamento = pagina.get('.orcamento-dashboard')
+    expect(orcamento.findAll('.acompanhamento-lista li strong').map((item) => item.text())).toEqual(
+      nomes.slice(0, 4),
+    )
+    expect(orcamento.text()).toContain('Limite excedido')
+    expect(orcamento.text()).toContain('110,00%')
+    expect(orcamento.get('button').text()).toBe('Ver todos')
+
+    await orcamento.get('button').trigger('click')
+    const janela = orcamento.get('dialog[open]')
+    expect(janela.get('h2').text()).toBe('Orçamento de Novembro de 2026')
+    expect(janela.findAll('.acompanhamento-lista li strong').map((item) => item.text())).toEqual(
+      nomes,
+    )
+    await janela.get('[aria-label="Fechar janela"]').trigger('click')
+
+    await mes.setValue('2026-12')
+    await flushPromises()
+    expect(orcamento.text()).toContain('Nenhum orçamento cadastrado para este mês.')
+    expect(orcamento.find('.acompanhamento-lista').exists()).toBe(false)
+    expect(orcamento.find('dialog').exists()).toBe(false)
   })
 
   it('permite fechar o menu pelo próprio botão', async () => {

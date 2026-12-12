@@ -41,6 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class OrcamentoMensalIntegrationTest {
 
     private static final String LISTA = "/api/orcamentos-mensais";
+    private static final String ACOMPANHAMENTO = LISTA + "/acompanhamento";
     private static final String ORCAMENTO = LISTA + "/{orcamentoId}";
     private static final String ENTRADAS = ORCAMENTO + "/entradas";
     private static final String DESPESAS = ORCAMENTO + "/despesas";
@@ -72,6 +73,65 @@ class OrcamentoMensalIntegrationTest {
     @BeforeEach
     void limpar() {
         jdbc.update("DELETE FROM usuarios");
+    }
+
+    @Test
+    void acompanhaLimitesSomandoPrevisoesEGastosDoMesPorCategoriaEGrupo() throws Exception {
+        var ana = entrar("ana@example.com");
+        var bia = entrar("bia@example.com");
+        long mercado = categoria(ana, "Mercado");
+        long energia = categoria(ana, "Energia");
+        long semLimite = categoria(ana, "Imprevistos");
+        long semGasto = categoria(ana, "Transporte");
+        long grupo = grupo(ana);
+        jdbc.update("""
+                INSERT INTO grupo_orcamentario_categorias (usuario_id, grupo_id, categoria_id)
+                VALUES (?, ?, ?), (?, ?, ?)
+                """, ana.id(), grupo, mercado, ana.id(), grupo, energia);
+        long id = criarOrcamento(ana, "2024-02");
+        requisitar(post(ENTRADAS, id), ana, entrada(mercado, "400.00")).andExpect(status().isCreated());
+        requisitar(post(DESPESAS, id), ana, despesa(mercado, "FIXO", "\"valorInformado\":\"100.00\""))
+                .andExpect(status().isCreated());
+        requisitar(post(DESPESAS, id), ana,
+                despesa(mercado, "LISTA_VALORES", "\"itens\":[{\"valor\":\"50.00\",\"comentario\":\"\"}]"))
+                .andExpect(status().isCreated());
+        requisitar(post(DESPESAS, id), ana, despesaDoGrupo(grupo, "PARCELA", "\"percentualInformado\":\"50\""))
+                .andExpect(status().isCreated());
+        requisitar(post(DESPESAS, id), ana, despesa(semLimite, "FIXO", "\"valorInformado\":\"0.00\""))
+                .andExpect(status().isCreated());
+        requisitar(post(DESPESAS, id), ana, despesa(semGasto, "FIXO", "\"valorInformado\":\"10.00\""))
+                .andExpect(status().isCreated());
+        lancarTransacao(ana, mercado, "2024-02-01", "-120.00");
+        lancarTransacao(ana, energia, "2024-02-29", "-100.00");
+        lancarTransacao(ana, mercado, "2024-02-29", "50.00");
+        lancarTransacao(ana, semLimite, "2024-02-29", "-10.00");
+        lancarTransacao(ana, mercado, "2024-01-31", "-500.00");
+        lancarTransacao(ana, mercado, "2024-03-01", "-500.00");
+        lancarTransacao(bia, categoria(bia, "Mercado"), "2024-02-29", "-500.00");
+
+        mvc.perform(get(ACOMPANHAMENTO).param("competencia", "2024-02")).andExpect(status().isUnauthorized());
+        requisitar(get(ACOMPANHAMENTO).param("competencia", "2024-13"), ana).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros.competencia").exists());
+        requisitar(get(ACOMPANHAMENTO).param("competencia", "2024-02"), ana).andExpect(status().isOk())
+                .andExpect(jsonPath("$.orcamentoId").value(id)).andExpect(jsonPath("$.competencia").value("2024-02"))
+                .andExpect(jsonPath("$.itens.length()").value(4))
+                .andExpect(jsonPath("$.itens[0].classificacao.nome").value("Imprevistos"))
+                .andExpect(jsonPath("$.itens[0].percentualUtilizado").value(nullValue()))
+                .andExpect(jsonPath("$.itens[0].excedido").value(true))
+                .andExpect(jsonPath("$.itens[1].classificacao.tipo").value("GRUPO_ORCAMENTARIO"))
+                .andExpect(jsonPath("$.itens[1].classificacao.nome").value("Essenciais"))
+                .andExpect(jsonPath("$.itens[1].previsto").value("200.00"))
+                .andExpect(jsonPath("$.itens[1].realizado").value("220.00"))
+                .andExpect(jsonPath("$.itens[1].percentualUtilizado").value("110.00"))
+                .andExpect(jsonPath("$.itens[2].classificacao.nome").value("Mercado"))
+                .andExpect(jsonPath("$.itens[2].previsto").value("150.00"))
+                .andExpect(jsonPath("$.itens[2].realizado").value("120.00"))
+                .andExpect(jsonPath("$.itens[2].percentualUtilizado").value("80.00"))
+                .andExpect(jsonPath("$.itens[3].realizado").value("0.00"));
+        requisitar(get(ACOMPANHAMENTO).param("competencia", "2024-02"), bia).andExpect(status().isOk())
+                .andExpect(jsonPath("$.orcamentoId").value(nullValue())).andExpect(jsonPath("$.itens").isEmpty());
+        requisitar(get(ACOMPANHAMENTO).param("competencia", "2024-03"), ana).andExpect(status().isOk())
+                .andExpect(jsonPath("$.orcamentoId").value(nullValue())).andExpect(jsonPath("$.itens").isEmpty());
     }
 
     @Test
@@ -435,8 +495,19 @@ class OrcamentoMensalIntegrationTest {
     }
 
     private long categoria(Conta conta) {
-        return jdbc.queryForObject("INSERT INTO categorias (usuario_id, nome) VALUES (?, 'Outros') RETURNING id",
-                Long.class, conta.id());
+        return categoria(conta, "Outros");
+    }
+
+    private long categoria(Conta conta, String nome) {
+        return jdbc.queryForObject("INSERT INTO categorias (usuario_id, nome) VALUES (?, ?) RETURNING id",
+                Long.class, conta.id(), nome);
+    }
+
+    private void lancarTransacao(Conta conta, long categoriaId, String data, String valor) {
+        jdbc.update("""
+                INSERT INTO transacoes (usuario_id, categoria_id, data, descricao, valor)
+                VALUES (?, ?, ?, 'Lançamento', ?)
+                """, conta.id(), categoriaId, LocalDate.parse(data), new BigDecimal(valor));
     }
 
     private long grupo(Conta conta) {

@@ -1,10 +1,13 @@
 package br.com.financas.backend.orcamento;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -14,6 +17,9 @@ import br.com.financas.backend.categoria.CategoriaRepository;
 import br.com.financas.backend.grupo.GrupoOrcamentario;
 import br.com.financas.backend.grupo.GrupoOrcamentarioNaoEncontradoException;
 import br.com.financas.backend.grupo.GrupoOrcamentarioRepository;
+import br.com.financas.backend.orcamento.AcompanhamentoOrcamentoResponse.Classificacao;
+import br.com.financas.backend.orcamento.AcompanhamentoOrcamentoResponse.Tipo;
+import br.com.financas.backend.transacao.TransacaoRepository;
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,14 +48,17 @@ public class OrcamentoMensalService {
     private final OrcamentoDespesaRepository despesas;
     private final CategoriaRepository categorias;
     private final GrupoOrcamentarioRepository grupos;
+    private final TransacaoRepository transacoes;
 
     public OrcamentoMensalService(OrcamentoMensalRepository orcamentos, OrcamentoEntradaRepository entradas,
-            OrcamentoDespesaRepository despesas, CategoriaRepository categorias, GrupoOrcamentarioRepository grupos) {
+            OrcamentoDespesaRepository despesas, CategoriaRepository categorias, GrupoOrcamentarioRepository grupos,
+            TransacaoRepository transacoes) {
         this.orcamentos = orcamentos;
         this.entradas = entradas;
         this.despesas = despesas;
         this.categorias = categorias;
         this.grupos = grupos;
+        this.transacoes = transacoes;
     }
 
     public List<OrcamentoMensalResponse.Resumo> listar(Long usuarioId, Integer ano) {
@@ -79,6 +88,72 @@ public class OrcamentoMensalService {
         var orcamento = orcamentos.findByIdAndUsuarioId(id, usuarioId)
                 .orElseThrow(() -> new OrcamentoNaoEncontradoException(ORCAMENTO, id));
         return detalhar(usuarioId, orcamento);
+    }
+
+    public AcompanhamentoOrcamentoResponse acompanhar(Long usuarioId, String competencia) {
+        var mes = YearMonth.parse(competencia);
+        var inicio = mes.atDay(1);
+        var orcamento = orcamentos.findByUsuarioIdAndCompetencia(usuarioId, inicio);
+        if (orcamento.isEmpty()) {
+            return new AcompanhamentoOrcamentoResponse(competencia, null, List.of());
+        }
+
+        var orcamentoId = orcamento.get().getId();
+        var itensPlanejados = despesas.findAllByUsuarioIdAndOrcamentoIdOrderByIdAsc(usuarioId, orcamentoId);
+        if (itensPlanejados.isEmpty()) {
+            return new AcompanhamentoOrcamentoResponse(competencia, orcamentoId, List.of());
+        }
+
+        var totalEntradas = entradas.somar(usuarioId, orcamentoId);
+        var previstos = itensPlanejados.stream().collect(Collectors.toMap(OrcamentoMensalService::classificar,
+                despesa -> despesa.calcularValor(totalEntradas), BigDecimal::add));
+        var realizadosPorCategoria = transacoes.somarPorCategoriaNoPeriodo(usuarioId, inicio, mes.plusMonths(1).atDay(1))
+                .stream().collect(Collectors.toMap(TransacaoRepository.TotaisPorCategoria::getCategoriaId,
+                        TransacaoRepository.TotaisPorCategoria::getSaidas));
+        var gruposPlanejados = previstos.keySet().stream().filter(item -> item.tipo() == Tipo.GRUPO_ORCAMENTARIO)
+                .map(Classificacao::id).toList();
+        var realizadosPorGrupo = gruposPlanejados.isEmpty() ? Map.<Long, BigDecimal>of()
+                : grupos.buscarVinculos(usuarioId, gruposPlanejados).stream().collect(Collectors.toMap(
+                        GrupoOrcamentarioRepository.VinculoCategoria::getGrupoId,
+                        vinculo -> realizadosPorCategoria.getOrDefault(vinculo.getCategoriaId(), ZERO), BigDecimal::add));
+
+        var itens = previstos.entrySet().stream().map(item -> {
+            var classificacao = item.getKey();
+            var realizados = classificacao.tipo() == Tipo.CATEGORIA ? realizadosPorCategoria : realizadosPorGrupo;
+            return new Consumo(classificacao, item.getValue(), realizados.getOrDefault(classificacao.id(), ZERO));
+        }).sorted(Consumo.ORDEM).map(Consumo::paraResposta).toList();
+        return new AcompanhamentoOrcamentoResponse(competencia, orcamentoId, itens);
+    }
+
+    private static Classificacao classificar(OrcamentoDespesa despesa) {
+        var categoria = despesa.getCategoria();
+        if (categoria != null) {
+            return new Classificacao(Tipo.CATEGORIA, categoria.getId(), categoria.getNome());
+        }
+        var grupo = despesa.getGrupoOrcamentario();
+        return new Classificacao(Tipo.GRUPO_ORCAMENTARIO, grupo.getId(), grupo.getNome());
+    }
+
+    private record Consumo(Classificacao classificacao, BigDecimal previsto, BigDecimal realizado) {
+
+        private static final Comparator<Consumo> ORDEM = Comparator.comparingInt(Consumo::prioridade)
+                // Com limites positivos, o produto cruzado ordena os percentuais sem arredondamento.
+                .thenComparing((a, b) -> b.realizado.multiply(a.previsto).compareTo(a.realizado.multiply(b.previsto)))
+                .thenComparing(consumo -> consumo.previsto.subtract(consumo.realizado))
+                .thenComparing(consumo -> consumo.classificacao.tipo())
+                .thenComparing(consumo -> consumo.classificacao.id());
+
+        private int prioridade() {
+            if (previsto.signum() > 0) return 1;
+            return realizado.signum() > 0 ? 0 : 2;
+        }
+
+        private AcompanhamentoOrcamentoResponse.Item paraResposta() {
+            var percentual = previsto.signum() == 0 ? null
+                    : realizado.movePointRight(2).divide(previsto, 2, RoundingMode.HALF_UP).toPlainString();
+            return new AcompanhamentoOrcamentoResponse.Item(classificacao, previsto.toPlainString(),
+                    realizado.setScale(2).toPlainString(), percentual, realizado.compareTo(previsto) > 0);
+        }
     }
 
     @Transactional

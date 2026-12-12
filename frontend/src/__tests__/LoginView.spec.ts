@@ -26,6 +26,9 @@ it('permite cadastrar, abrir o dashboard com a sessão e sair', async () => {
   const buscar = vi.fn<typeof fetch>(async (rota, opcoes) => {
     if (rota === '/api/usuarios') return Response.json(usuario, { status: 201 })
     if (rota === '/api/sessao/csrf') return Response.json(token)
+    if (typeof rota === 'string' && rota.startsWith('/api/orcamentos-mensais/acompanhamento?')) {
+      return Response.json({ competencia: '2026-12', orcamentoId: null, itens: [] })
+    }
     if (typeof rota === 'string' && rota.startsWith('/api/transacoes/resumo-mensal?')) {
       return Response.json({
         competencia: '2026-12',

@@ -86,7 +86,23 @@
     "progressoMeta": "{reservado} de {meta}",
     "lancamentosPendentes": "Nenhum lançamento | 1 lançamento | {count} lançamentos",
     "carregando": "Carregando resumo financeiro…",
-    "tentarNovamente": "Tentar novamente"
+    "tentarNovamente": "Tentar novamente",
+    "orcamento": {
+      "carregando": "Carregando orçamento do mês…",
+      "semOrcamento": "Nenhum orçamento cadastrado para este mês.",
+      "semDespesas": "Nenhuma despesa prevista neste orçamento.",
+      "verTodos": "Ver todos",
+      "tituloTodos": "Orçamento de {mes}",
+      "realizado": "Gasto",
+      "previsto": "Previsto",
+      "uso": "Uso do limite",
+      "semLimite": "Previsão zerada",
+      "excedido": "Limite excedido",
+      "tipos": {
+        "CATEGORIA": "Categoria",
+        "GRUPO_ORCAMENTARIO": "Grupo orçamentário"
+      }
+    }
   },
   "categorias": {
     "titulo": "Categorias",

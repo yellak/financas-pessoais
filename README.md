@@ -98,6 +98,8 @@ A navegação fica no botão de três pontos no canto direito do cabeçalho, com
 
 No **Dashboard**, consulte o saldo de hoje, as entradas, saídas e o resultado do mês, além das cinco categorias com maior gasto. Use o seletor para consultar outro mês. O **Capital Reservado** mostra o total atual, o progresso dos propósitos com meta e a quantidade de reservas pendentes. **Nova transação** abre o formulário de cadastro no extrato e **Importar OFX** abre a seleção de arquivo para iniciar a revisão.
 
+O **Orçamento Mensal** do Dashboard compara as despesas previstas com os gastos do extrato no mês selecionado. O painel destaca as quatro categorias ou grupos com maior uso do limite, incluindo os que já passaram dele. **Ver todos** abre a lista completa do mês.
+
 Em **Capital Reservado**, consulte o total e os saldos por local. Use **Novo propósito** para cadastrar um objetivo, com valor estimado e saldo inicial opcionais. Para movimentar o saldo de um propósito, abra **Reservar** e crie um lançamento positivo ou negativo. Para excluir um propósito, retire o saldo positivo e processe ou remova os lançamentos pendentes.
 
 Na tela **Reservar**, compare o total pendente com **Espera-se**. Use **Salvar valor esperado** para guardar o valor na conta. **Processar** pede confirmação, aplica os lançamentos aos saldos, esvazia a lista de pendências e zera **Espera-se**.
@@ -450,6 +452,7 @@ Cada conta pode cadastrar um orçamento por competência, incluindo meses futuro
 | Método | Endpoint | Resposta de sucesso |
 | --- | --- | --- |
 | GET | `/api/orcamentos-mensais` | `200`, resumos do mês mais recente ao mais antigo. Aceita `?ano=2027` |
+| GET | `/api/orcamentos-mensais/acompanhamento?competencia=AAAA-MM` | `200`, gastos e limites por categoria ou grupo para o mês |
 | POST | `/api/orcamentos-mensais` | `201`, orçamento criado e cabeçalho `Location` |
 | GET | `/api/orcamentos-mensais/{id}` | `200`, orçamento com as listas de entradas e despesas |
 | DELETE | `/api/orcamentos-mensais/{id}` | `204`, orçamento e lançamentos excluídos |
@@ -458,6 +461,8 @@ Cada conta pode cadastrar um orçamento por competência, incluindo meses futuro
 | GET, PUT, DELETE | `/api/orcamentos-mensais/{id}/entradas/{itemId}` ou `/despesas/{itemId}` | `200` para consulta ou edição, `204` para exclusão |
 
 Para criar um orçamento, envie `{"competencia":"2027-01"}`. Cada resumo inclui `id`, `competencia`, `totalEntradas`, `totalDespesas` e `saldoPrevisto`. O saldo é a diferença entre os totais, e a consulta de detalhe inclui também `entradas` e `despesas`.
+
+O acompanhamento soma as despesas planejadas da mesma classificação e usa o valor absoluto das saídas registradas no extrato do mês. Cada grupo soma as categorias vinculadas a ele. Uma mesma saída pode aparecer na comparação da sua categoria e na de um grupo que a inclui. A resposta ordena os itens pelo percentual do limite utilizado. Uma classificação com previsão zerada e gasto realizado vem primeiro e é marcada como excedida. Quando não há orçamento, a API retorna `orcamentoId` como `null` e `itens` vazio.
 
 Envie também `"importarGastosPrevistos":true` para criar o orçamento e importar os gastos previstos da conta na mesma transação. Em um orçamento já cadastrado, o endpoint de importação recebe uma requisição sem corpo e retorna `quantidadeImportada` (despesas criadas) e `orcamento`. Em ambos os casos, a API soma as previsões por categoria ou grupo orçamentário e cria uma despesa `FIXO` por total, inclusive quando já existe uma despesa com a mesma classificação. Se um total ultrapassar o limite de 17 dígitos inteiros de uma despesa, a operação inteira retorna `409` com o código `ORCAMENTO_IMPORTACAO_LIMITE_EXCEDIDO`.
 
