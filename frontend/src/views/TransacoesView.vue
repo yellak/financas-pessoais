@@ -382,7 +382,7 @@ onMounted(async () => {
       @salvo="atualizarDepoisDeSalvarSaldo"
     />
 
-    <section class="panel" aria-labelledby="titulo-extrato" :aria-busy="carregando">
+    <section class="panel painel-extrato" aria-labelledby="titulo-extrato" :aria-busy="carregando">
       <div class="panel-heading">
         <div class="section-title">
           <h2 id="titulo-extrato" ref="tituloExtrato" tabindex="-1">
@@ -405,6 +405,7 @@ onMounted(async () => {
       <FiltrosTransacoes
         :ocupado="ocupado"
         :tem-filtros-aplicados="filtrosAplicados.length > 0"
+        :categorias="categorias"
         @aplicar="aplicarFiltros"
       />
 
@@ -706,6 +707,9 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.painel-extrato {
+  overflow: visible;
+}
 .page-actions {
   display: flex;
   flex-wrap: wrap;

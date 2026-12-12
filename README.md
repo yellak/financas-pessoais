@@ -118,7 +118,7 @@ Em `/transacoes`, o extrato paginado agrupa os lançamentos por dia em cada pág
 
 Use **Importar** para anexar um extrato bancário ou de cartão em reais. O aplicativo aceita OFX 1.x e 2.x de até 1 MB e 5.000 lançamentos. Em **Transações a inserir**, complete a categoria de cada lançamento e revise a data, a descrição e o valor. **Finalizar** grava o lote e atualiza o extrato. Ao escolher **Voltar para Transações**, confirme o descarte para apagar a revisão.
 
-No extrato, use **Adicionar filtro** para montar as condições e **Aplicar filtros** para atualizar a lista. Cada condição pode ser negada individualmente. Para voltar à lista completa, remova os filtros e aplique novamente.
+No extrato, use **Adicionar filtro** para montar as condições e **Aplicar filtros** para atualizar a lista. Com **Categoria (nome)** e **Igual**, digite qualquer trecho do nome para filtrar as opções, como `ado` para encontrar **Mercado**, e escolha a categoria. A busca ignora maiúsculas e minúsculas. Cada condição pode ser negada individualmente. Para voltar à lista completa, remova os filtros e aplique novamente.
 
 **Saldo atual** soma o saldo inicial aos lançamentos da conta até hoje, no horário de São Paulo. Use **Editar saldo atual** no cartão para informar o total desejado. O aplicativo recalcula o saldo inicial e esse ajuste também entra nos saldos históricos. Quando os filtros deslocam a referência para outra data, **Saldo em** mostra o total acumulado nessa data e a edição fica desabilitada. Filtros de categoria, descrição e valor alteram as linhas do extrato.
 

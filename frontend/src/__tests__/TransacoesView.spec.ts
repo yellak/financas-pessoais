@@ -202,6 +202,62 @@ describe('Transações', () => {
     expect(pagina.findAll('.transaction-item')).toHaveLength(2)
   })
 
+  it('sugere todas as categorias em Igual, busca pelo meio do nome e aplica a opção escolhida', async () => {
+    const responderPadrao = requisitar.getMockImplementation()!
+    requisitar.mockImplementation(async (rota, opcoes) => {
+      if (rota === '/api/transacoes/busca') return respostaPagina([compra])
+      return responderPadrao(rota, opcoes)
+    })
+    const pagina = await montar()
+    const filtros = pagina.get('form.filters')
+    await filtros.get('button[type="button"]').trigger('click')
+    await filtros.get('select').setValue('CATEGORIA')
+
+    const campo = filtros.get<HTMLInputElement>('[role="combobox"]')
+    await campo.trigger('focus')
+    expect(filtros.findAll('[role="option"]').map((item) => item.text())).toEqual([
+      'Mercado',
+      'Trabalho',
+    ])
+    await filtros.findAll('[role="option"]')[1]!.trigger('click')
+    expect(campo.element.value).toBe('Trabalho')
+    await campo.trigger('click')
+    expect(filtros.findAll('[role="option"]')).toHaveLength(2)
+    await campo.setValue('xyz')
+    expect(filtros.get('[role="status"]').text()).toBe('Nenhuma categoria encontrada.')
+
+    await campo.setValue('ADO')
+    expect(filtros.findAll('[role="option"]').map((item) => item.text())).toEqual(['Mercado'])
+    await filtros.trigger('submit')
+    expect(filtros.get('[role="alert"]').text()).toBe(
+      'Selecione uma categoria ou digite seu nome completo.',
+    )
+    expect(requisitar).not.toHaveBeenCalledWith('/api/transacoes/busca', expect.anything())
+
+    await campo.trigger('keydown', { key: 'ArrowDown' })
+    expect(campo.attributes('aria-activedescendant')).toBe(
+      filtros.get('[role="option"]').attributes('id'),
+    )
+    await campo.trigger('keydown', { key: 'Enter' })
+    expect(campo.element.value).toBe('Mercado')
+    expect(campo.attributes('aria-expanded')).toBe('false')
+    expect(filtros.find('[role="alert"]').exists()).toBe(false)
+
+    await filtros.trigger('submit')
+    await flushPromises()
+    expect(requisitar).toHaveBeenCalledWith(
+      '/api/transacoes/busca',
+      expect.objectContaining({
+        body: JSON.stringify({
+          pagina: 0,
+          ordenarPor: 'DATA',
+          direcao: 'DESC',
+          filtros: [{ campo: 'CATEGORIA', negar: false, operacao: 'IGUAL', valor: 'Mercado' }],
+        }),
+      }),
+    )
+  })
+
   it('pede o valor de um filtro vazio antes de consultar a API', async () => {
     const pagina = await montar()
     const filtros = pagina.get('form.filters')
