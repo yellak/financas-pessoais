@@ -1,5 +1,6 @@
 package br.com.financas.backend.grupo;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -19,6 +20,19 @@ public interface GrupoOrcamentarioRepository extends JpaRepository<GrupoOrcament
 
     @Query("select g from GrupoOrcamentario g where g.id = :id and g.usuarioId = :usuarioId")
     Optional<GrupoOrcamentario> buscarReferencia(Long id, Long usuarioId);
+
+    @Query("""
+            select g.id as grupoId, c.id as categoriaId
+            from GrupoOrcamentario g join g.categorias c
+            where g.usuarioId = :usuarioId and g.id in :ids
+            """)
+    List<VinculoCategoria> buscarVinculos(Long usuarioId, Collection<Long> ids);
+
+    interface VinculoCategoria {
+        Long getGrupoId();
+
+        Long getCategoriaId();
+    }
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select g from GrupoOrcamentario g where g.id = :id and g.usuarioId = :usuarioId")

@@ -35,6 +35,7 @@ class TransacaoControllerTest {
 
     private static final String EXTRATO = "/api/transacoes";
     private static final String BUSCA = EXTRATO + "/busca";
+    private static final String RESUMO = EXTRATO + "/resumo-mensal";
     private static final long USUARIO_ID = 7L;
     private static final String JSON = """
             {"data":"2026-11-30","categoriaId":2,"descricao":"  Mercado  ","valor":-10.50,"usuarioId":99,"id":99}
@@ -61,6 +62,7 @@ class TransacaoControllerTest {
     @Test
     void protegeAsRotasComSessaoECsrf() throws Exception {
         mvc.perform(get(EXTRATO)).andExpect(status().isUnauthorized());
+        mvc.perform(get(RESUMO)).andExpect(status().isUnauthorized());
         mvc.perform(post(EXTRATO).contentType(APPLICATION_JSON).content(JSON)).andExpect(status().isUnauthorized());
         mvc.perform(post(EXTRATO).with(user(usuario)).contentType(APPLICATION_JSON).content(JSON))
                 .andExpect(status().isForbidden());
@@ -68,6 +70,14 @@ class TransacaoControllerTest {
                 .andExpect(status().isUnauthorized());
         mvc.perform(post(BUSCA).with(user(usuario)).contentType(APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void validaCompetenciaDoResumoMensal() throws Exception {
+        mvc.perform(get(RESUMO).with(user(usuario)).param("competencia", "2026-13"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("DADOS_INVALIDOS"))
+                .andExpect(jsonPath("$.erros.competencia").value("Informe o mês no formato AAAA-MM."));
         verifyNoInteractions(service);
     }
 

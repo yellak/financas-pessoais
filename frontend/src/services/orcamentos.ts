@@ -20,6 +20,20 @@ export interface OrcamentoMensal extends OrcamentoMensalResumo {
   despesas: OrcamentoDespesa[]
 }
 
+export interface ConsumoOrcamento {
+  classificacao: { tipo: 'CATEGORIA' | 'GRUPO_ORCAMENTARIO'; id: number; nome: string }
+  previsto: string
+  realizado: string
+  percentualUtilizado: string | null
+  excedido: boolean
+}
+
+export interface AcompanhamentoOrcamento {
+  competencia: string
+  orcamentoId: number | null
+  itens: ConsumoOrcamento[]
+}
+
 interface ImportacaoPrevisoes {
   quantidadeImportada: number
   orcamento: OrcamentoMensal
@@ -106,6 +120,10 @@ function lancamentos<Dados extends object, Resposta>(recurso: 'entradas' | 'desp
 }
 
 export const orcamentosApi = {
+  acompanhar: (competencia: string) =>
+    requisitar<AcompanhamentoOrcamento>('orcamentos.acompanhar', `${rota}/acompanhamento`, {
+      parametros: { competencia },
+    }),
   listar: (ano?: number) =>
     requisitar<OrcamentoMensalResumo[]>('orcamentos.listar', rota, {
       parametros: ano === undefined ? undefined : { ano: String(ano) },

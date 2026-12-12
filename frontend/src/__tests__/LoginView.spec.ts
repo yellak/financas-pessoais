@@ -21,19 +21,29 @@ async function montar(caminho: string) {
   return wrapper
 }
 
-it('permite cadastrar, entrar nas transações com a sessão e sair', async () => {
+it('permite cadastrar, abrir o dashboard com a sessão e sair', async () => {
   let autenticada = false
   const buscar = vi.fn<typeof fetch>(async (rota, opcoes) => {
     if (rota === '/api/usuarios') return Response.json(usuario, { status: 201 })
     if (rota === '/api/sessao/csrf') return Response.json(token)
-    if (rota === '/api/categorias') return Response.json([])
-    if (typeof rota === 'string' && rota.startsWith('/api/transacoes?')) {
+    if (typeof rota === 'string' && rota.startsWith('/api/orcamentos-mensais/acompanhamento?')) {
+      return Response.json({ competencia: '2026-12', orcamentoId: null, itens: [] })
+    }
+    if (typeof rota === 'string' && rota.startsWith('/api/transacoes/resumo-mensal?')) {
       return Response.json({
-        itens: [],
-        pagina: 0,
-        tamanho: 20,
-        totalElementos: 0,
-        totalPaginas: 0,
+        competencia: '2026-12',
+        saldoAtual: { data: '2026-12-10', valor: '0.00' },
+        entradas: '0.00',
+        saidas: '0.00',
+        resultado: '0.00',
+        gastosPorCategoria: [],
+      })
+    }
+    if (rota === '/api/capital-reservado') {
+      return Response.json({
+        propositos: [],
+        reservasPendentes: [],
+        resumo: { propositos: { totalReservado: '0.00' } },
       })
     }
     if (rota === '/api/sessao' && opcoes?.method) {
@@ -89,8 +99,8 @@ it('permite cadastrar, entrar nas transações com a sessão e sair', async () =
       body: 'email=ana%40example.com&senha=Senha%2B17',
     }),
   )
-  expect(router.currentRoute.value.path).toBe('/transacoes')
-  expect(pagina.get('h1').text()).toBe('Transações')
+  expect(router.currentRoute.value.path).toBe('/dashboard')
+  expect(pagina.get('h1').text()).toBe('Dashboard')
 
   await pagina.get('.header-actions .sair').trigger('click')
   await flushPromises()

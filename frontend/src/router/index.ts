@@ -3,6 +3,7 @@ import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router
 import { sessaoApi } from '@/services/sessao'
 import CapitalReservadoView from '../views/CapitalReservadoView.vue'
 import CategoriasView from '../views/CategoriasView.vue'
+import DashboardView from '../views/DashboardView.vue'
 import DistribuicaoValorView from '../views/DistribuicaoValorView.vue'
 import GruposOrcamentariosView from '../views/GruposOrcamentariosView.vue'
 import LoginView from '../views/LoginView.vue'
@@ -16,8 +17,14 @@ const router = createRouter({
     ? createWebHashHistory(import.meta.env.BASE_URL)
     : createWebHistory(import.meta.env.BASE_URL),
   routes: [
-    { path: '/', redirect: { name: 'transacoes' } },
+    { path: '/', redirect: { name: 'dashboard' } },
     { path: '/login', name: 'login', component: LoginView },
+    {
+      path: '/dashboard',
+      name: 'dashboard',
+      component: DashboardView,
+      meta: { requerSessao: true, tituloPagina: 'dashboard.tituloPagina' },
+    },
     {
       path: '/categorias',
       name: 'categorias',

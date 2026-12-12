@@ -48,6 +48,7 @@ class TransacaoIntegrationTest {
 
     private static final String EXTRATO = "/api/transacoes";
     private static final String SALDO_ATUAL = EXTRATO + "/saldo-atual";
+    private static final String RESUMO_MENSAL = EXTRATO + "/resumo-mensal";
     private static final String ITEM = EXTRATO + "/{id}";
     private static final String IMPORTACAO = EXTRATO + "/importacao";
     private static final String SENHA = "credencial temporária de teste";
@@ -120,6 +121,40 @@ class TransacaoIntegrationTest {
         requisitar(delete(ITEM, id), ana).andExpect(status().isNotFound());
         requisitar(get(EXTRATO), ana).andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(0));
         requisitar(get("/api/categorias/{id}", mercado), ana).andExpect(status().isOk());
+    }
+
+    @Test
+    void resumeMesPorContaComRankingDeDespesasESaldoDeHoje() throws Exception {
+        Conta ana = entrar("ana@example.com");
+        Conta bia = entrar("bia@example.com");
+        long mercado = categoria(ana, "Mercado");
+        long trabalho = categoria(ana, "Trabalho");
+        criar(ana, mercado, "2024-02-01", "Compra", "-30.50");
+        criar(ana, mercado, "2024-02-29", "Compra", "-20.00");
+        criar(ana, mercado, "2024-02-29", "Reembolso", "10.00");
+        criar(ana, trabalho, "2024-02-01", "Salário", "100.00");
+        for (int i = 1; i <= 5; i++) {
+            criar(ana, categoria(ana, "Categoria " + i), "2024-02-01", "Compra", "-" + i);
+        }
+        criar(ana, mercado, "2024-01-31", "Mês anterior", "-10.00");
+        criar(ana, mercado, "2024-03-01", "Mês posterior", "-15.00");
+        criar(bia, categoria(bia, "Mercado"), "2024-02-01", "Outra conta", "-500.00");
+
+        requisitar(get(RESUMO_MENSAL).param("competencia", "2024-02"), ana).andExpect(status().isOk())
+                .andExpect(jsonPath("$.competencia").value("2024-02"))
+                .andExpect(jsonPath("$.entradas").value("110.00"))
+                .andExpect(jsonPath("$.saidas").value("65.50"))
+                .andExpect(jsonPath("$.resultado").value("44.50"))
+                .andExpect(jsonPath("$.gastosPorCategoria.length()").value(5))
+                .andExpect(jsonPath("$.gastosPorCategoria[0].nome").value("Mercado"))
+                .andExpect(jsonPath("$.gastosPorCategoria[0].valor").value("50.50"))
+                .andExpect(jsonPath("$.gastosPorCategoria[4].nome").value("Categoria 2"))
+                .andExpect(jsonPath("$.saldoAtual.data").value(DataSaldo.hoje().toString()))
+                .andExpect(jsonPath("$.saldoAtual.valor").value("19.50"));
+        requisitar(get(RESUMO_MENSAL).param("competencia", "2024-04"), ana).andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultado").value("0.00"))
+                .andExpect(jsonPath("$.gastosPorCategoria").isEmpty())
+                .andExpect(jsonPath("$.saldoAtual.valor").value("19.50"));
     }
 
     @Test

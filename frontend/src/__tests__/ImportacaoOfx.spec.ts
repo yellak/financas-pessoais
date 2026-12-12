@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { RouterView, createMemoryHistory, createRouter } from 'vue-router'
 import { revisaoOfx, resultadoImportacaoOfx } from '../importacaoOfx'
 import { i18n } from '../i18n'
+import DashboardView from '../views/DashboardView.vue'
 import TransacoesAInserirView from '../views/TransacoesAInserirView.vue'
 import TransacoesView from '../views/TransacoesView.vue'
 
@@ -36,6 +37,26 @@ beforeEach(() => {
     if (url === '/api/categorias') {
       return Response.json([{ id: 7, nome: 'Alimentação', ativa: true, descricao: null }])
     }
+    if (typeof url === 'string' && url.startsWith('/api/orcamentos-mensais/acompanhamento?')) {
+      return Response.json({ competencia: '2026-12', orcamentoId: null, itens: [] })
+    }
+    if (typeof url === 'string' && url.startsWith('/api/transacoes/resumo-mensal?')) {
+      return Response.json({
+        competencia: '2026-12',
+        saldoAtual: { data: '2026-12-10', valor: '0.00' },
+        entradas: '0.00',
+        saidas: '0.00',
+        resultado: '0.00',
+        gastosPorCategoria: [],
+      })
+    }
+    if (url === '/api/capital-reservado') {
+      return Response.json({
+        propositos: [],
+        reservasPendentes: [],
+        resumo: { propositos: { totalReservado: '0.00' } },
+      })
+    }
     if (url === importacao) {
       return Response.json({
         id: 'lote-teste',
@@ -67,10 +88,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function abrirRevisao() {
+async function abrirRevisao(origem = '/transacoes') {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
+      { path: '/dashboard', name: 'dashboard', component: DashboardView },
       { path: '/transacoes', name: 'transacoes', component: TransacoesView },
       {
         path: '/transacoes/importacao',
@@ -79,7 +101,7 @@ async function abrirRevisao() {
       },
     ],
   })
-  await router.push('/transacoes')
+  await router.push(origem)
   const pagina = mount(RouterView, { attachTo: document.body, global: { plugins: [router, i18n] } })
   wrapper = pagina
   await flushPromises()
@@ -90,6 +112,12 @@ async function abrirRevisao() {
   await flushPromises()
   return { pagina, router }
 }
+
+it('abre a revisão ao selecionar um extrato no dashboard', async () => {
+  const { pagina, router } = await abrirRevisao('/dashboard')
+  expect(router.currentRoute.value.name).toBe('transacoes-a-inserir')
+  expect(pagina.get('h1').text()).toBe('Transações a inserir')
+})
 
 it('envia o OFX, permite editar os dados e finaliza depois de informar a categoria', async () => {
   const { pagina, router } = await abrirRevisao()

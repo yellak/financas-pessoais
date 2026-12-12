@@ -66,6 +66,44 @@
       "tentativaExpirada": "A tentativa expirou. Tente novamente."
     }
   },
+  "dashboard": {
+    "titulo": "Dashboard",
+    "tituloPagina": "Dashboard · Finanças pessoais",
+    "importarOfx": "Importar OFX",
+    "resumoFinanceiro": "Resumo financeiro",
+    "mesReferencia": "Mês de referência",
+    "formatoMes": "AAAA-MM",
+    "mesInvalido": "Informe um mês válido no formato AAAA-MM.",
+    "saldoEm": "Em {data}",
+    "entradasMes": "Entradas do mês",
+    "saidasMes": "Saídas do mês",
+    "resultadoMes": "Resultado do mês",
+    "calculoResultado": "Entradas menos saídas",
+    "gastosPorCategoria": "Gastos por categoria",
+    "maioresGastos": "Maiores gastos • {mes}",
+    "semGastos": "Nenhuma despesa registrada neste mês.",
+    "semMetas": "Nenhum propósito com meta definida.",
+    "progressoMeta": "{reservado} de {meta}",
+    "lancamentosPendentes": "Nenhum lançamento | 1 lançamento | {count} lançamentos",
+    "carregando": "Carregando resumo financeiro…",
+    "tentarNovamente": "Tentar novamente",
+    "orcamento": {
+      "carregando": "Carregando orçamento do mês…",
+      "semOrcamento": "Nenhum orçamento cadastrado para este mês.",
+      "semDespesas": "Nenhuma despesa prevista neste orçamento.",
+      "verTodos": "Ver todos",
+      "tituloTodos": "Orçamento de {mes}",
+      "realizado": "Gasto",
+      "previsto": "Previsto",
+      "uso": "Uso do limite",
+      "semLimite": "Previsão zerada",
+      "excedido": "Limite excedido",
+      "tipos": {
+        "CATEGORIA": "Categoria",
+        "GRUPO_ORCAMENTARIO": "Grupo orçamentário"
+      }
+    }
+  },
   "categorias": {
     "titulo": "Categorias",
     "tituloPagina": "Categorias · Finanças pessoais",
@@ -168,6 +206,10 @@
       "conjuncao": "E",
       "aplicar": "Aplicar filtros",
       "valorObrigatorio": "Preencha o valor do filtro.",
+      "buscarCategoria": "Digite parte do nome",
+      "listaCategorias": "Categorias disponíveis",
+      "semCategorias": "Nenhuma categoria encontrada.",
+      "categoriaInvalida": "Selecione uma categoria ou digite seu nome completo.",
       "numeroInvalido": "Informe um número com até 17 dígitos inteiros e duas casas decimais.",
       "semResultados": "Nenhuma transação atende aos filtros",
       "campos": {

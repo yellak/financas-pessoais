@@ -1,15 +1,21 @@
 <script setup lang="ts">
 import { nextTick, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
+import BuscaCategoriaFiltro from './BuscaCategoriaFiltro.vue'
+import type { Categoria } from '../services/categorias'
 import type {
   CampoFiltroTransacao,
   FiltroTransacao,
   OperacaoFiltroTransacao,
 } from '../services/transacoes'
 
-defineProps<{ ocupado: boolean; temFiltrosAplicados: boolean }>()
+const props = defineProps<{
+  ocupado: boolean
+  temFiltrosAplicados: boolean
+  categorias: Categoria[]
+}>()
 const emit = defineEmits<{ aplicar: [filtros: FiltroTransacao[]] }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const campos: CampoFiltroTransacao[] = ['DATA', 'DESCRICAO', 'CATEGORIA', 'VALOR']
 const operacoesTexto: OperacaoFiltroTransacao[] = ['IGUAL', 'CONTEM']
@@ -63,9 +69,18 @@ function aplicar() {
   limparErro()
   const dados: FiltroTransacao[] = []
   for (const { id, campo, negar, operacao, valor } of filtros.value) {
-    if (!valor.trim()) {
+    const texto = valor.trim()
+    let valorFiltro = valor
+    if (!texto) {
       erro.value = t('transacoes.filtros.valorObrigatorio')
-    } else if (campo === 'VALOR' && !/^[+-]?\d{1,17}(?:[.,]\d{1,2})?$/.test(valor.trim())) {
+    } else if (campo === 'CATEGORIA' && operacao === 'IGUAL') {
+      const nome = texto.toLocaleLowerCase(locale.value)
+      const categoria = props.categorias.find(
+        (item) => item.nome.toLocaleLowerCase(locale.value) === nome,
+      )
+      if (categoria) valorFiltro = categoria.nome
+      else erro.value = t('transacoes.filtros.categoriaInvalida')
+    } else if (campo === 'VALOR' && !/^[+-]?\d{1,17}(?:[.,]\d{1,2})?$/.test(texto)) {
       erro.value = t('transacoes.filtros.numeroInvalido')
     }
     if (erro.value) {
@@ -77,7 +92,7 @@ function aplicar() {
       campo,
       negar,
       operacao,
-      valor: campo === 'VALOR' ? valor.trim().replace(',', '.') : valor,
+      valor: campo === 'VALOR' ? texto.replace(',', '.') : valorFiltro,
     })
   }
   emit('aplicar', dados)
@@ -135,7 +150,18 @@ function aplicar() {
             </option>
           </select>
         </label>
-        <label class="field">
+        <div v-if="filtro.campo === 'CATEGORIA' && filtro.operacao === 'IGUAL'" class="field">
+          <label :for="`${grupoId}-valor-${filtro.id}`">{{ t('transacoes.filtros.valor') }}</label>
+          <BuscaCategoriaFiltro
+            :id="`${grupoId}-valor-${filtro.id}`"
+            v-model="filtro.valor"
+            :categorias="categorias"
+            :desabilitado="ocupado"
+            :erro-id="idInvalido === filtro.id ? `${grupoId}-erro` : undefined"
+            @update:model-value="limparErro"
+          />
+        </div>
+        <label v-else class="field">
           <span>{{ t('transacoes.filtros.valor') }}</span>
           <input
             :id="`${grupoId}-valor-${filtro.id}`"
@@ -194,7 +220,8 @@ function aplicar() {
   min-width: 0;
   font-size: 13px;
 }
-.filter-row .field > span {
+.filter-row .field > span,
+.filter-row .field > label {
   font-weight: 650;
 }
 .filter-negation {

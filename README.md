@@ -92,9 +92,13 @@ npm ci
 npm run dev
 ```
 
-Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`. A página inicial abre `/transacoes` quando há uma sessão válida e redireciona para `/login` quando é preciso entrar. Na tela de acesso, use **Criar conta** para cadastrar e-mail e senha. Depois do cadastro, digite a senha para entrar. Use **Sair** no cabeçalho para encerrar a sessão. O proxy de desenvolvimento encaminha `/api` para `http://localhost:8080`.
+Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`. A página inicial abre `/dashboard` quando há uma sessão válida e redireciona para `/login` quando é preciso entrar. Na tela de acesso, use **Criar conta** para cadastrar e-mail e senha. Depois do cadastro, digite a senha para entrar. Use **Sair** no cabeçalho para encerrar a sessão. O proxy de desenvolvimento encaminha `/api` para `http://localhost:8080`.
 
-A navegação fica no botão de três pontos no canto direito do cabeçalho, com “Categorias”, “Transações”, “Previsão de Gastos”, “Distribuição de valor”, “Orçamento Mensal”, “Grupo Orçamentário”, “Capital Reservado” e “Tema”. A opção “Tema” expande as escolhas Azul bebê, Azul bebê escuro, Verde e Chumbo e indica a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
+A navegação fica no botão de três pontos no canto direito do cabeçalho. Os links são ordenados pelo nome no idioma da interface. A opção **Tema** fica no final, em uma seção separada, e expande as escolhas Azul bebê, Azul bebê escuro, Verde e Chumbo com a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
+
+No **Dashboard**, consulte o saldo de hoje, as entradas, saídas e o resultado do mês, além das cinco categorias com maior gasto. Use o seletor para consultar outro mês. O **Capital Reservado** mostra o total atual, o progresso dos propósitos com meta e a quantidade de reservas pendentes. **Nova transação** abre o formulário de cadastro no extrato e **Importar OFX** abre a seleção de arquivo para iniciar a revisão.
+
+O **Orçamento Mensal** do Dashboard compara as despesas previstas com os gastos do extrato no mês selecionado. O painel destaca as quatro categorias ou grupos com maior uso do limite, incluindo os que já passaram dele. **Ver todos** abre a lista completa do mês.
 
 Em **Capital Reservado**, consulte o total e os saldos por local. Use **Novo propósito** para cadastrar um objetivo, com valor estimado e saldo inicial opcionais. Para movimentar o saldo de um propósito, abra **Reservar** e crie um lançamento positivo ou negativo. Para excluir um propósito, retire o saldo positivo e processe ou remova os lançamentos pendentes.
 
@@ -112,11 +116,11 @@ Em **Grupo Orçamentário**, escolha **Novo grupo**, informe o nome e marque as 
 
 A interface lista as categorias e abre janelas modais para cadastrar, editar ou visualizar os detalhes. Os formulários permitem ativar/desativar categorias e exibem os erros dentro da janela; ao salvar com sucesso, a janela fecha e a lista é atualizada. As janelas podem ser fechadas pelo botão de fechar, por Cancelar ou pela tecla Esc, e ficam bloqueadas durante o salvamento. A exclusão continua exigindo confirmação na lista. Há estados de lista vazia, carregamento, sucesso, erros de validação e falhas de conexão.
 
-Em `/transacoes`, o extrato paginado mostra os lançamentos mais recentes primeiro. Use **Nova transação** para cadastrar e as ações de cada linha para visualizar, editar ou excluir. No formulário, digite o valor e use o botão de sinal para alternar entre despesa (`-` em vermelho) e receita (`+` em verde). Novas transações começam como despesas.
+Em `/transacoes`, o extrato paginado agrupa os lançamentos por dia em cada página, do mais recente para o mais antigo. Use **Nova transação** para cadastrar e as ações de cada linha para visualizar, editar ou excluir. No formulário, digite o valor e use o botão de sinal para alternar entre despesa (`-` em vermelho) e receita (`+` em verde). Novas transações começam como despesas.
 
 Use **Importar** para anexar um extrato bancário ou de cartão em reais. O aplicativo aceita OFX 1.x e 2.x de até 1 MB e 5.000 lançamentos. Em **Transações a inserir**, complete a categoria de cada lançamento e revise a data, a descrição e o valor. **Finalizar** grava o lote e atualiza o extrato. Ao escolher **Voltar para Transações**, confirme o descarte para apagar a revisão.
 
-No extrato, use **Adicionar filtro** para montar as condições e **Aplicar filtros** para atualizar a lista. Cada condição pode ser negada individualmente. Para voltar à lista completa, remova os filtros e aplique novamente.
+No extrato, use **Adicionar filtro** para montar as condições e **Aplicar filtros** para atualizar a lista. Com **Categoria (nome)** e **Igual**, digite qualquer trecho do nome para filtrar as opções, como `ado` para encontrar **Mercado**, e escolha a categoria. A busca ignora maiúsculas e minúsculas. Cada condição pode ser negada individualmente. Para voltar à lista completa, remova os filtros e aplique novamente.
 
 **Saldo atual** soma o saldo inicial aos lançamentos da conta até hoje, no horário de São Paulo. Use **Editar saldo atual** no cartão para informar o total desejado. O aplicativo recalcula o saldo inicial e esse ajuste também entra nos saldos históricos. Quando os filtros deslocam a referência para outra data, **Saldo em** mostra o total acumulado nessa data e a edição fica desabilitada. Filtros de categoria, descrição e valor alteram as linhas do extrato.
 
@@ -327,6 +331,7 @@ curl -i -X POST http://localhost:8080/api/categorias \
 | Método | Endpoint | Resposta de sucesso |
 | --- | --- | --- |
 | GET | `/api/transacoes` | `200`, extrato paginado da própria conta |
+| GET | `/api/transacoes/resumo-mensal` | `200`, saldo atual, resumo do mês e maiores gastos por categoria |
 | GET | `/api/transacoes/saldo-atual` | `200`, saldo atual da própria conta |
 | PUT | `/api/transacoes/saldo-atual` | `200`, saldo atual ajustado |
 | GET | `/api/transacoes/{id}` | `200`, transação da própria conta |
@@ -364,6 +369,8 @@ A revisão fica na sessão e a gravação do lote é atômica. O banco identific
 O extrato retorna `itens`, `pagina`, `tamanho`, `totalElementos`, `totalPaginas` e `saldo`. Empates no campo de ordenação são resolvidos pelo ID da transação, na mesma direção.
 
 O objeto `saldo` traz `data` (data de referência), `valor` (decimal em texto, por exemplo `"125.90"`) e `atual` (indica o uso da data de hoje). O banco soma o saldo inicial a todos os lançamentos da conta até a data de referência, independentemente da página e dos filtros em outros campos. Quando as condições de data são incompatíveis, `saldo` é `null`.
+
+O resumo mensal aceita `?competencia=AAAA-MM` e usa o mês atual em São Paulo quando o parâmetro é omitido. Retorna `competencia`, `saldoAtual` com `data` e `valor`, `entradas`, `saidas`, `resultado` e até cinco itens em `gastosPorCategoria`, com `id`, `nome` e `valor`, do maior gasto para o menor. As saídas são exibidas em valores absolutos, o resultado é a diferença entre entradas e saídas do mês, e o saldo atual é calculado até hoje. Os valores monetários são textos com duas casas decimais.
 
 Para ajustar o saldo atual, envie o total desejado em `PUT /api/transacoes/saldo-atual`, com o token CSRF e um corpo como `{"valor":"-250.40"}`. O banco grava como saldo inicial a diferença entre o total informado e a soma dos lançamentos até hoje. GET e PUT devolvem `valor` em texto com duas casas decimais.
 
@@ -445,6 +452,7 @@ Cada conta pode cadastrar um orçamento por competência, incluindo meses futuro
 | Método | Endpoint | Resposta de sucesso |
 | --- | --- | --- |
 | GET | `/api/orcamentos-mensais` | `200`, resumos do mês mais recente ao mais antigo. Aceita `?ano=2027` |
+| GET | `/api/orcamentos-mensais/acompanhamento?competencia=AAAA-MM` | `200`, gastos e limites por categoria ou grupo para o mês |
 | POST | `/api/orcamentos-mensais` | `201`, orçamento criado e cabeçalho `Location` |
 | GET | `/api/orcamentos-mensais/{id}` | `200`, orçamento com as listas de entradas e despesas |
 | DELETE | `/api/orcamentos-mensais/{id}` | `204`, orçamento e lançamentos excluídos |
@@ -453,6 +461,8 @@ Cada conta pode cadastrar um orçamento por competência, incluindo meses futuro
 | GET, PUT, DELETE | `/api/orcamentos-mensais/{id}/entradas/{itemId}` ou `/despesas/{itemId}` | `200` para consulta ou edição, `204` para exclusão |
 
 Para criar um orçamento, envie `{"competencia":"2027-01"}`. Cada resumo inclui `id`, `competencia`, `totalEntradas`, `totalDespesas` e `saldoPrevisto`. O saldo é a diferença entre os totais, e a consulta de detalhe inclui também `entradas` e `despesas`.
+
+O acompanhamento soma as despesas planejadas da mesma classificação e usa o valor absoluto das saídas registradas no extrato do mês. Cada grupo soma as categorias vinculadas a ele. Uma mesma saída pode aparecer na comparação da sua categoria e na de um grupo que a inclui. A resposta ordena os itens pelo percentual do limite utilizado. Uma classificação com previsão zerada e gasto realizado vem primeiro e é marcada como excedida. Quando não há orçamento, a API retorna `orcamentoId` como `null` e `itens` vazio.
 
 Envie também `"importarGastosPrevistos":true` para criar o orçamento e importar os gastos previstos da conta na mesma transação. Em um orçamento já cadastrado, o endpoint de importação recebe uma requisição sem corpo e retorna `quantidadeImportada` (despesas criadas) e `orcamento`. Em ambos os casos, a API soma as previsões por categoria ou grupo orçamentário e cria uma despesa `FIXO` por total, inclusive quando já existe uma despesa com a mesma classificação. Se um total ultrapassar o limite de 17 dígitos inteiros de uma despesa, a operação inteira retorna `409` com o código `ORCAMENTO_IMPORTACAO_LIMITE_EXCEDIDO`.
 
