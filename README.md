@@ -70,6 +70,22 @@ A API fica em `http://localhost:8080/api`. O Flyway aplica as migrations de cate
 
 Ao atualizar um banco existente, a migration `V3__vincular_categorias_a_usuarios.sql` apaga as categorias antigas antes de exigir um usuário para cada categoria. As duas operações são feitas na mesma transação. As contas já cadastradas são preservadas.
 
+### Administrar convites e contas pelo servidor
+
+Gere o JAR uma vez a partir da raiz com `(cd backend && ./mvnw package)`. No servidor, execute os comandos abaixo na raiz do projeto, com o mesmo `.env` ou as mesmas variáveis de conexão usadas pelo backend. `FINANCAS_BACKEND_JAR` pode apontar para o JAR publicado no servidor.
+
+```bash
+./bin/convites criar --email pessoa@example.com
+./bin/convites listar
+./bin/convites revogar --email pessoa@example.com
+./bin/convites desativar --email pessoa@example.com
+./bin/convites alterar-email --email pessoa@example.com --novo-email outro@example.com
+```
+
+O comando `criar` mostra o código uma vez. Envie o código à pessoa por uma conversa privada, como no WhatsApp. O código vale por 24 horas, funciona apenas para o e-mail indicado e expira ao criar a conta. Gerar outro convite para o mesmo e-mail substitui o código anterior. `listar` mostra o convite mais recente por e-mail, seu estado e a validade no horário de São Paulo.
+
+`revogar` cancela um convite pendente. Para bloquear uma conta existente, use `desativar`. O bloqueio preserva os dados financeiros, impede novos logins e invalida as sessões na próxima requisição autenticada. `alterar-email` altera o endereço de login da conta e revoga um eventual convite pendente para o novo endereço. Os e-mails são comparados sem distinguir maiúsculas de minúsculas.
+
 ### Logs do backend
 
 O backend gera um `X-Request-ID` para cada chamada à API e devolve o mesmo valor no cabeçalho da resposta. Procure esse ID na saída do backend para localizar o método, o padrão da rota, o status HTTP e a duração em milissegundos da chamada.
@@ -92,7 +108,7 @@ npm ci
 npm run dev
 ```
 
-Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`. A página inicial abre `/dashboard` quando há uma sessão válida e redireciona para `/login` quando é preciso entrar. Na tela de acesso, use **Criar conta** para cadastrar e-mail e senha. Depois do cadastro, digite a senha para entrar. Use **Sair** no cabeçalho para encerrar a sessão. O proxy de desenvolvimento encaminha `/api` para `http://localhost:8080`.
+Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`. A página inicial abre `/dashboard` quando há uma sessão válida e redireciona para `/login` quando é preciso entrar. Na tela de acesso, use **Criar conta** e informe o e-mail, o código do convite e a senha escolhida. Contas existentes entram com e-mail e senha. Use **Sair** no cabeçalho para encerrar a sessão. O proxy de desenvolvimento encaminha `/api` para `http://localhost:8080`.
 
 A navegação fica no botão de três pontos no canto direito do cabeçalho. Os links são ordenados pelo nome no idioma da interface. A opção **Tema** fica no final, em uma seção separada, e expande as escolhas Azul bebê, Azul bebê escuro, Verde e Chumbo com a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
 
@@ -530,17 +546,17 @@ A aplicação soma o valor líquido de cada propósito ao saldo atual, remove os
 
 | Método | Endpoint | Resposta de sucesso |
 | --- | --- | --- |
-| POST | `/api/usuarios` | `201`, conta criada e cabeçalho `Location` |
+| POST | `/api/usuarios` | `201`, conta criada por convite e cabeçalho `Location` |
 | GET | `/api/usuarios/{id}` | `200`, dados da própria conta |
 | PUT | `/api/usuarios/{id}` | `200`, dados atualizados da própria conta |
 | DELETE | `/api/usuarios/{id}` | `204`, conta e seus dados excluídos definitivamente |
 | GET | `/api/usuarios/csrf` | `200`, token CSRF para a atualização e a exclusão |
 
-Envie `email` e `senha` em JSON no cadastro. Na atualização, envie `email` e inclua `senha` para trocá-la. Se a senha for omitida ou `null`, a senha atual permanece válida. Senhas novas devem ter entre 8 e 128 caracteres e incluir pelo menos uma letra maiúscula, um número e um símbolo. O e-mail é único sem distinguir maiúsculas de minúsculas, inclusive no banco. As respostas de conta contêm `id`, `email` e `criadoEm`. A senha é armazenada como hash Argon2id.
+Envie `email`, `codigoConvite` e `senha` em JSON no cadastro. O backend consome o convite na mesma transação que cria a conta. Na atualização autenticada, envie o e-mail atual e inclua `senha` para trocá-la. Se a senha for omitida ou `null`, a senha atual permanece válida. Para mudar o e-mail, use o comando administrativo. Senhas novas devem ter entre 8 e 128 caracteres e incluir pelo menos uma letra maiúscula, um número e um símbolo. O e-mail é único sem distinguir maiúsculas de minúsculas, inclusive no banco. As respostas de conta contêm `id`, `email` e `criadoEm`. A senha é armazenada como hash Argon2id.
 
-O cadastro é público. Os demais endpoints usam autenticação HTTP Basic do Spring Security, com o e-mail e a senha atuais, e só permitem acessar a própria conta. Use HTTPS fora do ambiente local. Para editar ou excluir, consulte `/api/usuarios/csrf` com as credenciais, preserve o cookie `XSRF-TOKEN` retornado e envie-o junto ao cabeçalho indicado por `headerName`, com o valor de `token` da resposta.
+O cadastro exige um convite válido. Os demais endpoints usam autenticação HTTP Basic do Spring Security, com o e-mail e a senha atuais, e só permitem acessar a própria conta ativa. Use HTTPS fora do ambiente local. Para editar ou excluir, consulte `/api/usuarios/csrf` com as credenciais, preserve o cookie `XSRF-TOKEN` retornado e envie-o junto ao cabeçalho indicado por `headerName`, com o valor de `token` da resposta.
 
-Erros usam Problem Details. Dados inválidos retornam `400`, credenciais ausentes ou inválidas retornam `401`, token CSRF ausente ou inválido retorna `403`, acesso a outro ID retorna `404` e e-mail duplicado retorna `409`.
+Erros usam Problem Details. Dados inválidos retornam `400`, credenciais ausentes ou inválidas retornam `401`, acesso a outro ID retorna `404` e e-mail duplicado retorna `409`. Os erros `403` incluem `CONVITE_CADASTRO_INVALIDO`, `USUARIO_ALTERACAO_EMAIL_NAO_PERMITIDA` e falhas de CSRF.
 
 ## Sessão do aplicativo
 

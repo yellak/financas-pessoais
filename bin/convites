@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+raiz=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+cd -- "$raiz"
+jar=${FINANCAS_BACKEND_JAR:-backend/target/backend-0.0.1-SNAPSHOT.jar}
+if [[ ! -f "$jar" ]]; then
+  printf 'JAR do backend não encontrado. Execute ./mvnw package dentro de backend/ ou defina FINANCAS_BACKEND_JAR.\n' >&2
+  exit 1
+fi
+
+exec "${JAVA_HOME:+${JAVA_HOME}/bin/}java" -jar "$jar" convites "$@"

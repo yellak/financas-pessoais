@@ -54,11 +54,15 @@
       "acao": "Criar conta",
       "enviando": "Criando conta…",
       "orientacao": "Já tem uma conta?",
+      "codigoConvite": "Código do convite",
+      "conviteOrientacao": "Use o código que você recebeu para este e-mail.",
       "sucesso": "Conta criada. Digite sua senha para entrar."
     },
     "erros": {
       "emailObrigatorio": "Informe seu e-mail.",
       "emailInvalido": "Informe um endereço de e-mail válido.",
+      "conviteObrigatorio": "Informe o código do convite.",
+      "conviteFormato": "Informe o código de {tamanho} caracteres que você recebeu.",
       "senhaObrigatoria": "Informe sua senha.",
       "credenciais": "E-mail ou senha inválidos.",
       "sessao": "Não foi possível confirmar sua sessão. Tente entrar novamente.",

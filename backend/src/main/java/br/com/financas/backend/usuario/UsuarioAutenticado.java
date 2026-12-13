@@ -9,7 +9,7 @@ public final class UsuarioAutenticado extends User {
     private final Long id;
 
     UsuarioAutenticado(Usuario usuario) {
-        super(usuario.getEmail(), usuario.getSenhaHash(), List.of());
+        super(usuario.getEmail(), usuario.getSenhaHash(), usuario.isAtivo(), true, true, true, List.of());
         this.id = usuario.getId();
     }
 

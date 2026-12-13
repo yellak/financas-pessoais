@@ -25,6 +25,9 @@ public class Usuario {
     @Column(name = "senha_hash", nullable = false, columnDefinition = "text")
     private String senhaHash;
 
+    @Column(nullable = false)
+    private boolean ativo = true;
+
     @CreationTimestamp(source = SourceType.DB)
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm;
@@ -45,6 +48,10 @@ public class Usuario {
         this.senhaHash = senhaHash;
     }
 
+    void desativar() {
+        ativo = false;
+    }
+
     public Long getId() {
         return id;
     }
@@ -55,6 +62,10 @@ public class Usuario {
 
     String getSenhaHash() {
         return senhaHash;
+    }
+
+    boolean isAtivo() {
+        return ativo;
     }
 
     public Instant getCriadoEm() {

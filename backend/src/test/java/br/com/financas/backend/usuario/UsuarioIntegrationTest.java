@@ -1,11 +1,20 @@
 package br.com.financas.backend.usuario;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +52,7 @@ class UsuarioIntegrationTest {
 
     private static final String SENHA = "Senha+17";
     private static final String NOVA_SENHA = "Outra!21";
+    private static final String CODIGO_DESCONHECIDO = "A".repeat(32);
 
     @Container
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18");
@@ -64,13 +74,20 @@ class UsuarioIntegrationTest {
     @Autowired
     private PasswordEncoder senhas;
 
+    @Autowired
+    private ConviteCadastroService convites;
+
+    @Autowired
+    private UsuarioService usuarios;
+
     @BeforeEach
     void limpar() {
         jdbc.update("DELETE FROM usuarios");
+        jdbc.update("DELETE FROM convites_cadastro");
     }
 
     @Test
-    void salvaSomenteOHashEPermiteAdministrarAPropriaConta() throws Exception {
+    void salvaSomenteOHashERestringeATrocaDeEmailAoAdministrador() throws Exception {
         Long id = criar("  Ana@example.com  ");
         String hash = jdbc.queryForObject("SELECT senha_hash FROM usuarios WHERE id = ?", String.class, id);
         assertThat(hash).startsWith("$argon2id$");
@@ -83,6 +100,14 @@ class UsuarioIntegrationTest {
         mvc.perform(put("/api/usuarios/{id}", id).headers(credenciais).cookie(csrf.cookie())
                         .header(csrf.cabecalho(), csrf.token()).contentType(APPLICATION_JSON)
                         .content("{\"email\":\"novo@example.com\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.codigo").value("USUARIO_ALTERACAO_EMAIL_NAO_PERMITIDA"));
+
+        var conviteNovoEmail = convites.criar("novo@example.com");
+        usuarios.alterarEmailAdministrativamente("ANA@example.com", "novo@example.com");
+        cadastrar("novo@example.com", SENHA, conviteNovoEmail.codigo()).andExpect(status().isForbidden());
+        mvc.perform(get("/api/usuarios/{id}", id).headers(credenciais)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/usuarios/{id}", id).headers(credenciais("novo@example.com", SENHA)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.email").value("novo@example.com"));
         assertThat(jdbc.queryForObject("SELECT senha_hash FROM usuarios WHERE id = ?", String.class, id)).isEqualTo(hash);
 
@@ -127,8 +152,9 @@ class UsuarioIntegrationTest {
     void validaCadastroEGaranteUnicidadeDoEmailNoBanco() throws Exception {
         criar("ana@example.com");
         Long outroId = criar("bia@example.com");
-        cadastrar("ANA@example.com", SENHA).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.codigo").value("USUARIO_EMAIL_DUPLICADO"));
+        assertThatThrownBy(() -> convites.criar("ANA@example.com")).isInstanceOf(EmailUsuarioDuplicadoException.class);
+        assertThatThrownBy(() -> usuarios.alterarEmailAdministrativamente("bia@example.com", "ANA@example.com"))
+                .isInstanceOf(EmailUsuarioDuplicadoException.class);
         cadastrar("inválido", "Senha+1").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.erros.email").exists())
                 .andExpect(jsonPath("$.erros.senha").value("A senha deve ter entre 8 e 128 caracteres."));
@@ -138,11 +164,101 @@ class UsuarioIntegrationTest {
         mvc.perform(put("/api/usuarios/{id}", outroId).headers(credenciais).cookie(csrf.cookie())
                         .header(csrf.cabecalho(), csrf.token()).contentType(APPLICATION_JSON)
                         .content("{\"email\":\"ANA@example.com\"}"))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("USUARIO_EMAIL_DUPLICADO"));
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.codigo").value("USUARIO_ALTERACAO_EMAIL_NAO_PERMITIDA"));
 
         assertThatThrownBy(() -> jdbc.update("INSERT INTO usuarios (email, senha_hash) VALUES (?, ?)",
                 "ANA@example.com", "hash-de-teste"))
                 .isInstanceOf(DataIntegrityViolationException.class).hasMessageNotContaining("ANA@example.com");
+    }
+
+    @Test
+    void exigeConviteValidoVinculadoAoEmailEConsomeSoUmaVez() throws Exception {
+        mvc.perform(post("/api/usuarios").contentType(APPLICATION_JSON).content(json("ana@example.com", SENHA)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.erros.codigoConvite").exists());
+        cadastrar("ana@example.com", SENHA).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.codigo").value("CONVITE_CADASTRO_INVALIDO"));
+
+        var primeiro = convites.criar("ana@example.com");
+        var atual = convites.criar("ANA@example.com");
+        assertThat(primeiro.codigo()).isNotEqualTo(atual.codigo());
+        assertThat(convites.listar()).singleElement().satisfies(convite -> {
+            assertThat(convite.situacao()).isEqualTo(ConviteCadastro.Situacao.PENDENTE);
+            assertThat(Duration.between(Instant.now(), convite.expiraEm()))
+                    .isBetween(Duration.ofHours(23), Duration.ofHours(24));
+        });
+        assertThat(jdbc.queryForObject("SELECT octet_length(codigo_hash) FROM convites_cadastro", Integer.class))
+                .isEqualTo(32);
+        cadastrar("ana@example.com", SENHA, primeiro.codigo()).andExpect(status().isForbidden());
+        cadastrar("outra@example.com", SENHA, atual.codigo()).andExpect(status().isForbidden());
+        cadastrar("ana@example.com", SENHA, atual.codigo()).andExpect(status().isCreated());
+        cadastrar("ANA@example.com", SENHA, atual.codigo()).andExpect(status().isForbidden());
+        assertThat(convites.listar()).singleElement()
+                .satisfies(convite -> assertThat(convite.situacao()).isEqualTo(ConviteCadastro.Situacao.USADO));
+        assertThat(jdbc.queryForObject("SELECT codigo_hash IS NULL FROM convites_cadastro", Boolean.class)).isTrue();
+    }
+
+    @Test
+    void bloqueiaConvitesRevogadosEExpirados() throws Exception {
+        var revogado = convites.criar("ana@example.com");
+        assertThat(convites.revogar("ANA@example.com")).isTrue();
+        assertThat(convites.revogar("ANA@example.com")).isFalse();
+        cadastrar("ana@example.com", SENHA, revogado.codigo()).andExpect(status().isForbidden());
+
+        var expirado = convites.criar("bia@example.com");
+        jdbc.update("""
+                UPDATE convites_cadastro SET emitido_em = NOW() - INTERVAL '25 hours', expira_em = NOW() - INTERVAL '1 hour'
+                WHERE email = 'bia@example.com'
+                """);
+        cadastrar("bia@example.com", SENHA, expirado.codigo()).andExpect(status().isForbidden());
+        assertThat(convites.listar()).extracting(ConviteCadastroService.ConviteListagem::situacao)
+                .containsExactly(ConviteCadastro.Situacao.REVOGADO, ConviteCadastro.Situacao.EXPIRADO);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM usuarios", Long.class)).isZero();
+    }
+
+    @Test
+    void permiteUmUnicoCadastroComRequisicoesConcorrentes() throws Exception {
+        String codigo = convites.criar("ana@example.com").codigo();
+        Callable<Integer> cadastrar = () -> cadastrar("ana@example.com", SENHA, codigo)
+                .andReturn().getResponse().getStatus();
+        try (var tarefas = Executors.newFixedThreadPool(2)) {
+            var respostas = tarefas.invokeAll(List.of(cadastrar, cadastrar));
+            assertThat(List.of(respostas.get(0).get(), respostas.get(1).get())).containsExactlyInAnyOrder(201, 403);
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM usuarios", Long.class)).isEqualTo(1);
+    }
+
+    @Test
+    void emiteEListaConvitesPeloComandoAdministrativo(@TempDir Path temporario) throws Exception {
+        String emitido = executarComando(temporario.resolve("emissao.txt"), "criar", "--email", "cli@example.com");
+        String codigo = emitido.lines().filter(linha -> linha.startsWith("Código do convite: "))
+                .findFirst().orElseThrow().substring("Código do convite: ".length());
+        assertThat(codigo).matches("[A-Za-z0-9_-]{32}");
+        String lista = executarComando(temporario.resolve("lista.txt"), "listar");
+        assertThat(lista).contains("cli@example.com\tPendente\t").doesNotContain(codigo);
+        cadastrar("cli@example.com", SENHA, codigo).andExpect(status().isCreated());
+    }
+
+    @Test
+    void permiteLoginEmContaExistenteEEncerraAsSessoesAposDesativar() throws Exception {
+        String email = "ana@example.com";
+        Long id = jdbc.queryForObject("INSERT INTO usuarios (email, senha_hash) VALUES (?, ?) RETURNING id",
+                Long.class, email, senhas.encode(SENHA));
+        var sessao = entrar(email);
+        var outraSessao = entrar(email);
+        mvc.perform(get("/api/sessao").session(sessao)).andExpect(status().isOk());
+        mvc.perform(get("/api/categorias").session(outraSessao)).andExpect(status().isOk());
+
+        usuarios.desativar("ANA@example.com");
+
+        mvc.perform(get("/api/sessao").session(sessao)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/categorias").session(outraSessao)).andExpect(status().isUnauthorized());
+        assertThat(sessao.isInvalid()).isTrue();
+        assertThat(outraSessao.isInvalid()).isTrue();
+        mvc.perform(get("/api/usuarios/{id}", id).headers(credenciais(email, SENHA)))
+                .andExpect(status().isUnauthorized());
+        iniciarLogin(email).andExpect(status().isUnauthorized());
+        assertThat(jdbc.queryForObject("SELECT ativo FROM usuarios WHERE id = ?", Boolean.class, id)).isFalse();
     }
 
     @Test
@@ -204,7 +320,8 @@ class UsuarioIntegrationTest {
     }
 
     private Long criar(String email) throws Exception {
-        var resposta = cadastrar(email, SENHA).andExpect(status().isCreated())
+        var convite = convites.criar(email.strip());
+        var resposta = cadastrar(email, SENHA, convite.codigo()).andExpect(status().isCreated())
                 .andExpect(header().exists(HttpHeaders.LOCATION))
                 .andExpect(jsonPath("$.criadoEm").exists())
                 .andExpect(jsonPath("$.senha").doesNotExist()).andExpect(jsonPath("$.senhaHash").doesNotExist())
@@ -215,7 +332,46 @@ class UsuarioIntegrationTest {
     }
 
     private ResultActions cadastrar(String email, String senha) throws Exception {
-        return mvc.perform(post("/api/usuarios").contentType(APPLICATION_JSON).content(json(email, senha)));
+        return cadastrar(email, senha, CODIGO_DESCONHECIDO);
+    }
+
+    private ResultActions cadastrar(String email, String senha, String convite) throws Exception {
+        return mvc.perform(post("/api/usuarios").contentType(APPLICATION_JSON).content("""
+                {"email":"%s","senha":"%s","codigoConvite":"%s"}
+                """.formatted(email, senha, convite)));
+    }
+
+    private String executarComando(Path arquivoSaida, String... argumentos) throws Exception {
+        var processo = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-cp", System.getProperty("java.class.path"), "br.com.financas.backend.BackendApplication", "convites");
+        processo.command().addAll(List.of(argumentos));
+        processo.environment().put("SPRING_CONFIG_IMPORT", "");
+        processo.environment().put("SPRING_DATASOURCE_URL", POSTGRES.getJdbcUrl());
+        processo.environment().put("SPRING_DATASOURCE_USERNAME", POSTGRES.getUsername());
+        processo.environment().put("SPRING_DATASOURCE_PASSWORD", POSTGRES.getPassword());
+        var comando = processo.redirectErrorStream(true).redirectOutput(arquivoSaida.toFile()).start();
+        try {
+            assertThat(comando.waitFor(40, TimeUnit.SECONDS)).isTrue();
+            String saida = Files.readString(arquivoSaida);
+            assertThat(comando.exitValue()).as("Saída do comando: %s", saida).isZero();
+            return saida;
+        } finally {
+            comando.destroyForcibly();
+        }
+    }
+
+    private MockHttpSession entrar(String email) throws Exception {
+        return (MockHttpSession) iniciarLogin(email).andExpect(status().isNoContent())
+                .andReturn().getRequest().getSession(false);
+    }
+
+    private ResultActions iniciarLogin(String email) throws Exception {
+        var resposta = mvc.perform(get("/api/sessao/csrf")).andExpect(status().isOk()).andReturn();
+        var sessao = (MockHttpSession) resposta.getRequest().getSession(false);
+        String json = resposta.getResponse().getContentAsString();
+        return mvc.perform(post("/api/sessao").session(sessao)
+                .header(JsonPath.<String>read(json, "$.headerName"), JsonPath.<String>read(json, "$.token"))
+                .contentType(APPLICATION_FORM_URLENCODED).param("email", email).param("senha", SENHA));
     }
 
     private String json(String email, String senha) {

@@ -21,6 +21,8 @@ import br.com.financas.backend.orcamento.OrcamentoNaoEncontradoException;
 import br.com.financas.backend.previsao.PrevisaoGastoNaoEncontradaException;
 import br.com.financas.backend.transacao.ImportacaoOfxException;
 import br.com.financas.backend.transacao.TransacaoNaoEncontradaException;
+import br.com.financas.backend.usuario.AlteracaoEmailUsuarioNaoPermitidaException;
+import br.com.financas.backend.usuario.ConviteCadastroInvalidoException;
 import br.com.financas.backend.usuario.EmailUsuarioDuplicadoException;
 import br.com.financas.backend.usuario.UsuarioNaoEncontradoException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -193,6 +195,17 @@ public class ApiExceptionHandler {
     @ExceptionHandler(EmailUsuarioDuplicadoException.class)
     public ProblemDetail emailDuplicado(Locale locale) {
         return problema(HttpStatus.CONFLICT, "USUARIO_EMAIL_DUPLICADO", "usuario.emailDuplicado", locale);
+    }
+
+    @ExceptionHandler(ConviteCadastroInvalidoException.class)
+    public ProblemDetail conviteInvalido(Locale locale) {
+        return problema(HttpStatus.FORBIDDEN, "CONVITE_CADASTRO_INVALIDO", "usuario.convite.invalido", locale);
+    }
+
+    @ExceptionHandler(AlteracaoEmailUsuarioNaoPermitidaException.class)
+    public ProblemDetail trocaDeEmailNegada(Locale locale) {
+        return problema(HttpStatus.FORBIDDEN, "USUARIO_ALTERACAO_EMAIL_NAO_PERMITIDA",
+                "usuario.alteracaoEmailNaoPermitida", locale);
     }
 
     @ExceptionHandler(AuthenticationException.class)

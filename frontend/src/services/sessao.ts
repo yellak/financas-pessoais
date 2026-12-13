@@ -24,10 +24,10 @@ export async function cabecalhoCsrf() {
 }
 
 export const sessaoApi = {
-  cadastrar: (credenciais: Credenciais) =>
+  cadastrar: (dados: Credenciais & { codigoConvite: string }) =>
     requisitar<Usuario>('usuarios.cadastrar', '/api/usuarios', {
       method: 'POST',
-      body: JSON.stringify(credenciais),
+      body: JSON.stringify(dados),
     }),
   async atual() {
     try {

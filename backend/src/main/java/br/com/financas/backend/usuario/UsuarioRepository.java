@@ -12,6 +12,12 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     @Query("select u from Usuario u where lower(u.email) = lower(:email)")
     Optional<Usuario> buscarPorEmail(String email);
 
+    boolean existsByIdAndAtivoTrue(Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from Usuario u where lower(u.email) = lower(:email)")
+    Optional<Usuario> buscarPorEmailParaAlterar(String email);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from Usuario u where u.id = :id")
     Optional<Usuario> buscarParaAlterar(Long id);

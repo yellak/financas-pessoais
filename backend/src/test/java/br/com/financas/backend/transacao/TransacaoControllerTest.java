@@ -56,7 +56,7 @@ class TransacaoControllerTest {
     void autenticar() {
         usuario = mock(UsuarioAutenticado.class);
         when(usuario.id()).thenReturn(USUARIO_ID);
-        when(usuarios.existsById(USUARIO_ID)).thenReturn(true);
+        when(usuarios.existsByIdAndAtivoTrue(USUARIO_ID)).thenReturn(true);
     }
 
     @Test
