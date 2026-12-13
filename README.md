@@ -118,11 +118,11 @@ A interface lista as categorias e abre janelas modais para cadastrar, editar ou 
 
 Em `/transacoes`, o extrato paginado agrupa os lançamentos por dia em cada página, do mais recente para o mais antigo. Use **Nova transação** para cadastrar e as ações de cada linha para visualizar, editar ou excluir. No formulário, digite o valor e use o botão de sinal para alternar entre despesa (`-` em vermelho) e receita (`+` em verde). Novas transações começam como despesas.
 
-Use **Importar** para anexar um extrato bancário ou de cartão em reais. O aplicativo aceita OFX 1.x e 2.x de até 1 MB e 5.000 lançamentos. Em **Transações a inserir**, complete a categoria de cada lançamento e revise a data, a descrição e o valor. **Finalizar** grava o lote e atualiza o extrato. Ao escolher **Voltar para Transações**, confirme o descarte para apagar a revisão.
+Use **Importar** para anexar um extrato bancário ou de cartão em reais. O aplicativo aceita OFX 1.x e 2.x de até 1 MB e 5.000 lançamentos. Em **Transações a inserir**, escolha a categoria de cada lançamento na lista em ordem alfabética e revise a data, a descrição e o valor. Em português do Brasil, a data usa dia, mês e ano. **Finalizar** grava o lote e atualiza o extrato. Ao escolher **Voltar para Transações**, confirme o descarte para apagar a revisão.
 
-No extrato, use **Adicionar filtro** para montar as condições e **Aplicar filtros** para atualizar a lista. Com **Categoria (nome)** e **Igual**, digite qualquer trecho do nome para filtrar as opções, como `ado` para encontrar **Mercado**, e escolha a categoria. A busca ignora maiúsculas e minúsculas. Cada condição pode ser negada individualmente. Para voltar à lista completa, remova os filtros e aplique novamente.
+No extrato, use **Adicionar filtro** para montar as condições e **Aplicar filtros** para atualizar a lista. Ao escolher **Igual** em **Categoria (nome)** ou **Grupo Orçamentário**, digite qualquer trecho do nome para filtrar as opções, como `ado` para encontrar **Mercado**, e escolha a opção desejada. A busca ignora maiúsculas e minúsculas. O filtro de grupo inclui as transações de todas as categorias vinculadas a ele. Cada condição pode ser negada individualmente. Para voltar à lista completa, remova os filtros e aplique novamente.
 
-**Saldo atual** soma o saldo inicial aos lançamentos da conta até hoje, no horário de São Paulo. Use **Editar saldo atual** no cartão para informar o total desejado. O aplicativo recalcula o saldo inicial e esse ajuste também entra nos saldos históricos. Quando os filtros deslocam a referência para outra data, **Saldo em** mostra o total acumulado nessa data e a edição fica desabilitada. Filtros de categoria, descrição e valor alteram as linhas do extrato.
+**Saldo atual** soma o saldo inicial aos lançamentos da conta até hoje, no horário de São Paulo. Use **Editar saldo atual** no cartão para informar o total desejado. O aplicativo recalcula o saldo inicial e esse ajuste também entra nos saldos históricos. Quando os filtros deslocam a referência para outra data, **Saldo em** mostra o total acumulado nessa data e a edição fica desabilitada. Filtros de categoria, grupo orçamentário, descrição e valor alteram as linhas do extrato.
 
 ### Rodar no Android com Capacitor
 
@@ -381,6 +381,7 @@ Para filtrar, envie `filtros` no corpo JSON do `POST /api/transacoes/busca`. Env
 | `DATA` | `IGUAL`, `MAIOR`, `MENOR`, `MAIOR_OU_IGUAL`, `MENOR_OU_IGUAL` | Data no formato `AAAA-MM-DD` |
 | `VALOR` | `IGUAL`, `MAIOR`, `MENOR`, `MAIOR_OU_IGUAL`, `MENOR_OU_IGUAL` | Valor com sinal opcional e ponto como separador decimal |
 | `DESCRICAO`, `CATEGORIA` | `IGUAL`, `CONTEM` | Texto sem distinção entre maiúsculas e minúsculas. Categoria compara o nome e `CONTEM` procura um trecho literal |
+| `GRUPO_ORCAMENTARIO` | `IGUAL`, `CONTEM` | Nome do grupo, sem distinção entre maiúsculas e minúsculas. Inclui transações vinculadas a qualquer categoria dos grupos encontrados |
 
 Todas as rotas exigem sessão. POST, PUT e DELETE também exigem o token CSRF. Dados inválidos retornam `400`, sessão ausente ou expirada retorna `401` e token CSRF ausente ou inválido em sessão autenticada retorna `403`. Consultar, editar ou excluir uma transação inexistente ou de outra conta retorna `404`. Criar ou editar com uma categoria inexistente ou de outra conta também retorna `404`.
 

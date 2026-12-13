@@ -81,8 +81,12 @@ beforeEach(() => {
       return Response.json({ headerName: 'X-CSRF-TOKEN', token: 'csrf-teste' })
     if (typeof url !== 'string') throw new Error('Rota de teste inválida')
     if (opcoes?.method) return gravar(url, opcoes)
-    if (url === '/api/categorias') return Response.json([categoria])
-    if (url === '/api/grupos-orcamentarios') return Response.json([grupo])
+    if (url === '/api/categorias') {
+      return Response.json([categoria, { ...categoria, id: 9, nome: 'Água' }])
+    }
+    if (url === '/api/grupos-orcamentarios') {
+      return Response.json([grupo, { ...grupo, id: 9, nome: 'Água e luz' }])
+    }
     if (url === rota) return Response.json([resumo, { ...resumo, id: 6, competencia: '2020-12' }])
     if (url === detalhe) return Response.json(orcamento)
     return new Response(null, { status: 404 })
@@ -300,6 +304,14 @@ describe('Orçamento Mensal', () => {
     await flushPromises()
     const editor = pagina.get('dialog form')
     const vinculo = editor.get<HTMLSelectElement>('select[name="classificacao"]')
+    expect(
+      vinculo
+        .findAll('optgroup')
+        .map((secao) => secao.findAll('option').map((item) => item.text())),
+    ).toEqual([
+      ['Água', 'Outros'],
+      ['Água e luz', 'Essenciais'],
+    ])
     expect(vinculo.element.value).toBe('grupo:5')
     await vinculo.setValue('categoria:5')
     await editor.trigger('submit')

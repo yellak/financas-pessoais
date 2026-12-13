@@ -24,7 +24,7 @@ public record FiltroTransacao(
         if (campo == null || operacao == null || operacao == Operacao.IGUAL) {
             return true;
         }
-        boolean campoTexto = campo == Campo.DESCRICAO || campo == Campo.CATEGORIA;
+        boolean campoTexto = campo == Campo.DESCRICAO || campo == Campo.CATEGORIA || campo == Campo.GRUPO_ORCAMENTARIO;
         return campoTexto == (operacao == Operacao.CONTEM);
     }
 
@@ -47,7 +47,7 @@ public record FiltroTransacao(
     }
 
     public enum Campo {
-        DATA, DESCRICAO, CATEGORIA, VALOR
+        DATA, DESCRICAO, CATEGORIA, GRUPO_ORCAMENTARIO, VALOR
     }
 
     public enum Operacao {

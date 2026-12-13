@@ -8,6 +8,7 @@ import java.util.List;
 
 import br.com.financas.backend.categoria.CategoriaNaoEncontradaException;
 import br.com.financas.backend.categoria.CategoriaRepository;
+import br.com.financas.backend.grupo.GrupoOrcamentario;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Predicate;
@@ -163,6 +164,16 @@ public class TransacaoService {
                     case VALOR -> comparar(criterios, transacao.get("valor"), filtro.operacao(), new BigDecimal(filtro.valor()));
                     case DESCRICAO -> compararTexto((HibernateCriteriaBuilder) criterios, transacao.get("descricao"), filtro);
                     case CATEGORIA -> compararTexto((HibernateCriteriaBuilder) criterios, transacao.get("categoria").get("nome"), filtro);
+                    case GRUPO_ORCAMENTARIO -> {
+                        var vinculos = consulta.subquery(Integer.class);
+                        var grupo = vinculos.from(GrupoOrcamentario.class);
+                        var categoriaDoGrupo = grupo.join("categorias");
+                        vinculos.select(criterios.literal(1)).where(
+                                criterios.equal(grupo.get("usuarioId"), usuarioId),
+                                criterios.equal(categoriaDoGrupo.get("id"), transacao.get("categoriaId")),
+                                compararTexto((HibernateCriteriaBuilder) criterios, grupo.get("nome"), filtro));
+                        yield criterios.exists(vinculos);
+                    }
                 };
                 condicoes.add(filtro.negar() ? condicao.not() : condicao);
             }

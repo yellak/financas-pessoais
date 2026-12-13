@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { nextTick, ref, useId } from 'vue'
+import { nextTick, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import BuscaCategoriaFiltro from './BuscaCategoriaFiltro.vue'
+import { useRouter } from 'vue-router'
 import type { Categoria } from '../services/categorias'
+import { gruposApi, type GrupoOrcamentario } from '../services/grupos'
+import { ErroApi } from '../services/http'
 import type {
   CampoFiltroTransacao,
   FiltroTransacao,
   OperacaoFiltroTransacao,
 } from '../services/transacoes'
+import BuscaNomeFiltro from './BuscaNomeFiltro.vue'
 
 const props = defineProps<{
   ocupado: boolean
@@ -16,8 +19,15 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ aplicar: [filtros: FiltroTransacao[]] }>()
 const { t, locale } = useI18n()
+const router = useRouter()
 
-const campos: CampoFiltroTransacao[] = ['DATA', 'DESCRICAO', 'CATEGORIA', 'VALOR']
+const campos: CampoFiltroTransacao[] = [
+  'DATA',
+  'DESCRICAO',
+  'CATEGORIA',
+  'GRUPO_ORCAMENTARIO',
+  'VALOR',
+]
 const operacoesTexto: OperacaoFiltroTransacao[] = ['IGUAL', 'CONTEM']
 const operacoesOrdenaveis: OperacaoFiltroTransacao[] = [
   'IGUAL',
@@ -29,6 +39,9 @@ const operacoesOrdenaveis: OperacaoFiltroTransacao[] = [
 
 type LinhaFiltro = FiltroTransacao & { id: number }
 const filtros = ref<LinhaFiltro[]>([])
+const grupos = ref<GrupoOrcamentario[] | null>(null)
+const carregandoGrupos = ref(false)
+const falhaGrupos = ref(false)
 const erro = ref('')
 const idInvalido = ref<number | null>(null)
 const botaoAdicionar = ref<HTMLButtonElement | null>(null)
@@ -38,6 +51,43 @@ let proximoId = 0
 function operacoes(campo: CampoFiltroTransacao) {
   return campo === 'DATA' || campo === 'VALOR' ? operacoesOrdenaveis : operacoesTexto
 }
+
+function usaSugestoes(campo: CampoFiltroTransacao, operacao: OperacaoFiltroTransacao) {
+  return operacao === 'IGUAL' && (campo === 'CATEGORIA' || campo === 'GRUPO_ORCAMENTARIO')
+}
+
+function itensDoCampo(campo: CampoFiltroTransacao) {
+  return campo === 'CATEGORIA' ? props.categorias : (grupos.value ?? [])
+}
+
+async function carregarGrupos() {
+  if (carregandoGrupos.value) return
+  carregandoGrupos.value = true
+  falhaGrupos.value = false
+  try {
+    grupos.value = (await gruposApi.listar()).sort((a, b) =>
+      a.nome.localeCompare(b.nome, locale.value),
+    )
+  } catch (falha) {
+    if (falha instanceof ErroApi && falha.status === 401) {
+      await router.replace({ name: 'login', query: { sessao: 'expirada' } })
+    } else {
+      falhaGrupos.value = true
+    }
+  } finally {
+    carregandoGrupos.value = false
+  }
+}
+
+watch(
+  () =>
+    filtros.value.some(
+      ({ campo, operacao }) => campo === 'GRUPO_ORCAMENTARIO' && operacao === 'IGUAL',
+    ),
+  (precisaDeGrupos) => {
+    if (precisaDeGrupos && grupos.value === null) void carregarGrupos()
+  },
+)
 
 function limparErro() {
   erro.value = ''
@@ -65,6 +115,13 @@ function mudarCampo(filtro: LinhaFiltro) {
   if (!operacoes(filtro.campo).includes(filtro.operacao)) filtro.operacao = 'IGUAL'
 }
 
+function mensagemVazia(campo: CampoFiltroTransacao) {
+  if (campo === 'CATEGORIA') return t('transacoes.filtros.semCategorias')
+  if (carregandoGrupos.value) return t('transacoes.filtros.carregandoGrupos')
+  if (falhaGrupos.value) return t('transacoes.filtros.falhaGrupos')
+  return t('transacoes.filtros.semGrupos')
+}
+
 function aplicar() {
   limparErro()
   const dados: FiltroTransacao[] = []
@@ -73,13 +130,15 @@ function aplicar() {
     let valorFiltro = valor
     if (!texto) {
       erro.value = t('transacoes.filtros.valorObrigatorio')
-    } else if (campo === 'CATEGORIA' && operacao === 'IGUAL') {
+    } else if (usaSugestoes(campo, operacao)) {
       const nome = texto.toLocaleLowerCase(locale.value)
-      const categoria = props.categorias.find(
+      const item = itensDoCampo(campo).find(
         (item) => item.nome.toLocaleLowerCase(locale.value) === nome,
       )
-      if (categoria) valorFiltro = categoria.nome
-      else erro.value = t('transacoes.filtros.categoriaInvalida')
+      if (item) valorFiltro = item.nome
+      else if (campo === 'CATEGORIA') erro.value = t('transacoes.filtros.categoriaInvalida')
+      else if (grupos.value === null) erro.value = mensagemVazia(campo)
+      else erro.value = t('transacoes.filtros.grupoInvalido')
     } else if (campo === 'VALOR' && !/^[+-]?\d{1,17}(?:[.,]\d{1,2})?$/.test(texto)) {
       erro.value = t('transacoes.filtros.numeroInvalido')
     }
@@ -150,16 +209,33 @@ function aplicar() {
             </option>
           </select>
         </label>
-        <div v-if="filtro.campo === 'CATEGORIA' && filtro.operacao === 'IGUAL'" class="field">
+        <div v-if="usaSugestoes(filtro.campo, filtro.operacao)" class="field">
           <label :for="`${grupoId}-valor-${filtro.id}`">{{ t('transacoes.filtros.valor') }}</label>
-          <BuscaCategoriaFiltro
+          <BuscaNomeFiltro
             :id="`${grupoId}-valor-${filtro.id}`"
+            :key="filtro.campo"
             v-model="filtro.valor"
-            :categorias="categorias"
+            :itens="itensDoCampo(filtro.campo)"
+            :rotulo-lista="
+              t(
+                filtro.campo === 'CATEGORIA'
+                  ? 'transacoes.filtros.listaCategorias'
+                  : 'transacoes.filtros.listaGrupos',
+              )
+            "
+            :mensagem-vazia="mensagemVazia(filtro.campo)"
             :desabilitado="ocupado"
             :erro-id="idInvalido === filtro.id ? `${grupoId}-erro` : undefined"
             @update:model-value="limparErro"
           />
+          <button
+            v-if="filtro.campo === 'GRUPO_ORCAMENTARIO' && falhaGrupos"
+            type="button"
+            class="text-button"
+            @click="carregarGrupos"
+          >
+            {{ t('transacoes.filtros.recarregarGrupos') }}
+          </button>
         </div>
         <label v-else class="field">
           <span>{{ t('transacoes.filtros.valor') }}</span>

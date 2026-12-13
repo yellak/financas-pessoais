@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { Categoria } from '../services/categorias'
+
+type Item = { id: number; nome: string }
 
 const props = defineProps<{
   id: string
-  categorias: Categoria[]
+  itens: Item[]
+  rotuloLista: string
+  mensagemVazia: string
   desabilitado: boolean
   erroId?: string
 }>()
@@ -14,23 +17,21 @@ const { t, locale } = useI18n()
 const aberto = ref(false)
 const busca = ref('')
 const indiceAtivo = ref(-1)
-const listaId = computed(() => `${props.id}-categorias`)
+const listaId = computed(() => `${props.id}-opcoes`)
 const opcoes = computed(() => {
   const trecho = busca.value.trim().toLocaleLowerCase(locale.value)
-  return props.categorias.filter(({ nome }) =>
-    nome.toLocaleLowerCase(locale.value).includes(trecho),
-  )
+  return props.itens.filter(({ nome }) => nome.toLocaleLowerCase(locale.value).includes(trecho))
 })
 const opcaoAtiva = computed(() => opcoes.value[indiceAtivo.value])
 
-function idOpcao(categoria: Categoria) {
-  return `${listaId.value}-${categoria.id}`
+function idOpcao(item: Item) {
+  return `${listaId.value}-${item.id}`
 }
 
 function abrir() {
   if (aberto.value || props.desabilitado) return
   const nomeCompleto = valor.value.trim().toLocaleLowerCase(locale.value)
-  busca.value = props.categorias.some(
+  busca.value = props.itens.some(
     ({ nome }) => nome.toLocaleLowerCase(locale.value) === nomeCompleto,
   )
     ? ''
@@ -49,8 +50,8 @@ function fechar() {
   indiceAtivo.value = -1
 }
 
-function escolher(categoria: Categoria) {
-  valor.value = categoria.nome
+function escolher(item: Item) {
+  valor.value = item.nome
   fechar()
 }
 
@@ -87,7 +88,7 @@ watch(
 </script>
 
 <template>
-  <div class="busca-categoria">
+  <div class="busca-nome">
     <input
       :id="id"
       v-model="valor"
@@ -95,7 +96,7 @@ watch(
       role="combobox"
       autocomplete="off"
       maxlength="100"
-      :placeholder="t('transacoes.filtros.buscarCategoria')"
+      :placeholder="t('transacoes.filtros.buscarNome')"
       :disabled="desabilitado"
       aria-autocomplete="list"
       :aria-expanded="aberto"
@@ -113,26 +114,26 @@ watch(
       @keydown.esc="cancelar"
     />
     <div v-if="aberto" class="sugestoes">
-      <ul :id="listaId" role="listbox" :aria-label="t('transacoes.filtros.listaCategorias')">
+      <ul :id="listaId" role="listbox" :aria-label="rotuloLista">
         <li
-          v-for="(categoria, indice) in opcoes"
-          :id="idOpcao(categoria)"
-          :key="categoria.id"
+          v-for="(item, indice) in opcoes"
+          :id="idOpcao(item)"
+          :key="item.id"
           role="option"
           :aria-selected="indice === indiceAtivo"
           @mousedown.prevent
-          @click="escolher(categoria)"
+          @click="escolher(item)"
         >
-          {{ categoria.nome }}
+          {{ item.nome }}
         </li>
       </ul>
-      <p v-if="!opcoes.length" role="status">{{ t('transacoes.filtros.semCategorias') }}</p>
+      <p v-if="!opcoes.length" role="status">{{ mensagemVazia }}</p>
     </div>
   </div>
 </template>
 
 <style scoped>
-.busca-categoria {
+.busca-nome {
   position: relative;
 }
 

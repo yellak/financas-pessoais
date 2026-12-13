@@ -31,7 +31,8 @@ export interface ResumoMensalTransacoes {
   gastosPorCategoria: { id: number; nome: string; valor: string }[]
 }
 
-export type CampoFiltroTransacao = 'DATA' | 'DESCRICAO' | 'CATEGORIA' | 'VALOR'
+export type CampoFiltroTransacao =
+  'DATA' | 'DESCRICAO' | 'CATEGORIA' | 'GRUPO_ORCAMENTARIO' | 'VALOR'
 export type OperacaoFiltroTransacao =
   'IGUAL' | 'CONTEM' | 'MAIOR' | 'MENOR' | 'MAIOR_OU_IGUAL' | 'MENOR_OU_IGUAL'
 

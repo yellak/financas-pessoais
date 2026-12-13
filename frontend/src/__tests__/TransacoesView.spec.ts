@@ -258,6 +258,55 @@ describe('Transações', () => {
     )
   })
 
+  it('lista grupos orçamentários, busca pelo meio do nome e envia o grupo escolhido', async () => {
+    const responderPadrao = requisitar.getMockImplementation()!
+    requisitar.mockImplementation(async (rota, opcoes) => {
+      if (rota === '/api/grupos-orcamentarios') {
+        return Response.json([
+          { id: 7, nome: 'Fixos', categorias: [] },
+          { id: 8, nome: 'Diversos', categorias: [] },
+        ])
+      }
+      if (rota === '/api/transacoes/busca') return respostaPagina([compra])
+      return responderPadrao(rota, opcoes)
+    })
+    const pagina = await montar()
+    const filtros = pagina.get('form.filters')
+    expect(requisitar).not.toHaveBeenCalledWith('/api/grupos-orcamentarios', expect.anything())
+    await filtros.get('button[type="button"]').trigger('click')
+    await filtros.get('select').setValue('GRUPO_ORCAMENTARIO')
+    await flushPromises()
+
+    const campo = filtros.get<HTMLInputElement>('[role="combobox"]')
+    await campo.trigger('focus')
+    const lista = filtros.get('[aria-label="Grupos orçamentários disponíveis"]')
+    expect(lista.findAll('[role="option"]').map((item) => item.text())).toEqual([
+      'Diversos',
+      'Fixos',
+    ])
+    await campo.setValue('VERS')
+    const opcao = lista.get('[role="option"]')
+    expect(lista.findAll('[role="option"]')).toHaveLength(1)
+    expect(opcao.text()).toBe('Diversos')
+    await opcao.trigger('click')
+    await filtros.trigger('submit')
+    await flushPromises()
+
+    expect(requisitar).toHaveBeenCalledWith(
+      '/api/transacoes/busca',
+      expect.objectContaining({
+        body: JSON.stringify({
+          pagina: 0,
+          ordenarPor: 'DATA',
+          direcao: 'DESC',
+          filtros: [
+            { campo: 'GRUPO_ORCAMENTARIO', negar: false, operacao: 'IGUAL', valor: 'Diversos' },
+          ],
+        }),
+      }),
+    )
+  })
+
   it('pede o valor de um filtro vazio antes de consultar a API', async () => {
     const pagina = await montar()
     const filtros = pagina.get('form.filters')

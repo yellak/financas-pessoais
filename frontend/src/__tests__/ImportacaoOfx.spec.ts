@@ -9,9 +9,14 @@ import TransacoesView from '../views/TransacoesView.vue'
 
 const importacao = '/api/transacoes/importacao'
 const requisitar = vi.fn<typeof fetch>()
+const mostrarCalendario = vi.fn<() => void>()
 let wrapper: VueWrapper | undefined
 
 beforeAll(() => {
+  Object.defineProperty(HTMLInputElement.prototype, 'showPicker', {
+    configurable: true,
+    value: mostrarCalendario,
+  })
   Object.defineProperties(HTMLDialogElement.prototype, {
     showModal: {
       configurable: true,
@@ -35,7 +40,11 @@ beforeEach(() => {
       return Response.json({ headerName: 'X-CSRF-TOKEN', token: 'token-teste' })
     }
     if (url === '/api/categorias') {
-      return Response.json([{ id: 7, nome: 'Alimentação', ativa: true, descricao: null }])
+      return Response.json([
+        { id: 8, nome: 'Transporte', ativa: true, descricao: null },
+        { id: 7, nome: 'Alimentação', ativa: true, descricao: null },
+        { id: 9, nome: 'Água', ativa: false, descricao: null },
+      ])
     }
     if (typeof url === 'string' && url.startsWith('/api/orcamentos-mensais/acompanhamento?')) {
       return Response.json({ competencia: '2026-12', orcamentoId: null, itens: [] })
@@ -134,7 +143,28 @@ it('envia o OFX, permite editar os dados e finaliza depois de informar a categor
   expect(pagina.text()).not.toContain('Filtros')
   expect(pagina.get<HTMLButtonElement>('button[type=submit]').element.disabled).toBe(true)
 
-  await pagina.get('select').setValue(7)
+  const seletorCategoria = pagina.get('select')
+  expect(seletorCategoria.findAll('option').map((opcao) => opcao.text())).toEqual([
+    'Selecione uma categoria',
+    'Água (inativa)',
+    'Alimentação',
+    'Transporte',
+  ])
+  await seletorCategoria.setValue(7)
+  const campoData = pagina.get<HTMLInputElement>('#ofx-data-0')
+  expect(campoData.element.value).toBe('10/12/2026')
+  await pagina.get('[aria-label="Abrir calendário"]').trigger('click')
+  expect(mostrarCalendario).toHaveBeenCalledOnce()
+  await pagina.get('input[type="date"]').setValue('2026-12-11')
+  expect(campoData.element.value).toBe('11/12/2026')
+  await campoData.setValue('31/02/2026')
+  await campoData.trigger('blur')
+  expect(campoData.attributes('aria-invalid')).toBe('true')
+  expect(pagina.get<HTMLButtonElement>('button[type=submit]').element.disabled).toBe(true)
+  await campoData.setValue('09122026')
+  await campoData.trigger('blur')
+  expect(campoData.element.value).toBe('09/12/2026')
+  expect(pagina.get('time[datetime="2026-12-09"]').text()).toBe('09/12/2026')
   await pagina.get('textarea').setValue('Padaria revisada')
   await pagina.get('input[inputmode=decimal]').setValue('20,40')
   expect(pagina.get<HTMLButtonElement>('button[type=submit]').element.disabled).toBe(false)
@@ -146,7 +176,7 @@ it('envia o OFX, permite editar os dados e finaliza depois de informar a categor
   )?.[1]
   expect(JSON.parse(String(gravacao?.body))).toEqual({
     transacoes: [
-      { data: '2026-12-10', categoriaId: 7, descricao: 'Padaria revisada', valor: '-20.40' },
+      { data: '2026-12-09', categoriaId: 7, descricao: 'Padaria revisada', valor: '-20.40' },
     ],
   })
   expect(revisaoOfx.value).toBeNull()

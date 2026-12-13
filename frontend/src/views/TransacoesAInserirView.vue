@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, RouterLink, useRouter } from 'vue-router'
 import AppModal from '../components/AppModal.vue'
@@ -20,9 +20,35 @@ const itemAberto = ref<number | null>(0)
 const destino = ref<string | null>(null)
 const operacao = ref<'finalizar' | 'descartar' | null>(null)
 const titulo = ref<HTMLHeadingElement | null>(null)
+const podeAbrirCalendario = typeof HTMLInputElement.prototype.showPicker === 'function'
+const formatoData = computed(() => {
+  const formatador = new Intl.DateTimeFormat(locale.value, {
+    calendar: 'gregory',
+    numberingSystem: 'latn',
+    timeZone: 'UTC',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  })
+  const partes = formatador.formatToParts(new Date('2000-12-31T00:00:00Z'))
+  const comSeparadores = partes.map(({ type, value }) => {
+    if (type === 'literal') return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    return `(?<${type}>[0-9]{${type === 'year' ? '4' : '1,2'}})`
+  })
+  const soDigitos = partes
+    .filter(({ type }) => type !== 'literal')
+    .map(({ type }) => `(?<${type}>[0-9]{${type === 'year' ? '4' : '2'}})`)
+  return {
+    formatador,
+    comSeparadores: new RegExp(`^${comSeparadores.join('')}$`),
+    soDigitos: new RegExp(`^${soDigitos.join('')}$`),
+  }
+})
 const itens = ref(
   lote?.transacoes.map((transacao) => ({
     data: transacao.data ?? '',
+    dataDigitada: formatarData(transacao.data ?? ''),
+    dataInvalida: false,
     descricao: transacao.descricao,
     categoriaId: 0,
     valor: paraCampoDecimal(transacao.valor?.replace(/^-/, '') ?? null),
@@ -32,7 +58,9 @@ const itens = ref(
 const categoriasPorId = computed(
   () => new Map(categorias.value.map((item) => [item.id, item.nome])),
 )
-const formatoData = computed(() => new Intl.DateTimeFormat(locale.value, { timeZone: 'UTC' }))
+const categoriasOrdenadas = computed(() =>
+  [...categorias.value].sort((a, b) => a.nome.localeCompare(b.nome, locale.value)),
+)
 const formatoValor = computed(
   () =>
     new Intl.NumberFormat(locale.value, {
@@ -54,6 +82,46 @@ function dataValida(valor: string) {
   const data = new Date(`${valor}T00:00:00Z`)
   return Number.isFinite(data.valueOf()) && data.toISOString().slice(0, 10) === valor
 }
+
+function formatarData(valor: string) {
+  if (!dataValida(valor)) return ''
+  return formatoData.value.formatador
+    .formatToParts(new Date(`${valor}T00:00:00Z`))
+    .map(({ type, value }) => (type === 'year' ? value.padStart(4, '0') : value))
+    .join('')
+}
+
+function digitarData(item: Item, evento: Event) {
+  item.dataDigitada = (evento.currentTarget as HTMLInputElement).value
+  const texto = item.dataDigitada.trim()
+  const { comSeparadores, soDigitos } = formatoData.value
+  const partes = (comSeparadores.exec(texto) ?? soDigitos.exec(texto))?.groups
+  const { year, month, day } = partes ?? {}
+  const iso =
+    year && month && day ? `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}` : ''
+  item.data = dataValida(iso) ? iso : ''
+  item.dataInvalida = false
+}
+
+function normalizarData(item: Item) {
+  if (item.data) item.dataDigitada = formatarData(item.data)
+  item.dataInvalida = Boolean(item.dataDigitada.trim()) && !item.data
+}
+
+function escolherData(item: Item, evento: Event) {
+  item.data = (evento.currentTarget as HTMLInputElement).value
+  item.dataDigitada = formatarData(item.data)
+  item.dataInvalida = false
+}
+
+function abrirCalendario(indice: number) {
+  const campo = document.getElementById(`ofx-calendario-${indice}`) as HTMLInputElement | null
+  campo?.showPicker()
+}
+
+watch(locale, () => {
+  for (const item of itens.value) normalizarData(item)
+})
 
 function dadosDoItem(item: Item): AjusteOfx | null {
   const descricao = item.descricao.trim()
@@ -212,7 +280,7 @@ onMounted(async () => {
               <h2>{{ item.descricao.trim() || t('transacoes.importacao.semDescricao') }}</h2>
               <p>
                 <time v-if="dataValida(item.data)" :datetime="item.data">
-                  {{ formatoData.format(new Date(`${item.data}T00:00:00Z`)) }}
+                  {{ formatarData(item.data) }}
                 </time>
                 <span v-if="categoriasPorId.has(item.categoriaId)">{{
                   categoriasPorId.get(item.categoriaId)
@@ -250,10 +318,63 @@ onMounted(async () => {
             class="edicao"
             :disabled="operacao !== null"
           >
-            <label class="field">
-              <span>{{ t('transacoes.data') }}</span>
-              <input v-model="item.data" type="date" min="0001-01-01" max="9999-12-31" required />
-            </label>
+            <div class="field">
+              <label :for="`ofx-data-${indice}`">{{ t('transacoes.data') }}</label>
+              <div class="campo-data" :class="{ 'com-calendario': podeAbrirCalendario }">
+                <input
+                  :id="`ofx-data-${indice}`"
+                  :value="item.dataDigitada"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  :placeholder="t('transacoes.importacao.formatoData')"
+                  :aria-invalid="item.dataInvalida || undefined"
+                  :aria-describedby="item.dataInvalida ? `ofx-data-erro-${indice}` : undefined"
+                  required
+                  @input="digitarData(item, $event)"
+                  @blur="normalizarData(item)"
+                />
+                <template v-if="podeAbrirCalendario">
+                  <input
+                    :id="`ofx-calendario-${indice}`"
+                    :value="item.data"
+                    class="seletor-data"
+                    type="date"
+                    min="0001-01-01"
+                    max="9999-12-31"
+                    tabindex="-1"
+                    aria-hidden="true"
+                    @change="escolherData(item, $event)"
+                  />
+                  <button
+                    type="button"
+                    class="botao-calendario"
+                    :aria-label="t('transacoes.importacao.abrirCalendario')"
+                    @click="abrirCalendario(indice)"
+                  >
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      aria-hidden="true"
+                    >
+                      <rect x="3" y="5" width="18" height="16" rx="2" />
+                      <path d="M16 3v4M8 3v4M3 10h18" />
+                    </svg>
+                  </button>
+                </template>
+              </div>
+              <p v-if="item.dataInvalida" :id="`ofx-data-erro-${indice}`" class="erro-data">
+                {{
+                  t('transacoes.importacao.dataInvalida', {
+                    formato: t('transacoes.importacao.formatoData'),
+                  })
+                }}
+              </p>
+            </div>
             <div class="field">
               <label :for="`ofx-valor-${indice}`">{{ t('transacoes.valor') }}</label>
               <div class="valor-editavel">
@@ -294,7 +415,11 @@ onMounted(async () => {
                 <option :value="0" disabled>
                   {{ t('transacoes.formulario.selecionarCategoria') }}
                 </option>
-                <option v-for="categoria in categorias" :key="categoria.id" :value="categoria.id">
+                <option
+                  v-for="categoria in categoriasOrdenadas"
+                  :key="categoria.id"
+                  :value="categoria.id"
+                >
                   {{
                     categoria.ativa
                       ? categoria.nome
@@ -445,6 +570,43 @@ onMounted(async () => {
 .edicao .field {
   min-width: 0;
   margin: 0;
+}
+.campo-data {
+  position: relative;
+}
+.campo-data.com-calendario input[type='text'] {
+  padding-inline-end: 46px;
+}
+.campo-data .seletor-data {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.botao-calendario {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--cor-texto);
+}
+.campo-data input::placeholder {
+  font-size: 12px;
+}
+.erro-data {
+  margin: 0;
+  color: var(--cor-texto-erro);
+  font-size: 13px;
 }
 .descricao {
   grid-column: 1 / -1;

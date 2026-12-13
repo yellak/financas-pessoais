@@ -214,6 +214,41 @@ class TransacaoIntegrationTest {
     }
 
     @Test
+    void filtraGruposPelasCategoriasDaContaSemDuplicarTransacoes() throws Exception {
+        Conta ana = entrar("ana@example.com");
+        Conta bia = entrar("bia@example.com");
+        long mercado = categoria(ana, "Mercado");
+        long transporte = categoria(ana, "Transporte");
+        long trabalho = categoria(ana, "Trabalho");
+        long mercadoBia = categoria(bia, "Mercado");
+        criarGrupo(ana, "Diversos", mercado, transporte);
+        criarGrupo(ana, "Diversos extras", mercado);
+        criarGrupo(bia, "Diversos", mercadoBia);
+        criar(bia, mercadoBia, "2020-12-05", "Outra conta", "-500");
+        long compra = criar(ana, mercado, "2020-12-04", "Compra", "-50");
+        long corrida = criar(ana, transporte, "2020-12-03", "Corrida", "-20");
+        long salario = criar(ana, trabalho, "2020-12-02", "Salário", "100");
+
+        buscar(ana, """
+                {"tamanho":1,"pagina":1,"filtros":[
+                  {"campo":"GRUPO_ORCAMENTARIO","operacao":"IGUAL","valor":"dIvErSoS"},
+                  {"campo":"DATA","operacao":"MENOR_OU_IGUAL","valor":"2020-12-04"}
+                ]}
+                """).andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(2))
+                .andExpect(jsonPath("$.itens[0].id").value(corrida))
+                .andExpect(jsonPath("$.saldo.valor").value("30.00"));
+        buscar(ana, """
+                {"filtros":[{"campo":"GRUPO_ORCAMENTARIO","operacao":"CONTEM","valor":"VERS"}]}
+                """).andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(2))
+                .andExpect(jsonPath("$.itens[0].id").value(compra))
+                .andExpect(jsonPath("$.itens[1].id").value(corrida));
+        buscar(ana, """
+                {"filtros":[{"campo":"GRUPO_ORCAMENTARIO","operacao":"IGUAL","valor":"Diversos","negar":true}]}
+                """).andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(1))
+                .andExpect(jsonPath("$.itens[0].id").value(salario));
+    }
+
+    @Test
     void calculaSaldoAteDataDeReferenciaComTodosOsLancamentosDaPropriaConta() throws Exception {
         Conta ana = entrar("ana@example.com");
         Conta bia = entrar("bia@example.com");
@@ -356,6 +391,12 @@ class TransacaoIntegrationTest {
 
     private ResultActions buscar(Conta conta, String corpo) throws Exception {
         return requisitar(post(EXTRATO + "/busca").contentType(APPLICATION_JSON).content(corpo), conta);
+    }
+
+    private void criarGrupo(Conta conta, String nome, Long... categorias) throws Exception {
+        requisitar(post("/api/grupos-orcamentarios").contentType(APPLICATION_JSON).content("""
+                {"nome":"%s","categoriaIds":%s}
+                """.formatted(nome, List.of(categorias))), conta).andExpect(status().isCreated());
     }
 
     @Test
