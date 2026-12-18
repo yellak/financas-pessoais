@@ -25,8 +25,7 @@ const campoSenha = ref<HTMLInputElement>()
 const erroEmail = ref('')
 const erroConvite = ref('')
 const erroSenha = ref('')
-const erro = ref(rota.query.sessao === 'indisponivel' ? t('autenticacao.erros.sessao') : '')
-if (rota.query.sessao === 'expirada') erro.value = t('autenticacao.erros.sessaoExpirada')
+const erro = ref(rota.query.sessao === 'expirada' ? t('autenticacao.erros.sessaoExpirada') : '')
 const contaCriada = ref(false)
 
 function alterarModo() {

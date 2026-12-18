@@ -1,8 +1,10 @@
 import { Capacitor } from '@capacitor/core'
-import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
+import { ref } from 'vue'
+import { createRouter, createWebHashHistory, createWebHistory, START_LOCATION } from 'vue-router'
 import { sessaoApi } from '@/services/sessao'
 import CapitalReservadoView from '../views/CapitalReservadoView.vue'
 import CategoriasView from '../views/CategoriasView.vue'
+import ConexaoServidorView from '../views/ConexaoServidorView.vue'
 import DashboardView from '../views/DashboardView.vue'
 import DistribuicaoValorView from '../views/DistribuicaoValorView.vue'
 import GruposOrcamentariosView from '../views/GruposOrcamentariosView.vue'
@@ -12,6 +14,20 @@ import OrcamentosMensaisView from '../views/OrcamentosMensaisView.vue'
 import PrevisoesGastosView from '../views/PrevisoesGastosView.vue'
 import TransacoesView from '../views/TransacoesView.vue'
 
+export const conectandoServidor = ref(false)
+let consultaInicial: ReturnType<typeof sessaoApi.aguardarDisponibilidade> | undefined
+
+function aguardarSessao() {
+  if (!consultaInicial) {
+    conectandoServidor.value = true
+    consultaInicial = sessaoApi.aguardarDisponibilidade().finally(() => {
+      conectandoServidor.value = false
+      consultaInicial = undefined
+    })
+  }
+  return consultaInicial
+}
+
 const router = createRouter({
   history: Capacitor.isNativePlatform()
     ? createWebHashHistory(import.meta.env.BASE_URL)
@@ -19,6 +35,12 @@ const router = createRouter({
   routes: [
     { path: '/', redirect: { name: 'dashboard' } },
     { path: '/login', name: 'login', component: LoginView },
+    {
+      path: '/conexao',
+      name: 'conexao',
+      component: ConexaoServidorView,
+      meta: { tituloPagina: 'autenticacao.conexao.tituloPagina' },
+    },
     {
       path: '/dashboard',
       name: 'dashboard',
@@ -89,14 +111,17 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach(async (destino) => {
-  if (!destino.meta.requerSessao) return
+router.beforeEach(async (destino, origem) => {
+  const aguardarServidor = origem === START_LOCATION || origem.name === 'conexao'
+  const loginDireto = destino.name === 'login' && !destino.redirectedFrom && aguardarServidor
+  if (!destino.meta.requerSessao && !loginDireto) return
+
   try {
-    if (await sessaoApi.atual()) return
+    const sessao = await (aguardarServidor ? aguardarSessao() : sessaoApi.atual())
+    if (!sessao && destino.meta.requerSessao) return { name: 'login' }
   } catch {
-    return { name: 'login', query: { sessao: 'indisponivel' } }
+    return { name: 'conexao', query: { destino: destino.fullPath } }
   }
-  return { name: 'login' }
 })
 
 export default router

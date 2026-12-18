@@ -43,6 +43,13 @@
     "senhaOrientacao": "Use de {min} a {max} caracteres, com pelo menos uma letra maiúscula, um número e um símbolo.",
     "sair": "Sair",
     "saindo": "Saindo…",
+    "conexao": {
+      "tituloPagina": "Conexão · Finanças pessoais",
+      "conectando": "Conectando ao servidor…",
+      "tempoDeEspera": "A inicialização do servidor pode levar cerca de um minuto.",
+      "indisponivel": "Servidor indisponível",
+      "tentarNovamente": "Tentar novamente"
+    },
     "login": {
       "titulo": "Entrar na sua conta",
       "acao": "Entrar",

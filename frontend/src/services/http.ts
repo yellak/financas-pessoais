@@ -12,6 +12,7 @@ interface OpcoesRequisicao {
   body?: string | FormData
   headers?: Record<string, string>
   parametros?: Record<string, string>
+  tempoLimiteMs?: number
 }
 
 export class ErroApi extends Error {
@@ -47,7 +48,37 @@ async function serializarFormulario(formulario: FormData) {
 export async function requisitar<T>(
   operacao: string,
   rota: string,
-  { parametros, ...opcoes }: OpcoesRequisicao = {},
+  opcoes: OpcoesRequisicao = {},
+): Promise<T> {
+  const tempoLimite = opcoes.tempoLimiteMs
+  if (tempoLimite === undefined) return executarRequisicao(operacao, rota, opcoes)
+
+  const controle = new AbortController()
+  let temporizador: ReturnType<typeof setTimeout> | undefined
+  const expiracao = new Promise<never>((_, rejeitar) => {
+    temporizador = setTimeout(() => {
+      const erro = new Error(i18n.global.t('erros.conexao'))
+      controle.abort(erro)
+      registrarErro({ evento: 'falha_rede', operacao })
+      rejeitar(erro)
+    }, tempoLimite)
+  })
+
+  try {
+    return await Promise.race([
+      executarRequisicao<T>(operacao, rota, opcoes, controle.signal),
+      expiracao,
+    ])
+  } finally {
+    clearTimeout(temporizador)
+  }
+}
+
+async function executarRequisicao<T>(
+  operacao: string,
+  rota: string,
+  { parametros, tempoLimiteMs, ...opcoes }: OpcoesRequisicao,
+  sinal?: AbortSignal,
 ): Promise<T> {
   const consulta = new URLSearchParams(parametros)
   const formulario = opcoes.body instanceof FormData ? opcoes.body : null
@@ -73,6 +104,9 @@ export async function requisitar<T>(
         method: opcoes.method,
         data: formulario ? await serializarFormulario(formulario) : opcoes.body,
         ...(formulario ? { dataType: 'formData' } : {}),
+        ...(tempoLimiteMs === undefined
+          ? {}
+          : { connectTimeout: tempoLimiteMs, readTimeout: tempoLimiteMs }),
         headers: formulario ? { ...headers, 'Content-Type': 'multipart/form-data' } : headers,
       })
       const corpo = typeof data === 'string' ? data : JSON.stringify(data)
@@ -82,14 +116,18 @@ export async function requisitar<T>(
       })
     } else {
       const endereco = consulta.size ? `${rota}?${consulta}` : rota
-      resposta = await fetch(endereco, { ...opcoes, headers })
+      resposta = await fetch(endereco, { ...opcoes, headers, ...(sinal ? { signal: sinal } : {}) })
     }
   } catch {
+    sinal?.throwIfAborted()
     registrarErro({ evento: 'falha_rede', operacao })
     throw new Error(i18n.global.t('erros.conexao'))
   }
 
+  sinal?.throwIfAborted()
   if (!resposta.ok) {
+    const problema = (await resposta.json().catch(() => null)) as ProblemaApi | null
+    sinal?.throwIfAborted()
     if (resposta.status >= 500) {
       registrarErro({
         evento: 'falha_api',
@@ -98,7 +136,6 @@ export async function requisitar<T>(
         requestId: resposta.headers.get('X-Request-ID'),
       })
     }
-    const problema = (await resposta.json().catch(() => null)) as ProblemaApi | null
     const campos = problema?.erros ? Object.values(problema.erros).join(' ') : ''
     throw new ErroApi(
       resposta.status,
@@ -110,6 +147,7 @@ export async function requisitar<T>(
   try {
     return (await resposta.json()) as T
   } catch {
+    sinal?.throwIfAborted()
     registrarErro({
       evento: 'resposta_api_invalida',
       operacao,
