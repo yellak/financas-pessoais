@@ -6,7 +6,42 @@ raiz=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 uso() {
   printf '%s\n' 'Uso' \
     '  ./bin/backup-banco criar [PASTA_DE_DESTINO]' \
+    '  ./bin/backup-banco criar --remoto [PASTA_DE_DESTINO]' \
     '  ./bin/backup-banco testar-restauracao ARQUIVO.dump'
+}
+
+exportar_local() (
+  cd -- "$raiz"
+  docker compose exec -T postgres sh -ec \
+    'exec pg_dump --no-password --format=custom -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+)
+
+exportar_remoto() {
+  if [[ -z ${PGHOST:-} || -z ${PGDATABASE:-} || -z ${PGUSER:-} ]]; then
+    printf 'Para o backup remoto, defina PGHOST, PGDATABASE e PGUSER.\n' >&2
+    return 2
+  fi
+
+  local pgpass
+  if ! pgpass=$(realpath -e -- "${PGPASSFILE:-$HOME/.pgpass}") || [[ ! -f "$pgpass" || ! -r "$pgpass" ]]; then
+    printf 'Configure um arquivo .pgpass legível ou indique o caminho em PGPASSFILE.\n' >&2
+    return 2
+  fi
+
+  local certificado
+  if ! certificado=$(realpath -e -- "${PGSSLROOTCERT:-/etc/ssl/certs/ca-certificates.crt}") ||
+    [[ ! -f "$certificado" || ! -r "$certificado" ]]; then
+    printf 'Indique um arquivo de certificados de CA legível em PGSSLROOTCERT.\n' >&2
+    return 2
+  fi
+
+  docker run --rm --user "$(id -u):$(id -g)" \
+    --volume "$pgpass:/pgpass:ro" --volume "$certificado:/certificado-ca:ro" \
+    --env "PGHOST=$PGHOST" --env "PGPORT=${PGPORT:-5432}" \
+    --env "PGDATABASE=$PGDATABASE" --env "PGUSER=$PGUSER" \
+    --env PGPASSFILE=/pgpass --env PGSSLMODE=verify-full --env PGGSSENCMODE=disable \
+    --env PGSSLROOTCERT=/certificado-ca --env PGCONNECT_TIMEOUT=20 \
+    postgres:18 pg_dump --no-password --format=custom
 }
 
 criar_backup() (
@@ -18,11 +53,7 @@ criar_backup() (
   trap 'exit 130' INT
   trap 'exit 143' TERM
 
-  (
-    cd -- "$raiz"
-    docker compose exec -T postgres sh -ec \
-      'exec pg_dump --no-password --format=custom -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
-  ) > "$parcial"
+  "$2" > "$parcial"
 
   arquivo=${parcial%.parcial}.dump
   mv -- "$parcial" "$arquivo"
@@ -59,8 +90,14 @@ testar_restauracao() (
 
 case ${1:-} in
   criar)
-    if (( $# <= 2 )); then
-      criar_backup "${2:-$HOME/backups/financas-pessoais}"
+    shift
+    exportar=exportar_local
+    if [[ ${1:-} == --remoto ]]; then
+      exportar=exportar_remoto
+      shift
+    fi
+    if (( $# <= 1 )) && [[ ${1:-} != --* ]]; then
+      criar_backup "${1:-$HOME/backups/financas-pessoais}" "$exportar"
       exit 0
     fi
     ;;

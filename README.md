@@ -69,6 +69,32 @@ arquivo=$(./bin/backup-banco criar) && ./bin/backup-banco testar-restauracao "$a
 
 `testar-restauracao` aceita um backup já existente. Ele faz uma restauração completa em um container temporário do PostgreSQL 18, isolado da rede, e remove o container e seu volume ao terminar. O arquivo `.dump` é compactado e contém dados financeiros. Para armazenar uma cópia fora do servidor, criptografe o arquivo antes de transferi-lo.
 
+#### Backup de um PostgreSQL remoto
+
+No Neon, copie o host da **conexão direta**. Na tela **Connect**, desligue **Connection pooling** para ver esse host. Use PostgreSQL 18 para manter a mesma versão do ambiente local e do teste de restauração. [Exportar dados do Neon](https://neon.com/docs/guides/export-neon-postgres-compatible)
+
+Crie o arquivo `~/.pgpass` com permissão `600` e adicione uma linha com os dados da conexão. Substitua todos os valores de exemplo, incluindo `SENHA_DO_BANCO`. Escape `:` e `\` com `\` se aparecerem na senha. [Formato do arquivo de senhas do PostgreSQL](https://www.postgresql.org/docs/18/libpq-pgpass.html)
+
+```text
+ep-exemplo.neon.tech:5432:neondb:usuario_do_banco:SENHA_DO_BANCO
+```
+
+Com o Docker rodando no computador, passe os dados da conexão no terminal.
+
+```bash
+chmod 600 "$HOME/.pgpass"
+arquivo=$(PGHOST=ep-exemplo.neon.tech PGDATABASE=neondb PGUSER=usuario_do_banco \
+  ./bin/backup-banco criar --remoto)
+```
+
+O arquivo é salvo na mesma pasta padrão do backup local. Você também pode indicar outra pasta após `--remoto`. Use `PGPORT` se a porta for diferente de `5432` e `PGPASSFILE` para indicar outro arquivo de senha. O `pg_dump` roda no Docker local e verifica o certificado e o nome do servidor usando `/etc/ssl/certs/ca-certificates.crt` do seu computador. Se esse arquivo estiver em outro caminho ou o servidor usar uma CA privada, indique o arquivo de confiança em `PGSSLROOTCERT`. [TLS no PostgreSQL](https://www.postgresql.org/docs/18/libpq-ssl.html)
+
+Com o caminho retornado pela exportação, você pode testar a restauração no próprio computador.
+
+```bash
+./bin/backup-banco testar-restauracao "$arquivo"
+```
+
 ## Iniciar o backend
 
 Em um terminal a partir da raiz:
