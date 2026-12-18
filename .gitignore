@@ -21,6 +21,10 @@
 # Backend (Java / Maven)
 target/
 
+# Backups locais do PostgreSQL
+financas-*.dump
+financas-*.parcial
+
 # Frontend (Vue / Vite / Node.js)
 node_modules/
 /frontend/dist/

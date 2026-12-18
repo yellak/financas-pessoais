@@ -40,18 +40,6 @@ public class UsuarioService {
     }
 
     @Transactional
-    public UsuarioResponse atualizar(Long id, AtualizarUsuarioRequest request) {
-        Usuario usuario = encontrarParaAlterar(id);
-        if (!usuario.getEmail().equalsIgnoreCase(request.email())) {
-            throw new AlteracaoEmailUsuarioNaoPermitidaException();
-        }
-        if (request.senha() != null) {
-            usuario.alterarSenha(senhas.encode(request.senha()));
-        }
-        return UsuarioResponse.de(salvar(usuario));
-    }
-
-    @Transactional
     public void alterarEmailAdministrativamente(String email, String novoEmail) {
         convites.revogar(novoEmail);
         Usuario usuario = repository.buscarPorEmailParaAlterar(email).orElseThrow(UsuarioNaoEncontradoException::new);
@@ -68,16 +56,6 @@ public class UsuarioService {
             usuario.desativar();
             registrarAposCommit(usuario.getId(), "Usuário desativado");
         }
-    }
-
-    @Transactional
-    public void excluir(Long id) {
-        repository.delete(encontrarParaAlterar(id));
-        repository.flush();
-    }
-
-    private Usuario encontrarParaAlterar(Long id) {
-        return repository.buscarParaAlterar(id).orElseThrow(UsuarioNaoEncontradoException::new);
     }
 
     private void verificarEmailDisponivel(String email, Long id) {

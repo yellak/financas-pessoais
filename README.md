@@ -57,6 +57,18 @@ Para parar os serviços preservando os dados:
 docker compose down
 ```
 
+### Gerar e testar um backup do banco
+
+Com o serviço `postgres` rodando, execute os comandos a partir da raiz do projeto.
+
+```bash
+arquivo=$(./bin/backup-banco criar) && ./bin/backup-banco testar-restauracao "$arquivo"
+```
+
+`criar` grava o backup em `~/backups/financas-pessoais` e imprime o caminho do arquivo. Para escolher outra pasta, use `./bin/backup-banco criar /caminho/dos/backups`. O `.dump` inclui o esquema e os dados do PostgreSQL e recebe o nome final depois que a exportação termina com sucesso.
+
+`testar-restauracao` aceita um backup já existente. Ele faz uma restauração completa em um container temporário do PostgreSQL 18, isolado da rede, e remove o container e seu volume ao terminar. O arquivo `.dump` é compactado e contém dados financeiros. Para armazenar uma cópia fora do servidor, criptografe o arquivo antes de transferi-lo.
+
 ## Iniciar o backend
 
 Em um terminal a partir da raiz:
@@ -547,16 +559,12 @@ A aplicação soma o valor líquido de cada propósito ao saldo atual, remove os
 | Método | Endpoint | Resposta de sucesso |
 | --- | --- | --- |
 | POST | `/api/usuarios` | `201`, conta criada por convite e cabeçalho `Location` |
-| GET | `/api/usuarios/{id}` | `200`, dados da própria conta |
-| PUT | `/api/usuarios/{id}` | `200`, dados atualizados da própria conta |
-| DELETE | `/api/usuarios/{id}` | `204`, conta e seus dados excluídos definitivamente |
-| GET | `/api/usuarios/csrf` | `200`, token CSRF para a atualização e a exclusão |
 
-Envie `email`, `codigoConvite` e `senha` em JSON no cadastro. O backend consome o convite na mesma transação que cria a conta. Na atualização autenticada, envie o e-mail atual e inclua `senha` para trocá-la. Se a senha for omitida ou `null`, a senha atual permanece válida. Para mudar o e-mail, use o comando administrativo. Senhas novas devem ter entre 8 e 128 caracteres e incluir pelo menos uma letra maiúscula, um número e um símbolo. O e-mail é único sem distinguir maiúsculas de minúsculas, inclusive no banco. As respostas de conta contêm `id`, `email` e `criadoEm`. A senha é armazenada como hash Argon2id.
+Envie `email`, `codigoConvite` e `senha` em JSON no cadastro. O backend consome o convite na mesma transação que cria a conta. Senhas novas devem ter entre 8 e 128 caracteres e incluir pelo menos uma letra maiúscula, um número e um símbolo. O e-mail é único sem distinguir maiúsculas de minúsculas, inclusive no banco. As respostas de conta contêm `id`, `email` e `criadoEm`. A senha é armazenada como hash Argon2id.
 
-O cadastro exige um convite válido. Os demais endpoints usam autenticação HTTP Basic do Spring Security, com o e-mail e a senha atuais, e só permitem acessar a própria conta ativa. Use HTTPS fora do ambiente local. Para editar ou excluir, consulte `/api/usuarios/csrf` com as credenciais, preserve o cookie `XSRF-TOKEN` retornado e envie-o junto ao cabeçalho indicado por `headerName`, com o valor de `token` da resposta.
+A API expõe apenas o cadastro em `/api/usuarios`. Consulte a conta autenticada em `GET /api/sessao`. Para alterar o e-mail ou desativar uma conta, use os comandos administrativos. Os caminhos de `/api` fora das rotas públicas e dos grupos de recursos com regra de sessão retornam `403`. Use HTTPS fora do ambiente local.
 
-Erros usam Problem Details. Dados inválidos retornam `400`, credenciais ausentes ou inválidas retornam `401`, acesso a outro ID retorna `404` e e-mail duplicado retorna `409`. Os erros `403` incluem `CONVITE_CADASTRO_INVALIDO`, `USUARIO_ALTERACAO_EMAIL_NAO_PERMITIDA` e falhas de CSRF.
+Erros usam Problem Details. Dados inválidos retornam `400`, convites inválidos retornam `403`, e-mail duplicado retorna `409` e excesso de tentativas retorna `429`.
 
 ## Sessão do aplicativo
 
@@ -568,6 +576,12 @@ Erros usam Problem Details. Dados inválidos retornam `400`, credenciais ausente
 | DELETE | `/api/sessao` | `204`, sessão encerrada |
 
 O `POST` recebe `email` e `senha` como `application/x-www-form-urlencoded`. Para entrar, sair ou gravar dados da conta, preserve o cookie de sessão `JSESSIONID` recebido pelo cliente e envie o `token` de `/api/sessao/csrf` no cabeçalho indicado por `headerName`. Faça uma nova consulta de CSRF após entrar. A API retorna `401` para credenciais inválidas ou consulta sem sessão válida e `403` para token CSRF ausente ou inválido nas operações de sessão.
+
+### Limites de tentativas
+
+O backend aceita até 30 tentativas de login e 10 de cadastro por IP a cada minuto, com contadores separados. A partir da quinta falha de login em uma conta, o intervalo obrigatório começa em 30 segundos e aumenta a cada nova falha até 5 minutos. Um login bem-sucedido ou 15 minutos sem novas falhas limpa o histórico dessa conta. O e-mail é comparado sem distinguir maiúsculas de minúsculas.
+
+Os bloqueios retornam `429` com o código `LIMITE_TENTATIVAS_EXCEDIDO` e o cabeçalho `Retry-After` em segundos. Os contadores ficam em memória por instância e são reiniciados com o backend. O endereço usado é o endereço remoto informado pelo servidor HTTP. Ao colocar um proxy na frente, configure a infraestrutura para reconhecer o IP do cliente apenas por meio de proxies confiáveis. Sem isso, clientes que chegam pelo mesmo proxy podem compartilhar o limite.
 
 ## Testes e builds
 

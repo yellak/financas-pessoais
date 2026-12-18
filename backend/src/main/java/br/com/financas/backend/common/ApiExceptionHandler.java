@@ -21,19 +21,22 @@ import br.com.financas.backend.orcamento.OrcamentoNaoEncontradoException;
 import br.com.financas.backend.previsao.PrevisaoGastoNaoEncontradaException;
 import br.com.financas.backend.transacao.ImportacaoOfxException;
 import br.com.financas.backend.transacao.TransacaoNaoEncontradaException;
-import br.com.financas.backend.usuario.AlteracaoEmailUsuarioNaoPermitidaException;
 import br.com.financas.backend.usuario.ConviteCadastroInvalidoException;
 import br.com.financas.backend.usuario.EmailUsuarioDuplicadoException;
+import br.com.financas.backend.usuario.LimiteTentativasExcedidoException;
 import br.com.financas.backend.usuario.UsuarioNaoEncontradoException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.MessageSource;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -202,10 +205,12 @@ public class ApiExceptionHandler {
         return problema(HttpStatus.FORBIDDEN, "CONVITE_CADASTRO_INVALIDO", "usuario.convite.invalido", locale);
     }
 
-    @ExceptionHandler(AlteracaoEmailUsuarioNaoPermitidaException.class)
-    public ProblemDetail trocaDeEmailNegada(Locale locale) {
-        return problema(HttpStatus.FORBIDDEN, "USUARIO_ALTERACAO_EMAIL_NAO_PERMITIDA",
-                "usuario.alteracaoEmailNaoPermitida", locale);
+    @ExceptionHandler(LimiteTentativasExcedidoException.class)
+    public ProblemDetail limiteTentativas(LimiteTentativasExcedidoException exception, HttpServletRequest requisicao,
+            HttpServletResponse resposta) {
+        resposta.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(exception.getSegundos()));
+        return problema(HttpStatus.TOO_MANY_REQUESTS, "LIMITE_TENTATIVAS_EXCEDIDO", "usuario.limiteTentativas",
+                idiomas.resolveLocale(requisicao), exception.getSegundos());
     }
 
     @ExceptionHandler(AuthenticationException.class)
@@ -215,8 +220,9 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ProblemDetail acessoNegado(HttpServletRequest requisicao) {
-        return problema(HttpStatus.FORBIDDEN, "ACESSO_NEGADO", "erro.acessoNegado", idiomas.resolveLocale(requisicao));
+    public ProblemDetail acessoNegado(AccessDeniedException exception, HttpServletRequest requisicao) {
+        String chave = exception instanceof CsrfException ? "erro.csrf" : "erro.acessoNegado";
+        return problema(HttpStatus.FORBIDDEN, "ACESSO_NEGADO", chave, idiomas.resolveLocale(requisicao));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

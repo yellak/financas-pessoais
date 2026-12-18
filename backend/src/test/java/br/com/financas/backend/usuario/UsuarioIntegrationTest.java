@@ -1,6 +1,5 @@
 package br.com.financas.backend.usuario;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -9,9 +8,9 @@ import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import com.jayway.jsonpath.JsonPath;
-import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -29,14 +28,18 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -51,8 +54,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class UsuarioIntegrationTest {
 
     private static final String SENHA = "Senha+17";
-    private static final String NOVA_SENHA = "Outra!21";
     private static final String CODIGO_DESCONHECIDO = "A".repeat(32);
+    private static final AtomicInteger ENDERECOS = new AtomicInteger();
+
+    private final String ipDoTeste = "192.0.2." + ENDERECOS.incrementAndGet();
 
     @Container
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18");
@@ -93,79 +98,53 @@ class UsuarioIntegrationTest {
         assertThat(hash).startsWith("$argon2id$");
         assertThat(senhas.matches(SENHA, hash)).isTrue();
 
-        var credenciais = credenciais("ana@EXAMPLE.COM", SENHA);
-        mvc.perform(get("/api/usuarios/{id}", id).headers(credenciais))
+        var sessao = entrar("ana@EXAMPLE.COM");
+        mvc.perform(get("/api/sessao").session(sessao))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.email").value("Ana@example.com"));
-        var csrf = csrf(credenciais);
-        mvc.perform(put("/api/usuarios/{id}", id).headers(credenciais).cookie(csrf.cookie())
-                        .header(csrf.cabecalho(), csrf.token()).contentType(APPLICATION_JSON)
-                        .content("{\"email\":\"novo@example.com\"}"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.codigo").value("USUARIO_ALTERACAO_EMAIL_NAO_PERMITIDA"));
 
         var conviteNovoEmail = convites.criar("novo@example.com");
         usuarios.alterarEmailAdministrativamente("ANA@example.com", "novo@example.com");
         cadastrar("novo@example.com", SENHA, conviteNovoEmail.codigo()).andExpect(status().isForbidden());
-        mvc.perform(get("/api/usuarios/{id}", id).headers(credenciais)).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/usuarios/{id}", id).headers(credenciais("novo@example.com", SENHA)))
+        iniciarLogin("ANA@example.com").andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/sessao").session(entrar("novo@example.com")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.email").value("novo@example.com"));
         assertThat(jdbc.queryForObject("SELECT senha_hash FROM usuarios WHERE id = ?", String.class, id)).isEqualTo(hash);
-
-        mvc.perform(put("/api/usuarios/{id}", id).headers(credenciais("novo@example.com", SENHA)).cookie(csrf.cookie())
-                        .header(csrf.cabecalho(), csrf.token()).contentType(APPLICATION_JSON)
-                        .content(json("novo@example.com", NOVA_SENHA)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.senhaHash").doesNotExist());
-        mvc.perform(get("/api/usuarios/{id}", id).headers(credenciais("novo@example.com", SENHA)))
-                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.codigo").value("AUTENTICACAO_NECESSARIA"));
-
-        var credenciaisNovas = credenciais("novo@example.com", NOVA_SENHA);
-        mvc.perform(delete("/api/usuarios/{id}", id).headers(credenciaisNovas).cookie(csrf.cookie())
-                        .header(csrf.cabecalho(), csrf.token())).andExpect(status().isNoContent());
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM usuarios", Long.class)).isZero();
     }
 
     @Test
-    void exigeAutenticacaoContaCorretaETokenCsrf() throws Exception {
+    void recusaRotasAntigasEOutrosCaminhosDaApiMesmoComCredenciais() throws Exception {
         Long id = criar("ana@example.com");
-        Long outroId = criar("bia@example.com");
-        var credenciais = credenciais("ana@example.com", SENHA);
-        var csrf = csrf(credenciais);
+        var sessao = entrar("ana@example.com");
 
-        mvc.perform(get("/api/usuarios/{id}", id)).andExpect(status().isUnauthorized())
-                .andExpect(header().exists(HttpHeaders.WWW_AUTHENTICATE))
-                .andExpect(jsonPath("$.title").value("Autenticação necessária"));
-        mvc.perform(delete("/api/usuarios/{id}", id).headers(credenciais))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.codigo").value("ACESSO_NEGADO"));
-        mvc.perform(get("/api/usuarios/{id}", outroId).headers(credenciais))
-                .andExpect(status().isNotFound()).andExpect(jsonPath("$.codigo").value("USUARIO_NAO_ENCONTRADO"));
-        mvc.perform(put("/api/usuarios/{id}", outroId).headers(credenciais).cookie(csrf.cookie())
-                        .header(csrf.cabecalho(), csrf.token()).contentType(APPLICATION_JSON)
-                        .content("{\"email\":\"outro@example.com\"}"))
-                .andExpect(status().isNotFound());
-        mvc.perform(delete("/api/usuarios/{id}", outroId).headers(credenciais).cookie(csrf.cookie())
-                        .header(csrf.cabecalho(), csrf.token())).andExpect(status().isNotFound());
-        assertThat(jdbc.queryForObject("SELECT email FROM usuarios WHERE id = ?", String.class, outroId))
-                .isEqualTo("bia@example.com");
+        mvc.perform(get("/api/usuarios/{id}", id).with(httpBasic("ana@example.com", SENHA)))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.codigo").value("ACESSO_NEGADO"))
+                .andExpect(header().doesNotExist(HttpHeaders.WWW_AUTHENTICATE));
+        mvc.perform(get("/api/usuarios/{id}", id).session(sessao)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/usuarios/csrf").session(sessao)).andExpect(status().isForbidden());
+        mvc.perform(put("/api/usuarios/{id}", id).session(sessao).with(csrf())
+                .contentType(APPLICATION_JSON).content("{\"email\":\"outro@example.com\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/usuarios/{id}", id).session(sessao).with(csrf()))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/rota-sem-regra")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/rota-sem-regra").session(sessao)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/sessao/rota-sem-regra").session(sessao)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/categorias").with(httpBasic("ana@example.com", SENHA)))
+                .andExpect(status().isUnauthorized());
+        assertThat(jdbc.queryForObject("SELECT email FROM usuarios WHERE id = ?", String.class, id))
+                .isEqualTo("ana@example.com");
     }
 
     @Test
     void validaCadastroEGaranteUnicidadeDoEmailNoBanco() throws Exception {
         criar("ana@example.com");
-        Long outroId = criar("bia@example.com");
+        criar("bia@example.com");
         assertThatThrownBy(() -> convites.criar("ANA@example.com")).isInstanceOf(EmailUsuarioDuplicadoException.class);
         assertThatThrownBy(() -> usuarios.alterarEmailAdministrativamente("bia@example.com", "ANA@example.com"))
                 .isInstanceOf(EmailUsuarioDuplicadoException.class);
         cadastrar("inválido", "Senha+1").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.erros.email").exists())
                 .andExpect(jsonPath("$.erros.senha").value("A senha deve ter entre 8 e 128 caracteres."));
-
-        var credenciais = credenciais("bia@example.com", SENHA);
-        var csrf = csrf(credenciais);
-        mvc.perform(put("/api/usuarios/{id}", outroId).headers(credenciais).cookie(csrf.cookie())
-                        .header(csrf.cabecalho(), csrf.token()).contentType(APPLICATION_JSON)
-                        .content("{\"email\":\"ANA@example.com\"}"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.codigo").value("USUARIO_ALTERACAO_EMAIL_NAO_PERMITIDA"));
 
         assertThatThrownBy(() -> jdbc.update("INSERT INTO usuarios (email, senha_hash) VALUES (?, ?)",
                 "ANA@example.com", "hash-de-teste"))
@@ -174,7 +153,8 @@ class UsuarioIntegrationTest {
 
     @Test
     void exigeConviteValidoVinculadoAoEmailEConsomeSoUmaVez() throws Exception {
-        mvc.perform(post("/api/usuarios").contentType(APPLICATION_JSON).content(json("ana@example.com", SENHA)))
+        mvc.perform(post("/api/usuarios").with(origem(ipDoTeste)).contentType(APPLICATION_JSON)
+                        .content("{\"email\":\"ana@example.com\",\"senha\":\"Senha+17\"}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.erros.codigoConvite").exists());
         cadastrar("ana@example.com", SENHA).andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.codigo").value("CONVITE_CADASTRO_INVALIDO"));
@@ -255,8 +235,6 @@ class UsuarioIntegrationTest {
         mvc.perform(get("/api/categorias").session(outraSessao)).andExpect(status().isUnauthorized());
         assertThat(sessao.isInvalid()).isTrue();
         assertThat(outraSessao.isInvalid()).isTrue();
-        mvc.perform(get("/api/usuarios/{id}", id).headers(credenciais(email, SENHA)))
-                .andExpect(status().isUnauthorized());
         iniciarLogin(email).andExpect(status().isUnauthorized());
         assertThat(jdbc.queryForObject("SELECT ativo FROM usuarios WHERE id = ?", Boolean.class, id)).isFalse();
     }
@@ -305,18 +283,43 @@ class UsuarioIntegrationTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"senha minúscula 1!", "Senha sem número!", "Senha sem símbolo 1"})
-    void confirmaFormatoDaSenhaNoCadastroENaAtualizacao(String senhaInvalida) throws Exception {
+    void confirmaFormatoDaSenhaNoCadastro(String senhaInvalida) throws Exception {
         String mensagem = "A senha deve incluir pelo menos uma letra maiúscula, um número e um símbolo.";
         cadastrar("ana@example.com", senhaInvalida).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.erros.senha").value(mensagem));
+    }
 
-        Long id = criar("ana@example.com");
-        var credenciais = credenciais("ana@example.com", SENHA);
-        var csrf = csrf(credenciais);
-        mvc.perform(put("/api/usuarios/{id}", id).headers(credenciais).cookie(csrf.cookie())
-                        .header(csrf.cabecalho(), csrf.token()).contentType(APPLICATION_JSON)
-                        .content(json("ana@example.com", senhaInvalida)))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.erros.senha").value(mensagem));
+    @Test
+    void limitaCadastroPorIpMesmoComCabecalhoEncaminhadoEPermiteOutraOrigem() throws Exception {
+        for (int indice = 0; indice < 10; indice++) {
+            cadastrar("ana@example.com", SENHA).andExpect(status().isForbidden());
+        }
+        var convite = convites.criar("ana@example.com");
+        mvc.perform(post("/api/usuarios").header("X-Forwarded-For", "203.0.113.5")
+                        .with(origem(ipDoTeste)).contentType(APPLICATION_JSON)
+                        .content(jsonCadastro("ana@example.com", SENHA, convite.codigo())))
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.codigo").value("LIMITE_TENTATIVAS_EXCEDIDO"))
+                .andExpect(header().string(HttpHeaders.RETRY_AFTER, matchesPattern("[1-9][0-9]*")))
+                .andExpect(jsonPath("$.detail").value(matchesPattern("Aguarde .+ e tente novamente\\.")));
+        mvc.perform(post("/api/usuarios").with(origem("203.0.113.6")).contentType(APPLICATION_JSON)
+                        .content(jsonCadastro("ana@example.com", SENHA, convite.codigo())))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void limitaLoginPelaContaMesmoComVariacoesDeEmailEIp() throws Exception {
+        criar("limite@example.com");
+        criar("bia@example.com");
+        for (int indice = 1; indice <= 5; indice++) {
+            iniciarLogin("LIMITE@example.com", "senha incorreta", "198.51.100." + indice)
+                    .andExpect(status().isUnauthorized());
+        }
+
+        iniciarLogin("limite@example.com", SENHA, "198.51.100.6")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.codigo").value("LIMITE_TENTATIVAS_EXCEDIDO"))
+                .andExpect(header().string(HttpHeaders.RETRY_AFTER, matchesPattern("[1-9][0-9]*")));
+        iniciarLogin("bia@example.com", SENHA, "198.51.100.6").andExpect(status().isNoContent());
     }
 
     private Long criar(String email) throws Exception {
@@ -336,9 +339,8 @@ class UsuarioIntegrationTest {
     }
 
     private ResultActions cadastrar(String email, String senha, String convite) throws Exception {
-        return mvc.perform(post("/api/usuarios").contentType(APPLICATION_JSON).content("""
-                {"email":"%s","senha":"%s","codigoConvite":"%s"}
-                """.formatted(email, senha, convite)));
+        return mvc.perform(post("/api/usuarios").with(origem(ipDoTeste)).contentType(APPLICATION_JSON)
+                .content(jsonCadastro(email, senha, convite)));
     }
 
     private String executarComando(Path arquivoSaida, String... argumentos) throws Exception {
@@ -366,31 +368,26 @@ class UsuarioIntegrationTest {
     }
 
     private ResultActions iniciarLogin(String email) throws Exception {
+        return iniciarLogin(email, SENHA, ipDoTeste);
+    }
+
+    private ResultActions iniciarLogin(String email, String senha, String ip) throws Exception {
         var resposta = mvc.perform(get("/api/sessao/csrf")).andExpect(status().isOk()).andReturn();
         var sessao = (MockHttpSession) resposta.getRequest().getSession(false);
         String json = resposta.getResponse().getContentAsString();
         return mvc.perform(post("/api/sessao").session(sessao)
                 .header(JsonPath.<String>read(json, "$.headerName"), JsonPath.<String>read(json, "$.token"))
-                .contentType(APPLICATION_FORM_URLENCODED).param("email", email).param("senha", SENHA));
+                .with(origem(ip)).contentType(APPLICATION_FORM_URLENCODED).param("email", email).param("senha", senha));
     }
 
-    private String json(String email, String senha) {
-        return "{\"email\":\"%s\",\"senha\":\"%s\"}".formatted(email, senha);
+    private String jsonCadastro(String email, String senha, String convite) {
+        return "{\"email\":\"%s\",\"senha\":\"%s\",\"codigoConvite\":\"%s\"}".formatted(email, senha, convite);
     }
 
-    private HttpHeaders credenciais(String email, String senha) {
-        var headers = new HttpHeaders();
-        headers.setBasicAuth(email, senha, StandardCharsets.UTF_8);
-        return headers;
-    }
-
-    private Csrf csrf(HttpHeaders credenciais) throws Exception {
-        var resposta = mvc.perform(get("/api/usuarios/csrf").headers(credenciais)).andExpect(status().isOk())
-                .andReturn().getResponse();
-        return new Csrf(resposta.getCookie("XSRF-TOKEN"), JsonPath.read(resposta.getContentAsString(), "$.headerName"),
-                JsonPath.read(resposta.getContentAsString(), "$.token"));
-    }
-
-    private record Csrf(Cookie cookie, String cabecalho, String token) {
+    private RequestPostProcessor origem(String ip) {
+        return requisicao -> {
+            requisicao.setRemoteAddr(ip);
+            return requisicao;
+        };
     }
 }

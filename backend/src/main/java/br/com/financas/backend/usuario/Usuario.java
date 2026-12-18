@@ -44,10 +44,6 @@ public class Usuario {
         this.email = email;
     }
 
-    void alterarSenha(String senhaHash) {
-        this.senhaHash = senhaHash;
-    }
-
     void desativar() {
         ativo = false;
     }
