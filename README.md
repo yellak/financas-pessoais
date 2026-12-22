@@ -18,6 +18,18 @@ O Maven Wrapper baixa o Maven; a primeira execução também precisa de internet
 
 Execute os comandos Maven dentro de `backend/`. O arquivo `backend/.mvn/maven.config` seleciona automaticamente `.mvn/settings.xml`, que usa o Maven Central por HTTPS. Assim, este projeto pessoal não depende dos espelhos corporativos configurados em `~/.m2/settings.xml`; a configuração global permanece intacta.
 
+## Gerar a imagem de publicação
+
+Na raiz do repositório, gere a imagem com o Docker.
+
+```bash
+docker build -t financas-pessoais .
+```
+
+O build compila o Vue e empacota o site no JAR do Spring Boot. O container atende o site e `/api` no mesmo endereço. O Spring entrega `index.html` ao abrir diretamente as rotas do Vue. Ao adicionar uma rota web, atualize também `FrontendController`.
+
+No Render, use um **Web Service** com runtime **Docker** e o `Dockerfile` da raiz. A aplicação lê `PORT` no ambiente e usa `8080` como padrão fora do Render. Configure a conexão com o PostgreSQL em `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` e `SPRING_DATASOURCE_PASSWORD` no ambiente do serviço. Use `SERVER_SERVLET_SESSION_COOKIE_SECURE=true` para o acesso por HTTPS. A imagem é construída sem carregar o `.env`. [Docker no Render](https://render.com/docs/docker)
+
 ## Configuração local
 
 Na raiz, se ainda não houver `.env`:
@@ -35,6 +47,7 @@ Edite `.env` e substitua `DB_PASSWORD` por uma senha local. Não sobrescreva um 
 | `DB_NAME` | `financas` | Nome do banco |
 | `DB_USER` | `financas` | Usuário do banco |
 | `DB_PASSWORD` | obrigatório | Senha local, sem valor padrão no backend ou Compose |
+| `PORT` | `8080` | Porta HTTP do backend, fornecida pelo Render na publicação |
 | `LOG_FORMATO_CONSOLE` | texto | Use `logstash` para emitir logs em JSON na saída padrão do backend |
 | `LOG_NIVEL_SQL` | `INFO` | Use `DEBUG` para ver o SQL emitido pelo Hibernate |
 

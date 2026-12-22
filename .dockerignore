@@ -1,0 +1,21 @@
+# Inclui no contexto somente os arquivos usados pelo build.
+**
+!backend/.mvn/maven.config
+!backend/.mvn/settings.xml
+!backend/.mvn/wrapper/maven-wrapper.properties
+!backend/mvnw
+!backend/pom.xml
+!backend/src/**
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/env.d.ts
+!frontend/*.config.ts
+!frontend/tsconfig*.json
+!frontend/public/**
+!frontend/src/**
+
+**/.env*
+**/*.local
+**/*.dump
+**/*.parcial
