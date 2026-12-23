@@ -47,6 +47,10 @@
       "tituloPagina": "Conexão · Finanças pessoais",
       "conectando": "Conectando ao servidor…",
       "tempoDeEspera": "A inicialização do servidor pode levar cerca de um minuto.",
+      "renderIniciando": "Inicializando o servidor…",
+      "renderEspera": "O Render está iniciando o servidor. O app vai continuar assim que ele responder.",
+      "temporariamenteIndisponivel": "Servidor temporariamente indisponível",
+      "aguardandoServidor": "O app vai continuar assim que o servidor voltar a responder.",
       "indisponivel": "Servidor indisponível",
       "tentarNovamente": "Tentar novamente"
     },
