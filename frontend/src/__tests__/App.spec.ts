@@ -311,15 +311,15 @@ describe('App', () => {
     expect(importar.element).toBe(document.activeElement)
   })
 
-  it('lista as telas em ordem alfabética antes da opção Tema e expande as escolhas', async () => {
+  it('separa Dashboard no topo, ordena as demais telas e expande as escolhas de Tema', async () => {
     const pagina = await montar()
     await pagina.get('[aria-label="Menu principal"]').trigger('click')
 
     const opcoes = pagina.findAll('nav > ul > li').map((item) => item.get('a, button').text())
     expect(opcoes).toEqual([
+      'Dashboard',
       'Capital Reservado',
       'Categorias',
-      'Dashboard',
       'Distribuição de valor',
       'Grupo Orçamentário',
       'Orçamento Mensal',
@@ -327,6 +327,8 @@ describe('App', () => {
       'Transações',
       'Tema',
     ])
+    expect(pagina.get('nav > ul > li:first-child').classes()).toContain('app-menu-dashboard')
+    expect(pagina.get('nav > ul > li:last-child').classes()).toContain('app-menu-theme')
     expect(pagina.find('fieldset').exists()).toBe(false)
     const tema = pagina.get('nav button')
     await tema.trigger('click')
@@ -357,8 +359,9 @@ describe('App', () => {
         'pt-BR': portugues,
         'sv-SE': {
           ...portugues,
-          dashboard: { ...portugues.dashboard, titulo: 'Årsöversikt' },
+          dashboard: { ...portugues.dashboard, titulo: 'Översikt' },
           categorias: { ...portugues.categorias, titulo: 'Zoner' },
+          previsoes: { ...portugues.previsoes, titulo: 'Årsöversikt' },
         },
       },
     })
@@ -367,6 +370,7 @@ describe('App', () => {
     tradutor.global.locale.value = 'sv-SE'
     await flushPromises()
 
+    expect(pagina.get('nav a').text()).toBe('Översikt')
     expect(
       pagina
         .findAll('nav a')
