@@ -450,6 +450,46 @@ class TransacaoIntegrationTest {
     }
 
     @Test
+    void finalizaSomenteOsLancamentosMantidosPreservandoAIdentificacaoDoOfx() throws Exception {
+        Conta ana = entrar("ana@example.com");
+        long categoria = categoria(ana, "Alimentação");
+        String arquivo = ofxLegado("001", "0123", "004567-8", "<FITID>000425", 1)
+                .replace("</BANKTRANLIST>", """
+                        <STMTTRN>
+                        <TRNTYPE>DEBIT
+                        <DTPOSTED>20261110231500[-3:BRT]
+                        <TRNAMT>-35.00
+                        <FITID>000426
+                        <NAME>Mercado
+                        </STMTTRN>
+                        </BANKTRANLIST>
+                        """);
+        Charset charset = Charset.forName("windows-1252");
+        String id = JsonPath.read(anexar(ana, arquivo, charset).andExpect(status().isOk())
+                .andExpect(jsonPath("$.transacoes.length()").value(2))
+                .andExpect(jsonPath("$.transacoes[1].descricao").value("Mercado"))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        String dados = json(categoria, "2026-11-10", "Mercado revisado", "-35");
+        String corpo = "{\"transacoes\":[%s],\"indicesRemovidos\":%s}";
+
+        finalizar(ana, id, dados).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("OFX_LOTE_INCOMPLETO"));
+        enviarFinalizacao(ana, id, corpo.formatted(dados, "[0,0]")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("OFX_REMOCOES_INVALIDAS"));
+        enviarFinalizacao(ana, id, corpo.formatted(dados, "[2]")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("OFX_REMOCOES_INVALIDAS"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM transacoes", Long.class)).isZero();
+
+        enviarFinalizacao(ana, id, corpo.formatted(dados, "[0]")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.inseridas").value(1)).andExpect(jsonPath("$.ignoradas").value(0));
+        assertThat(jdbc.queryForMap("SELECT codigo_transacao, descricao FROM transacoes"))
+                .containsEntry("codigo_transacao", "000426").containsEntry("descricao", "Mercado revisado");
+        anexar(ana, arquivo, charset).andExpect(status().isOk())
+                .andExpect(jsonPath("$.transacoes.length()").value(1))
+                .andExpect(jsonPath("$.transacoes[0].descricao").value("Padaria Açúcar"));
+    }
+
+    @Test
     void descartaOfxXmlSemGravarEPermiteRepetirAFinalizacaoSemFitid() throws Exception {
         Conta ana = entrar("ana@example.com");
         long categoria = categoria(ana, "Alimentação");
@@ -542,8 +582,11 @@ class TransacaoIntegrationTest {
     }
 
     private ResultActions finalizar(Conta conta, String id, String dados) throws Exception {
-        return requisitar(post(IMPORTACAO + "/{id}/finalizar", id).contentType(APPLICATION_JSON)
-                .content("{\"transacoes\":[" + dados + "]}"), conta);
+        return enviarFinalizacao(conta, id, "{\"transacoes\":[" + dados + "]}");
+    }
+
+    private ResultActions enviarFinalizacao(Conta conta, String id, String corpo) throws Exception {
+        return requisitar(post(IMPORTACAO + "/{id}/finalizar", id).contentType(APPLICATION_JSON).content(corpo), conta);
     }
 
     private List<Long> ordenar(Conta conta, String campo, String direcao) throws Exception {

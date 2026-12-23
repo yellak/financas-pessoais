@@ -17,6 +17,7 @@ const carregandoCategorias = ref(true)
 const falhaCategorias = ref('')
 const erro = ref('')
 const itemAberto = ref<number | null>(0)
+const indicesRemovidos: number[] = []
 const destino = ref<string | null>(null)
 const operacao = ref<'finalizar' | 'descartar' | null>(null)
 const titulo = ref<HTMLHeadingElement | null>(null)
@@ -45,7 +46,8 @@ const formatoData = computed(() => {
   }
 })
 const itens = ref(
-  lote?.transacoes.map((transacao) => ({
+  lote?.transacoes.map((transacao, indiceOriginal) => ({
+    indiceOriginal,
     data: transacao.data ?? '',
     dataDigitada: formatarData(transacao.data ?? ''),
     dataInvalida: false,
@@ -209,7 +211,11 @@ async function finalizar() {
   operacao.value = 'finalizar'
   erro.value = ''
   try {
-    resultadoImportacaoOfx.value = await importacaoOfxApi.finalizar(lote.id, transacoes)
+    resultadoImportacaoOfx.value = await importacaoOfxApi.finalizar(
+      lote.id,
+      transacoes,
+      indicesRemovidos,
+    )
   } catch (falha) {
     erro.value = await mensagemErro(falha)
     return
@@ -228,6 +234,19 @@ async function abrirEdicao(indice: number) {
   itemAberto.value = indice
   await nextTick()
   document.getElementById(`ofx-categoria-${indice}`)?.focus()
+}
+
+async function removerItem(indice: number) {
+  if (operacao.value) return
+  const [item] = itens.value.splice(indice, 1)
+  if (!item) return
+  indicesRemovidos.push(item.indiceOriginal)
+  if (itemAberto.value === item.indiceOriginal) itemAberto.value = null
+
+  const proximoItem = itens.value[indice] ?? itens.value[indice - 1]
+  await nextTick()
+  if (proximoItem) document.getElementById(`ofx-remover-${proximoItem.indiceOriginal}`)?.focus()
+  else titulo.value?.focus()
 }
 
 onMounted(async () => {
@@ -251,7 +270,10 @@ onMounted(async () => {
     </div>
 
     <p v-if="erro && !destino" class="notice error" role="alert">{{ erro }}</p>
-    <p v-if="carregandoCategorias" class="notice" role="status">
+    <p v-if="!itens.length" class="panel empty-state" role="status">
+      {{ t('transacoes.importacao.semRestantes') }}
+    </p>
+    <p v-else-if="carregandoCategorias" class="notice" role="status">
       {{ t('transacoes.importacao.carregandoCategorias') }}
     </p>
     <div v-else-if="falhaCategorias" class="notice error" role="alert">
@@ -267,13 +289,13 @@ onMounted(async () => {
       </RouterLink>
     </div>
 
-    <form @submit.prevent="finalizar">
+    <form v-if="itens.length" @submit.prevent="finalizar">
       <ul class="revisao-lista" :aria-label="t('transacoes.importacao.titulo')">
         <li
           v-for="(item, indice) in itens"
-          :key="indice"
+          :key="item.indiceOriginal"
           class="panel"
-          :class="{ aberto: itemAberto === indice }"
+          :class="{ aberto: itemAberto === item.indiceOriginal }"
         >
           <div class="lancamento">
             <div class="resumo">
@@ -299,44 +321,68 @@ onMounted(async () => {
                 t(dados[indice] ? 'transacoes.importacao.pronta' : 'transacoes.importacao.pendente')
               }}
             </span>
-            <button
-              type="button"
-              class="text-button editar"
-              :aria-controls="`ofx-edicao-${indice}`"
-              :aria-expanded="itemAberto === indice"
-              :disabled="operacao !== null"
-              @click="abrirEdicao(indice)"
-            >
-              {{ t(itemAberto === indice ? 'transacoes.importacao.recolher' : 'comum.editar') }}
-            </button>
+            <div class="row-actions acoes">
+              <button
+                type="button"
+                class="text-button"
+                :aria-controls="`ofx-edicao-${item.indiceOriginal}`"
+                :aria-expanded="itemAberto === item.indiceOriginal"
+                :disabled="operacao !== null"
+                @click="abrirEdicao(item.indiceOriginal)"
+              >
+                {{
+                  t(
+                    itemAberto === item.indiceOriginal
+                      ? 'transacoes.importacao.recolher'
+                      : 'comum.editar',
+                  )
+                }}
+              </button>
+              <button
+                :id="`ofx-remover-${item.indiceOriginal}`"
+                type="button"
+                class="text-button danger-text"
+                :aria-label="
+                  t('transacoes.importacao.removerLancamento', {
+                    descricao: item.descricao.trim() || t('transacoes.importacao.semDescricao'),
+                  })
+                "
+                :disabled="operacao !== null"
+                @click="removerItem(indice)"
+              >
+                {{ t('transacoes.importacao.remover') }}
+              </button>
+            </div>
           </div>
 
           <fieldset
-            v-if="itemAberto === indice"
-            :id="`ofx-edicao-${indice}`"
+            v-if="itemAberto === item.indiceOriginal"
+            :id="`ofx-edicao-${item.indiceOriginal}`"
             :aria-label="t('transacoes.editar')"
             class="edicao"
             :disabled="operacao !== null"
           >
             <div class="field">
-              <label :for="`ofx-data-${indice}`">{{ t('transacoes.data') }}</label>
+              <label :for="`ofx-data-${item.indiceOriginal}`">{{ t('transacoes.data') }}</label>
               <div class="campo-data" :class="{ 'com-calendario': podeAbrirCalendario }">
                 <input
-                  :id="`ofx-data-${indice}`"
+                  :id="`ofx-data-${item.indiceOriginal}`"
                   :value="item.dataDigitada"
                   type="text"
                   inputmode="numeric"
                   autocomplete="off"
                   :placeholder="t('transacoes.importacao.formatoData')"
                   :aria-invalid="item.dataInvalida || undefined"
-                  :aria-describedby="item.dataInvalida ? `ofx-data-erro-${indice}` : undefined"
+                  :aria-describedby="
+                    item.dataInvalida ? `ofx-data-erro-${item.indiceOriginal}` : undefined
+                  "
                   required
                   @input="digitarData(item, $event)"
                   @blur="normalizarData(item)"
                 />
                 <template v-if="podeAbrirCalendario">
                   <input
-                    :id="`ofx-calendario-${indice}`"
+                    :id="`ofx-calendario-${item.indiceOriginal}`"
                     :value="item.data"
                     class="seletor-data"
                     type="date"
@@ -350,7 +396,7 @@ onMounted(async () => {
                     type="button"
                     class="botao-calendario"
                     :aria-label="t('transacoes.importacao.abrirCalendario')"
-                    @click="abrirCalendario(indice)"
+                    @click="abrirCalendario(item.indiceOriginal)"
                   >
                     <svg
                       width="16"
@@ -367,7 +413,11 @@ onMounted(async () => {
                   </button>
                 </template>
               </div>
-              <p v-if="item.dataInvalida" :id="`ofx-data-erro-${indice}`" class="erro-data">
+              <p
+                v-if="item.dataInvalida"
+                :id="`ofx-data-erro-${item.indiceOriginal}`"
+                class="erro-data"
+              >
                 {{
                   t('transacoes.importacao.dataInvalida', {
                     formato: t('transacoes.importacao.formatoData'),
@@ -376,7 +426,7 @@ onMounted(async () => {
               </p>
             </div>
             <div class="field">
-              <label :for="`ofx-valor-${indice}`">{{ t('transacoes.valor') }}</label>
+              <label :for="`ofx-valor-${item.indiceOriginal}`">{{ t('transacoes.valor') }}</label>
               <div class="valor-editavel">
                 <button
                   type="button"
@@ -395,7 +445,7 @@ onMounted(async () => {
                   }}
                 </button>
                 <input
-                  :id="`ofx-valor-${indice}`"
+                  :id="`ofx-valor-${item.indiceOriginal}`"
                   v-model="item.valor"
                   inputmode="decimal"
                   autocomplete="off"
@@ -407,7 +457,7 @@ onMounted(async () => {
             <label class="field categoria">
               <span>{{ t('transacoes.categoria') }}</span>
               <select
-                :id="`ofx-categoria-${indice}`"
+                :id="`ofx-categoria-${item.indiceOriginal}`"
                 v-model="item.categoriaId"
                 :disabled="carregandoCategorias"
                 required
@@ -512,8 +562,8 @@ onMounted(async () => {
 }
 .lancamento {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto 5rem;
-  grid-template-areas: 'resumo valor estado editar';
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  grid-template-areas: 'resumo valor estado acoes';
   align-items: center;
   column-gap: 16px;
   padding: 12px 24px;
@@ -552,10 +602,9 @@ onMounted(async () => {
   color: var(--cor-texto-erro);
   background: var(--cor-fundo-erro);
 }
-.editar {
-  grid-area: editar;
-  justify-self: end;
-  min-height: 44px;
+.acoes {
+  grid-area: acoes;
+  justify-content: flex-end;
 }
 .edicao {
   display: grid;
@@ -647,7 +696,7 @@ onMounted(async () => {
 @media (max-width: 760px) {
   .lancamento {
     grid-template-columns: minmax(0, 1fr) minmax(95px, auto);
-    grid-template-areas: 'resumo valor' 'estado editar';
+    grid-template-areas: 'resumo valor' 'estado acoes';
     gap: 6px 10px;
   }
   .valor {

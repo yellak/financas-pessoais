@@ -94,6 +94,8 @@ public class ApiExceptionHandler {
                     "transacao.importacao.revisaoIndisponivel", locale);
             case LOTE_INCOMPLETO -> problema(HttpStatus.BAD_REQUEST, "OFX_LOTE_INCOMPLETO",
                     "transacao.importacao.loteIncompleto", locale);
+            case REMOCOES_INVALIDAS -> problema(HttpStatus.BAD_REQUEST, "OFX_REMOCOES_INVALIDAS",
+                    "transacao.importacao.remocoesInvalidas", locale);
         };
     }
 
