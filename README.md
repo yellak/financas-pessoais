@@ -121,9 +121,9 @@ A API fica em `http://localhost:8080/api`. O Flyway aplica as migrations de cate
 
 Ao atualizar um banco existente, a migration `V3__vincular_categorias_a_usuarios.sql` apaga as categorias antigas antes de exigir um usuário para cada categoria. As duas operações são feitas na mesma transação. As contas já cadastradas são preservadas.
 
-### Administrar convites e contas pelo servidor
+### Administrar convites e contas
 
-Gere o JAR uma vez a partir da raiz com `(cd backend && ./mvnw package)`. No servidor, execute os comandos abaixo na raiz do projeto, com o mesmo `.env` ou as mesmas variáveis de conexão usadas pelo backend. `FINANCAS_BACKEND_JAR` pode apontar para o JAR publicado no servidor.
+Gere o JAR uma vez a partir da raiz com `(cd backend && ./mvnw package)`. Execute os comandos abaixo na raiz do projeto. Eles usam as variáveis de conexão do terminal ou o `.env` usado pelo backend. `FINANCAS_BACKEND_JAR` pode apontar para outro JAR do projeto.
 
 ```bash
 ./bin/convites criar --email pessoa@example.com
@@ -136,6 +136,17 @@ Gere o JAR uma vez a partir da raiz com `(cd backend && ./mvnw package)`. No ser
 O comando `criar` mostra o código uma vez. Envie o código à pessoa por uma conversa privada, como no WhatsApp. O código vale por 24 horas, funciona apenas para o e-mail indicado e expira ao criar a conta. Gerar outro convite para o mesmo e-mail substitui o código anterior. `listar` mostra o convite mais recente por e-mail, seu estado e a validade no horário de São Paulo.
 
 `revogar` cancela um convite pendente. Para bloquear uma conta existente, use `desativar`. O bloqueio preserva os dados financeiros, impede novos logins e invalida as sessões na próxima requisição autenticada. `alterar-email` altera o endereço de login da conta e revoga um eventual convite pendente para o novo endereço. Os e-mails são comparados sem distinguir maiúsculas de minúsculas.
+
+#### Gerar convites do Neon pelo computador
+
+Para configurar a conexão uma vez, rode `./bin/convites configurar-remoto`. Informe o host da conexão direta do Neon, o nome do banco, o usuário e a senha. O comando guarda os dados em `~/.config/financas-pessoais/convites-remoto`, ou sob `$XDG_CONFIG_HOME` se estiver definido. O arquivo fica fora do `.env` local e tem permissão `600`. Para trocar as credenciais, rode o mesmo comando novamente. [Dados de conexão do Neon](https://neon.com/docs/connect/connect-from-any-app#get-a-connection-string-from-the-neon-console)
+
+```bash
+./bin/convites --remoto criar --email pessoa@example.com
+./bin/convites --remoto listar
+```
+
+O parâmetro `--remoto` também funciona com `revogar`, `desativar` e `alterar-email`. Ele usa TLS com verificação de certificado e hostname. As migrations do banco remoto são aplicadas pelo backend no deploy, antes de usar os comandos administrativos. [TLS no driver PostgreSQL](https://jdbc.postgresql.org/documentation/ssl/)
 
 ### Logs do backend
 
