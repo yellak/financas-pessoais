@@ -79,3 +79,33 @@ it('limita chamadas sem resposta e oferece nova tentativa antes de pedir login',
   expect(pagina.get('h1').text()).toBe('Entrar na sua conta')
   expect(buscar).toHaveBeenCalledTimes(tentativas + 1)
 })
+
+it.each(['antes', 'depois'])('descarta a falha ao sair que chega %s da navegação', async (momento) => {
+  let rejeitarCsrf!: (erro: Error) => void
+  const csrf = new Promise<Response>((_, rejeitar) => {
+    rejeitarCsrf = rejeitar
+  })
+  const buscar = vi.fn<typeof fetch>(async (caminho) => {
+    if (caminho === '/api/sessao/csrf') return csrf
+    if (caminho === '/api/sessao') return Response.json({ id: 1 })
+    return Response.json([])
+  })
+  vi.stubGlobal('fetch', buscar)
+  const { pagina } = await abrirApp('/categorias')
+
+  await pagina.get('.sair').trigger('click')
+  if (momento === 'antes') rejeitarCsrf(new TypeError('Falha de rede'))
+  await flushPromises()
+  expect(pagina.find('.erro-sessao [role="alert"]').exists()).toBe(momento === 'antes')
+
+  await pagina.get('[aria-label="Menu principal"]').trigger('click')
+  await pagina.get('nav a[href="/grupos-orcamentarios"]').trigger('click')
+  await flushPromises()
+  if (momento === 'depois') {
+    rejeitarCsrf(new TypeError('Falha de rede'))
+    await flushPromises()
+  }
+
+  expect(pagina.get('h1').text()).toBe('Grupo Orçamentário')
+  expect(pagina.find('.erro-sessao').exists()).toBe(false)
+})
