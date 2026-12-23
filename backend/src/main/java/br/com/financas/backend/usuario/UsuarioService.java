@@ -18,23 +18,20 @@ public class UsuarioService {
 
     private final UsuarioRepository repository;
     private final PasswordEncoder senhas;
+    private final ConviteCadastroService convites;
 
-    public UsuarioService(UsuarioRepository repository, PasswordEncoder senhas) {
+    UsuarioService(UsuarioRepository repository, PasswordEncoder senhas, ConviteCadastroService convites) {
         this.repository = repository;
         this.senhas = senhas;
+        this.convites = convites;
     }
 
     @Transactional
     public UsuarioResponse criar(CriarUsuarioRequest request) {
+        convites.usar(request.email(), request.codigoConvite());
         verificarEmailDisponivel(request.email(), null);
         Usuario usuario = salvar(new Usuario(request.email(), senhas.encode(request.senha())));
-        Long usuarioId = usuario.getId();
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                log.atInfo().addKeyValue("usuarioId", usuarioId).log("Usuário cadastrado");
-            }
-        });
+        registrarAposCommit(usuario.getId(), "Usuário cadastrado");
         return UsuarioResponse.de(usuario);
     }
 
@@ -43,24 +40,22 @@ public class UsuarioService {
     }
 
     @Transactional
-    public UsuarioResponse atualizar(Long id, AtualizarUsuarioRequest request) {
-        Usuario usuario = encontrarParaAlterar(id);
-        verificarEmailDisponivel(request.email(), id);
-        usuario.alterarEmail(request.email());
-        if (request.senha() != null) {
-            usuario.alterarSenha(senhas.encode(request.senha()));
-        }
-        return UsuarioResponse.de(salvar(usuario));
+    public void alterarEmailAdministrativamente(String email, String novoEmail) {
+        convites.revogar(novoEmail);
+        Usuario usuario = repository.buscarPorEmailParaAlterar(email).orElseThrow(UsuarioNaoEncontradoException::new);
+        verificarEmailDisponivel(novoEmail, usuario.getId());
+        usuario.alterarEmail(novoEmail);
+        salvar(usuario);
+        registrarAposCommit(usuario.getId(), "E-mail de usuário alterado pela administração");
     }
 
     @Transactional
-    public void excluir(Long id) {
-        repository.delete(encontrarParaAlterar(id));
-        repository.flush();
-    }
-
-    private Usuario encontrarParaAlterar(Long id) {
-        return repository.buscarParaAlterar(id).orElseThrow(UsuarioNaoEncontradoException::new);
+    public void desativar(String email) {
+        Usuario usuario = repository.buscarPorEmailParaAlterar(email).orElseThrow(UsuarioNaoEncontradoException::new);
+        if (usuario.isAtivo()) {
+            usuario.desativar();
+            registrarAposCommit(usuario.getId(), "Usuário desativado");
+        }
     }
 
     private void verificarEmailDisponivel(String email, Long id) {
@@ -79,5 +74,14 @@ public class UsuarioService {
             }
             throw exception;
         }
+    }
+
+    private void registrarAposCommit(Long usuarioId, String evento) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                log.atInfo().addKeyValue("usuarioId", usuarioId).log(evento);
+            }
+        });
     }
 }

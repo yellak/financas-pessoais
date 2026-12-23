@@ -10,6 +10,7 @@ import br.com.financas.backend.categoria.NomeCategoriaDuplicadoException;
 import br.com.financas.backend.capitalreservado.CapitalReservadoNaoEncontradoException;
 import br.com.financas.backend.capitalreservado.PropositoComReservasPendentesException;
 import br.com.financas.backend.capitalreservado.PropositoComSaldoPositivoException;
+import br.com.financas.backend.distribuicao.DistribuicaoGastoNaoEncontradoException;
 import br.com.financas.backend.grupo.CategoriasDoGrupoIndisponiveisException;
 import br.com.financas.backend.grupo.GrupoOrcamentarioEmUsoException;
 import br.com.financas.backend.grupo.GrupoOrcamentarioNaoEncontradoException;
@@ -18,24 +19,32 @@ import br.com.financas.backend.orcamento.CompetenciaOrcamentoDuplicadaException;
 import br.com.financas.backend.orcamento.LimiteImportacaoPrevisoesException;
 import br.com.financas.backend.orcamento.OrcamentoNaoEncontradoException;
 import br.com.financas.backend.previsao.PrevisaoGastoNaoEncontradaException;
+import br.com.financas.backend.transacao.ImportacaoOfxException;
 import br.com.financas.backend.transacao.TransacaoNaoEncontradaException;
+import br.com.financas.backend.usuario.ConviteCadastroInvalidoException;
 import br.com.financas.backend.usuario.EmailUsuarioDuplicadoException;
+import br.com.financas.backend.usuario.LimiteTentativasExcedidoException;
 import br.com.financas.backend.usuario.UsuarioNaoEncontradoException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.MessageSource;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.LocaleResolver;
 
 @RestControllerAdvice
@@ -71,9 +80,42 @@ public class ApiExceptionHandler {
                 locale, exception.getId().toString());
     }
 
+    @ExceptionHandler(ImportacaoOfxException.class)
+    public ProblemDetail importacaoOfx(ImportacaoOfxException exception, Locale locale) {
+        return switch (exception.getMotivo()) {
+            case ARQUIVO_INVALIDO -> arquivoOfxInvalido(locale);
+            case MUITOS_LANCAMENTOS -> problema(HttpStatus.BAD_REQUEST, "OFX_LIMITE_LANCAMENTOS",
+                    "transacao.importacao.limiteLancamentos", locale);
+            case MOEDA_INCOMPATIVEL -> problema(HttpStatus.BAD_REQUEST, "OFX_MOEDA_INCOMPATIVEL",
+                    "transacao.importacao.moedaIncompativel", locale);
+            case CORRECAO_INCOMPATIVEL -> problema(HttpStatus.BAD_REQUEST, "OFX_CORRECAO_INCOMPATIVEL",
+                    "transacao.importacao.correcaoIncompativel", locale);
+            case REVISAO_INDISPONIVEL -> problema(HttpStatus.NOT_FOUND, "OFX_REVISAO_INDISPONIVEL",
+                    "transacao.importacao.revisaoIndisponivel", locale);
+            case LOTE_INCOMPLETO -> problema(HttpStatus.BAD_REQUEST, "OFX_LOTE_INCOMPLETO",
+                    "transacao.importacao.loteIncompleto", locale);
+        };
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ProblemDetail arquivoOfxInvalido(Locale locale) {
+        return problema(HttpStatus.BAD_REQUEST, "OFX_ARQUIVO_INVALIDO", "transacao.importacao.arquivoInvalido", locale);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ProblemDetail arquivoGrandeDemais(Locale locale) {
+        return problema(HttpStatus.CONTENT_TOO_LARGE, "ARQUIVO_GRANDE_DEMAIS", "erro.arquivoGrandeDemais", locale);
+    }
+
     @ExceptionHandler(PrevisaoGastoNaoEncontradaException.class)
     public ProblemDetail previsaoNaoEncontrada(PrevisaoGastoNaoEncontradaException exception, Locale locale) {
         return problema(HttpStatus.NOT_FOUND, "PREVISAO_GASTO_NAO_ENCONTRADA", "previsao.naoEncontrada",
+                locale, exception.getId().toString());
+    }
+
+    @ExceptionHandler(DistribuicaoGastoNaoEncontradoException.class)
+    public ProblemDetail distribuicaoGastoNaoEncontrado(DistribuicaoGastoNaoEncontradoException exception, Locale locale) {
+        return problema(HttpStatus.NOT_FOUND, "DISTRIBUICAO_GASTO_NAO_ENCONTRADO", "distribuicao.gasto.naoEncontrado",
                 locale, exception.getId().toString());
     }
 
@@ -158,6 +200,19 @@ public class ApiExceptionHandler {
         return problema(HttpStatus.CONFLICT, "USUARIO_EMAIL_DUPLICADO", "usuario.emailDuplicado", locale);
     }
 
+    @ExceptionHandler(ConviteCadastroInvalidoException.class)
+    public ProblemDetail conviteInvalido(Locale locale) {
+        return problema(HttpStatus.FORBIDDEN, "CONVITE_CADASTRO_INVALIDO", "usuario.convite.invalido", locale);
+    }
+
+    @ExceptionHandler(LimiteTentativasExcedidoException.class)
+    public ProblemDetail limiteTentativas(LimiteTentativasExcedidoException exception, HttpServletRequest requisicao,
+            HttpServletResponse resposta) {
+        resposta.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(exception.getSegundos()));
+        return problema(HttpStatus.TOO_MANY_REQUESTS, "LIMITE_TENTATIVAS_EXCEDIDO", "usuario.limiteTentativas",
+                idiomas.resolveLocale(requisicao), exception.getSegundos());
+    }
+
     @ExceptionHandler(AuthenticationException.class)
     public ProblemDetail autenticacaoNecessaria(HttpServletRequest requisicao) {
         return problema(HttpStatus.UNAUTHORIZED, "AUTENTICACAO_NECESSARIA", "erro.autenticacao",
@@ -165,8 +220,9 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ProblemDetail acessoNegado(HttpServletRequest requisicao) {
-        return problema(HttpStatus.FORBIDDEN, "ACESSO_NEGADO", "erro.acessoNegado", idiomas.resolveLocale(requisicao));
+    public ProblemDetail acessoNegado(AccessDeniedException exception, HttpServletRequest requisicao) {
+        String chave = exception instanceof CsrfException ? "erro.csrf" : "erro.acessoNegado";
+        return problema(HttpStatus.FORBIDDEN, "ACESSO_NEGADO", chave, idiomas.resolveLocale(requisicao));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

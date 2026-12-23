@@ -48,7 +48,14 @@ const erro = ref('')
 const campoInvalido = ref('')
 const despesa = props.edicao.tipo === 'despesa' ? props.edicao.item : null
 const classificacao = ref(props.edicao.item ? chaveClassificacao(props.edicao.item) : '')
-const opcoes = computed(() => opcoesClassificacao(categorias.value, grupos.value))
+const opcoes = computed(() => {
+  const compararPorNome = (a: { nome: string }, b: { nome: string }) =>
+    a.nome.localeCompare(b.nome, locale.value)
+  return opcoesClassificacao(
+    [...categorias.value].sort(compararPorNome),
+    [...grupos.value].sort(compararPorNome),
+  )
+})
 const itensClassificacao = computed(() => opcoes.value.flatMap((secao) => secao.itens))
 const tipo = ref<TipoDespesaOrcamento>(despesa?.tipo ?? 'FIXO')
 const tipos: TipoDespesaOrcamento[] = ['FIXO', 'PARCELA', 'LISTA_VALORES']

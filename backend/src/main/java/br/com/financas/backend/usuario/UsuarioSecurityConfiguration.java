@@ -1,13 +1,16 @@
 package br.com.financas.backend.usuario;
 
+import java.time.Clock;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.authorization.AuthorizationDecision;
@@ -18,25 +21,19 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
-import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 @Configuration(proxyBeanMethods = false)
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @EnableWebSecurity
 public class UsuarioSecurityConfiguration {
-
-    @Bean
-    PasswordEncoder passwordEncoder() {
-        return new Argon2PasswordEncoder(16, 32, 1, 19 * 1024, 2);
-    }
 
     @Bean
     UserDetailsService usuariosParaAutenticacao(UsuarioRepository repository) {
@@ -45,37 +42,19 @@ public class UsuarioSecurityConfiguration {
     }
 
     @Bean
-    SecurityFilterChain segurancaUsuarios(HttpSecurity http,
-            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver erros) throws Exception {
-        var cadastro = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/usuarios");
-        var tokensCsrf = new CookieCsrfTokenRepository();
-        tokensCsrf.setCookieCustomizer(cookie -> cookie.sameSite("Strict"));
-        AuthenticationEntryPoint autenticacaoObrigatoria = (requisicao, resposta, erro) -> {
-            resposta.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Basic realm=\"usuarios\", charset=\"UTF-8\"");
-            responderErro(erros, requisicao, resposta, HttpStatus.UNAUTHORIZED, erro);
-        };
-
-        return http.securityMatcher("/api/usuarios", "/api/usuarios/**")
-                .authorizeHttpRequests(acesso -> acesso.requestMatchers(cadastro).permitAll().anyRequest().authenticated())
-                .sessionManagement(sessao -> sessao.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .csrf(csrf -> csrf.csrfTokenRepository(tokensCsrf).ignoringRequestMatchers(cadastro))
-                .logout(AbstractHttpConfigurer::disable)
-                .exceptionHandling(excecoes -> excecoes.authenticationEntryPoint(autenticacaoObrigatoria)
-                        .accessDeniedHandler((requisicao, resposta, erro) ->
-                                responderErro(erros, requisicao, resposta, HttpStatus.FORBIDDEN, erro)))
-                .httpBasic(basic -> basic.authenticationEntryPoint(autenticacaoObrigatoria))
-                .build();
-    }
-
-    @Bean
-    SecurityFilterChain segurancaSessao(HttpSecurity http, UsuarioRepository usuarios,
+    SecurityFilterChain segurancaApi(HttpSecurity http, UsuarioRepository usuarios,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver erros) throws Exception {
         var caminhos = PathPatternRequestMatcher.withDefaults();
+        var cadastro = caminhos.matcher(HttpMethod.POST, "/api/usuarios");
+        var iniciarSessao = caminhos.matcher(HttpMethod.POST, "/api/sessao");
+        var tokenCsrf = caminhos.matcher(HttpMethod.GET, "/api/sessao/csrf");
         var sair = caminhos.matcher(HttpMethod.DELETE, "/api/sessao");
+        var sessaoAtual = caminhos.matcher(HttpMethod.GET, "/api/sessao");
         var recursosDaConta = new OrRequestMatcher(caminhos.matcher("/api/categorias/**"),
                 caminhos.matcher("/api/transacoes/**"), caminhos.matcher("/api/previsoes-gastos/**"),
                 caminhos.matcher("/api/orcamentos-mensais/**"), caminhos.matcher("/api/grupos-orcamentarios/**"),
-                caminhos.matcher("/api/capital-reservado/**"));
+                caminhos.matcher("/api/capital-reservado/**"), caminhos.matcher("/api/distribuicao-valor/**"));
+        var exigeContaAtiva = new OrRequestMatcher(sessaoAtual, recursosDaConta);
         var invalidarSessao = new SecurityContextLogoutHandler();
         AuthenticationEntryPoint autenticacaoObrigatoria = (requisicao, resposta, erro) -> {
             if (erro instanceof CredentialsExpiredException) {
@@ -84,17 +63,21 @@ public class UsuarioSecurityConfiguration {
             responderErro(erros, requisicao, resposta, HttpStatus.UNAUTHORIZED, erro);
         };
 
-        return http.securityMatcher(new OrRequestMatcher(caminhos.matcher("/api/sessao/**"), recursosDaConta))
-                .authorizeHttpRequests(acesso -> acesso.requestMatchers(HttpMethod.GET, "/api/sessao/csrf")
-                        .permitAll().requestMatchers(recursosDaConta).access((autenticacao, contexto) -> {
+        var limites = new LimiteTentativasAcesso(Clock.systemUTC());
+        return http.securityMatcher(caminhos.matcher("/api/**"))
+                .authorizeHttpRequests(acesso -> acesso.requestMatchers(cadastro, iniciarSessao, tokenCsrf).permitAll()
+                        .requestMatchers(exigeContaAtiva).access((autenticacao, contexto) -> {
                             if (!(autenticacao.get().getPrincipal() instanceof UsuarioAutenticado usuario)) {
                                 return new AuthorizationDecision(false);
                             }
-                            if (!usuarios.existsById(usuario.id())) {
+                            if (!usuarios.existsByIdAndAtivoTrue(usuario.id())) {
                                 throw new CredentialsExpiredException(null);
                             }
                             return new AuthorizationDecision(true);
-                        }).anyRequest().authenticated())
+                        }).anyRequest().denyAll())
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .csrf(csrf -> csrf.ignoringRequestMatchers(cadastro))
+                .addFilterAfter(new LimiteTentativasFilter(iniciarSessao, cadastro, limites, erros), CsrfFilter.class)
                 .sessionManagement(sessao -> sessao.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .requestCache(AbstractHttpConfigurer::disable)
                 .formLogin(login -> login.loginPage("/login").loginProcessingUrl("/api/sessao")
@@ -104,10 +87,16 @@ public class UsuarioSecurityConfiguration {
                         .failureHandler(autenticacaoObrigatoria::commence))
                 .logout(logout -> logout.logoutRequestMatcher(sair).deleteCookies("JSESSIONID")
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
-                .exceptionHandling(excecoes -> excecoes.authenticationEntryPoint(autenticacaoObrigatoria)
+                .exceptionHandling(excecoes -> excecoes.authenticationEntryPoint((requisicao, resposta, erro) -> {
+                            if (exigeContaAtiva.matches(requisicao)) {
+                                autenticacaoObrigatoria.commence(requisicao, resposta, erro);
+                            } else {
+                                responderErro(erros, requisicao, resposta, HttpStatus.FORBIDDEN, new AccessDeniedException(null));
+                            }
+                        })
                         .accessDeniedHandler((requisicao, resposta, erro) -> {
                             var autenticacao = SecurityContextHolder.getContext().getAuthentication();
-                            if (recursosDaConta.matches(requisicao)
+                            if (exigeContaAtiva.matches(requisicao)
                                     && (autenticacao == null || !(autenticacao.getPrincipal() instanceof UsuarioAutenticado))) {
                                 autenticacaoObrigatoria.commence(requisicao, resposta, new InsufficientAuthenticationException(null));
                             } else {

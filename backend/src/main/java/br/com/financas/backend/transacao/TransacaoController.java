@@ -4,6 +4,7 @@ import java.net.URI;
 
 import br.com.financas.backend.usuario.UsuarioAutenticado;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -31,6 +32,17 @@ public class TransacaoController {
     public PaginaTransacoesResponse listar(@AuthenticationPrincipal UsuarioAutenticado usuario,
             @Valid @ModelAttribute ConsultaTransacoes consulta) {
         return service.listar(usuario.id(), consulta);
+    }
+
+    @GetMapping("/resumo-mensal")
+    public ResumoMensalTransacoesResponse resumoMensal(@AuthenticationPrincipal UsuarioAutenticado usuario,
+            @Valid @ModelAttribute ConsultaResumoMensal consulta) {
+        return service.resumirMes(usuario.id(), consulta.competencia());
+    }
+
+    public record ConsultaResumoMensal(
+            @Pattern(regexp = "(?!0000)[0-9]{4}-(0[1-9]|1[0-2])", message = "{transacao.resumo.competencia.formato}")
+            String competencia) {
     }
 
     @PostMapping("/busca")

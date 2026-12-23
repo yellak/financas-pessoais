@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+raiz=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+
+uso() {
+  printf '%s\n' 'Uso' \
+    '  ./bin/backup-banco criar [PASTA_DE_DESTINO]' \
+    '  ./bin/backup-banco criar --remoto [PASTA_DE_DESTINO]' \
+    '  ./bin/backup-banco testar-restauracao ARQUIVO.dump'
+}
+
+exportar_local() (
+  cd -- "$raiz"
+  docker compose exec -T postgres sh -ec \
+    'exec pg_dump --no-password --format=custom -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+)
+
+exportar_remoto() {
+  if [[ -z ${PGHOST:-} || -z ${PGDATABASE:-} || -z ${PGUSER:-} ]]; then
+    printf 'Para o backup remoto, defina PGHOST, PGDATABASE e PGUSER.\n' >&2
+    return 2
+  fi
+
+  local pgpass
+  if ! pgpass=$(realpath -e -- "${PGPASSFILE:-$HOME/.pgpass}") || [[ ! -f "$pgpass" || ! -r "$pgpass" ]]; then
+    printf 'Configure um arquivo .pgpass legível ou indique o caminho em PGPASSFILE.\n' >&2
+    return 2
+  fi
+
+  local certificado
+  if ! certificado=$(realpath -e -- "${PGSSLROOTCERT:-/etc/ssl/certs/ca-certificates.crt}") ||
+    [[ ! -f "$certificado" || ! -r "$certificado" ]]; then
+    printf 'Indique um arquivo de certificados de CA legível em PGSSLROOTCERT.\n' >&2
+    return 2
+  fi
+
+  docker run --rm --user "$(id -u):$(id -g)" \
+    --volume "$pgpass:/pgpass:ro" --volume "$certificado:/certificado-ca:ro" \
+    --env "PGHOST=$PGHOST" --env "PGPORT=${PGPORT:-5432}" \
+    --env "PGDATABASE=$PGDATABASE" --env "PGUSER=$PGUSER" \
+    --env PGPASSFILE=/pgpass --env PGSSLMODE=verify-full --env PGGSSENCMODE=disable \
+    --env PGSSLROOTCERT=/certificado-ca --env PGCONNECT_TIMEOUT=20 \
+    postgres:18 pg_dump --no-password --format=custom
+}
+
+criar_backup() (
+  umask 077
+  mkdir -p -- "$1"
+  pasta=$(cd -- "$1" && pwd -P)
+  parcial=$(mktemp -- "$pasta/financas-$(date +%Y%m%d-%H%M%S)-XXXXXXXX.parcial")
+  trap 'rm -f -- "$parcial"' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+
+  "$2" > "$parcial"
+
+  arquivo=${parcial%.parcial}.dump
+  mv -- "$parcial" "$arquivo"
+  printf '%s\n' "$arquivo"
+)
+
+testar_restauracao() (
+  arquivo=$1
+  if [[ ! -f "$arquivo" || ! -r "$arquivo" || ! -s "$arquivo" ]]; then
+    printf 'Informe um arquivo de backup legível e com conteúdo.\n' >&2
+    exit 1
+  fi
+
+  container=''
+  trap 'if [[ -n "$container" ]]; then docker stop --time 5 "$container" >/dev/null; fi' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  container=$(docker run --detach --rm --network none \
+    --env POSTGRES_DB=financas_teste --env POSTGRES_HOST_AUTH_METHOD=trust postgres:18)
+
+  if ! timeout 60s docker exec "$container" sh -ec '
+    until pg_isready -q -h 127.0.0.1 -U postgres -d financas_teste; do
+      sleep 1
+    done
+  '; then
+    printf 'O PostgreSQL de teste não ficou disponível.\n' >&2
+    exit 1
+  fi
+
+  docker exec -i --user postgres "$container" pg_restore \
+    --single-transaction --no-owner --no-privileges -U postgres -d financas_teste < "$arquivo"
+  printf 'Restauração concluída no PostgreSQL descartável.\n'
+)
+
+case ${1:-} in
+  criar)
+    shift
+    exportar=exportar_local
+    if [[ ${1:-} == --remoto ]]; then
+      exportar=exportar_remoto
+      shift
+    fi
+    if (( $# <= 1 )) && [[ ${1:-} != --* ]]; then
+      criar_backup "${1:-$HOME/backups/financas-pessoais}" "$exportar"
+      exit 0
+    fi
+    ;;
+  testar-restauracao)
+    if (( $# == 2 )); then
+      testar_restauracao "$2"
+      exit 0
+    fi
+    ;;
+  -h|--help)
+    uso
+    exit 0
+    ;;
+esac
+
+uso >&2
+exit 2

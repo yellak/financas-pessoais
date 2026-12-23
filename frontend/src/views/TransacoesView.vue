@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppModal from '../components/AppModal.vue'
 import EditarSaldo from '../components/EditarSaldo.vue'
 import FiltrosTransacoes from '../components/FiltrosTransacoes.vue'
+import ImportarOfx from '../components/ImportarOfx.vue'
+import { resultadoImportacaoOfx } from '../importacaoOfx'
 import { categoriasApi, type Categoria } from '../services/categorias'
 import { ErroApi } from '../services/http'
 import {
@@ -18,6 +20,7 @@ type ModoModal = 'criar' | 'editar' | 'visualizar'
 const sinaisDoValor = /[+＋−－-]/gu
 
 const { t, locale } = useI18n()
+const rota = useRoute()
 const router = useRouter()
 const extrato = ref<PaginaTransacoes | null>(null)
 const filtrosAplicados = ref<FiltroTransacao[]>([])
@@ -27,6 +30,7 @@ const carregandoDetalhe = ref(false)
 const falhaCarregamento = ref(false)
 const salvando = ref(false)
 const excluindo = ref(false)
+const importando = ref(false)
 const erro = ref('')
 const sucesso = ref('')
 const erroModal = ref('')
@@ -40,12 +44,26 @@ const formularioElemento = ref<HTMLFormElement | null>(null)
 const formulario = reactive({ data: '', categoriaId: 0, descricao: '', valor: '', receita: false })
 
 const ocupado = computed(
-  () => carregando.value || carregandoDetalhe.value || salvando.value || excluindo.value,
+  () =>
+    carregando.value ||
+    carregandoDetalhe.value ||
+    salvando.value ||
+    excluindo.value ||
+    importando.value,
 )
 const categoriasPorId = computed(
   () => new Map(categorias.value.map((categoria) => [categoria.id, categoria.nome])),
 )
 const paginaAtual = computed(() => extrato.value?.pagina ?? 0)
+const transacoesPorDia = computed(() => {
+  const dias = new Map<string, Transacao[]>()
+  for (const transacao of extrato.value?.itens ?? []) {
+    const transacoes = dias.get(transacao.data)
+    if (transacoes) transacoes.push(transacao)
+    else dias.set(transacao.data, [transacao])
+  }
+  return [...dias]
+})
 const tituloModal = computed(() => {
   if (modoModal.value === 'visualizar') return t('transacoes.detalhes')
   return modoModal.value === 'editar' ? t('transacoes.editar') : t('transacoes.nova')
@@ -90,6 +108,11 @@ async function mensagemErro(falha: unknown) {
     return ''
   }
   return falha instanceof Error ? falha.message : t('erros.inesperado')
+}
+
+function limparAvisos() {
+  sucesso.value = ''
+  erro.value = ''
 }
 
 async function carregar(pagina = paginaAtual.value, atualizarCategorias = false) {
@@ -268,21 +291,49 @@ async function excluir(id: number) {
   tituloExtrato.value?.focus()
 }
 
-onMounted(() => carregar(0, true))
+onMounted(async () => {
+  const resultado = resultadoImportacaoOfx.value
+  resultadoImportacaoOfx.value = null
+  if (resultado) {
+    sucesso.value = resultado.inseridas
+      ? t('transacoes.importacao.inseridas', resultado.inseridas)
+      : t('transacoes.importacao.semNovas')
+    if (resultado.inseridas && resultado.ignoradas) {
+      sucesso.value = t('transacoes.importacao.parcial', {
+        inseridas: resultado.inseridas,
+        ignoradas: resultado.ignoradas,
+      })
+    }
+  }
+  await carregar(0, true)
+  if (!falhaCarregamento.value && rota.query.acao === 'nova') {
+    await router.replace({ query: { ...rota.query, acao: undefined } })
+    await abrirModal('criar')
+  }
+})
 </script>
 
 <template>
   <main class="page">
     <div class="page-heading">
       <h1>{{ t('transacoes.titulo') }}</h1>
-      <button
-        class="button primary"
-        type="button"
-        :disabled="ocupado || falhaCarregamento"
-        @click="abrirModal('criar')"
-      >
-        <span aria-hidden="true">＋</span> {{ t('transacoes.nova') }}
-      </button>
+      <div class="page-actions">
+        <ImportarOfx
+          v-model:importando="importando"
+          :desabilitado="ocupado"
+          @iniciar="limparAvisos"
+          @erro="erro = $event"
+          @sucesso="sucesso = $event"
+        />
+        <button
+          class="button primary"
+          type="button"
+          :disabled="ocupado || falhaCarregamento"
+          @click="abrirModal('criar')"
+        >
+          <span aria-hidden="true">＋</span> {{ t('transacoes.nova') }}
+        </button>
+      </div>
     </div>
 
     <div v-if="erro" class="notice error" role="alert">{{ erro }}</div>
@@ -331,7 +382,7 @@ onMounted(() => carregar(0, true))
       @salvo="atualizarDepoisDeSalvarSaldo"
     />
 
-    <section class="panel" aria-labelledby="titulo-extrato" :aria-busy="carregando">
+    <section class="panel painel-extrato" aria-labelledby="titulo-extrato" :aria-busy="carregando">
       <div class="panel-heading">
         <div class="section-title">
           <h2 id="titulo-extrato" ref="tituloExtrato" tabindex="-1">
@@ -354,6 +405,7 @@ onMounted(() => carregar(0, true))
       <FiltrosTransacoes
         :ocupado="ocupado"
         :tem-filtros-aplicados="filtrosAplicados.length > 0"
+        :categorias="categorias"
         @aplicar="aplicarFiltros"
       />
 
@@ -374,79 +426,87 @@ onMounted(() => carregar(0, true))
           }}
         </h3>
       </div>
-      <ul v-else class="transaction-list">
-        <li v-for="transacao in extrato.itens" :key="transacao.id" class="transaction-item">
-          <div class="transaction-row">
-            <div class="transaction-summary">
-              <h3>{{ transacao.descricao }}</h3>
-              <p>{{ nomeCategoria(transacao.categoriaId) }}</p>
-            </div>
-            <time class="transaction-date" :datetime="transacao.data">{{
-              formatarData(transacao.data)
-            }}</time>
-            <span class="transaction-amount" :class="{ negative: transacao.valor < 0 }">
-              {{ formatoValor.format(transacao.valor) }}
-            </span>
-            <div class="row-actions">
-              <button
-                type="button"
-                class="text-button"
-                :disabled="ocupado"
+      <ul v-else class="transaction-days">
+        <li v-for="[data, transacoes] in transacoesPorDia" :key="data" class="transaction-day">
+          <h3 :id="`extrato-dia-${data}`" class="transaction-day-heading">
+            <time :datetime="data">{{ formatarData(data) }}</time>
+          </h3>
+          <ul class="transaction-list" :aria-labelledby="`extrato-dia-${data}`">
+            <li v-for="transacao in transacoes" :key="transacao.id" class="transaction-item">
+              <div class="transaction-row">
+                <div class="transaction-summary">
+                  <h4>{{ transacao.descricao }}</h4>
+                  <p>{{ nomeCategoria(transacao.categoriaId) }}</p>
+                </div>
+                <span class="transaction-amount" :class="{ negative: transacao.valor < 0 }">
+                  {{ formatoValor.format(transacao.valor) }}
+                </span>
+                <div class="row-actions">
+                  <button
+                    type="button"
+                    class="text-button"
+                    :disabled="ocupado"
+                    :aria-label="
+                      t('transacoes.visualizarDescricao', { descricao: transacao.descricao })
+                    "
+                    @click="abrirModal('visualizar', transacao.id)"
+                  >
+                    {{ t('comum.visualizar') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="text-button"
+                    :disabled="ocupado"
+                    :aria-label="
+                      t('transacoes.editarDescricao', { descricao: transacao.descricao })
+                    "
+                    @click="abrirModal('editar', transacao.id)"
+                  >
+                    {{ t('comum.editar') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="text-button danger-text"
+                    :disabled="ocupado"
+                    :aria-label="
+                      t('transacoes.excluirDescricao', { descricao: transacao.descricao })
+                    "
+                    @click="solicitarExclusao(transacao.id)"
+                  >
+                    {{ t('comum.excluir') }}
+                  </button>
+                </div>
+              </div>
+              <div
+                v-if="confirmarExclusaoId === transacao.id"
+                class="delete-confirmation"
+                role="group"
                 :aria-label="
-                  t('transacoes.visualizarDescricao', { descricao: transacao.descricao })
+                  t('transacoes.confirmarExclusaoDescricao', { descricao: transacao.descricao })
                 "
-                @click="abrirModal('visualizar', transacao.id)"
               >
-                {{ t('comum.visualizar') }}
-              </button>
-              <button
-                type="button"
-                class="text-button"
-                :disabled="ocupado"
-                :aria-label="t('transacoes.editarDescricao', { descricao: transacao.descricao })"
-                @click="abrirModal('editar', transacao.id)"
-              >
-                {{ t('comum.editar') }}
-              </button>
-              <button
-                type="button"
-                class="text-button danger-text"
-                :disabled="ocupado"
-                :aria-label="t('transacoes.excluirDescricao', { descricao: transacao.descricao })"
-                @click="solicitarExclusao(transacao.id)"
-              >
-                {{ t('comum.excluir') }}
-              </button>
-            </div>
-          </div>
-          <div
-            v-if="confirmarExclusaoId === transacao.id"
-            class="delete-confirmation"
-            role="group"
-            :aria-label="
-              t('transacoes.confirmarExclusaoDescricao', { descricao: transacao.descricao })
-            "
-          >
-            <p>{{ t('transacoes.avisoExclusao', { descricao: transacao.descricao }) }}</p>
-            <div class="form-actions">
-              <button
-                type="button"
-                class="button danger"
-                :disabled="ocupado"
-                @click="excluir(transacao.id)"
-              >
-                {{ excluindo ? t('transacoes.excluindo') : t('transacoes.confirmarExclusao') }}
-              </button>
-              <button
-                type="button"
-                class="button secondary"
-                :disabled="ocupado"
-                @click="confirmarExclusaoId = null"
-              >
-                {{ t('comum.cancelar') }}
-              </button>
-            </div>
-          </div>
+                <p>{{ t('transacoes.avisoExclusao', { descricao: transacao.descricao }) }}</p>
+                <div class="form-actions">
+                  <button
+                    type="button"
+                    class="button danger"
+                    :disabled="ocupado"
+                    @click="excluir(transacao.id)"
+                  >
+                    {{ excluindo ? t('transacoes.excluindo') : t('transacoes.confirmarExclusao') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="button secondary"
+                    :disabled="ocupado"
+                    @click="confirmarExclusaoId = null"
+                  >
+                    {{ t('comum.cancelar') }}
+                  </button>
+                </div>
+              </div>
+            </li>
+          </ul>
         </li>
       </ul>
 
@@ -647,6 +707,14 @@ onMounted(() => carregar(0, true))
 </template>
 
 <style scoped>
+.painel-extrato {
+  overflow: visible;
+}
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .balance-panel {
   display: flex;
   flex-wrap: wrap;
@@ -680,19 +748,29 @@ onMounted(() => carregar(0, true))
 .balance-edit-unavailable:disabled {
   cursor: not-allowed;
 }
+.transaction-days,
 .transaction-list {
   list-style: none;
   margin: 0;
   padding: 0;
 }
+.transaction-day + .transaction-day,
 .transaction-item + .transaction-item,
 .pagination {
   border-top: 1px solid var(--cor-divisor);
 }
+.transaction-day-heading {
+  padding: 9px 24px;
+  border-bottom: 1px solid var(--cor-divisor);
+  background: var(--cor-superficie-hover);
+  color: var(--cor-texto-secundario);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
 .transaction-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(7rem, auto) auto;
-  grid-template-areas: 'resumo data valor acoes';
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, auto) auto;
+  grid-template-areas: 'resumo valor acoes';
   gap: 12px 24px;
   align-items: center;
   padding: 20px 24px;
@@ -701,16 +779,15 @@ onMounted(() => carregar(0, true))
   grid-area: resumo;
   overflow-wrap: anywhere;
 }
+.transaction-summary h4 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
 .transaction-summary p {
   margin: 6px 0 0;
   color: var(--cor-texto-secundario);
   font-size: 13px;
-}
-.transaction-date {
-  grid-area: data;
-  color: var(--cor-texto-secundario);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
 }
 .transaction-amount {
   color: var(--cor-valor-positivo);
@@ -802,12 +879,13 @@ onMounted(() => carregar(0, true))
 }
 
 @media (max-width: 760px) {
-  .balance-panel {
+  .balance-panel,
+  .transaction-day-heading {
     padding-inline: 18px;
   }
   .transaction-row {
     grid-template-columns: minmax(0, 1fr) minmax(0, auto);
-    grid-template-areas: 'resumo valor' 'data valor' 'acoes acoes';
+    grid-template-areas: 'resumo valor' 'acoes acoes';
     gap: 8px 12px;
     padding: 20px 18px 12px;
   }

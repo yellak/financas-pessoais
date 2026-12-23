@@ -2,11 +2,13 @@ package br.com.financas.backend.transacao;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 
 import br.com.financas.backend.categoria.CategoriaNaoEncontradaException;
 import br.com.financas.backend.categoria.CategoriaRepository;
+import br.com.financas.backend.grupo.GrupoOrcamentario;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Predicate;
@@ -42,6 +44,28 @@ public class TransacaoService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ResumoMensalTransacoesResponse resumirMes(Long usuarioId, String competencia) {
+        var hoje = DataSaldo.hoje();
+        var mes = competencia == null ? YearMonth.from(hoje) : YearMonth.parse(competencia);
+        var totais = repository.somarPorCategoriaNoPeriodo(usuarioId, mes.atDay(1), mes.plusMonths(1).atDay(1));
+        var entradas = totais.stream().map(TransacaoRepository.TotaisPorCategoria::getEntradas)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        var saidas = totais.stream().map(TransacaoRepository.TotaisPorCategoria::getSaidas)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        var gastos = totais.stream().filter(total -> total.getSaidas().signum() > 0).limit(5)
+                .map(total -> new ResumoMensalTransacoesResponse.GastoCategoria(total.getCategoriaId(),
+                        total.getCategoriaNome(), decimal(total.getSaidas())))
+                .toList();
+        var saldo = new ResumoMensalTransacoesResponse.SaldoAtual(hoje, decimal(saldos.calcular(usuarioId, hoje)));
+        return new ResumoMensalTransacoesResponse(mes.toString(), saldo, decimal(entradas), decimal(saidas),
+                decimal(entradas.subtract(saidas)), gastos);
+    }
+
+    private static String decimal(BigDecimal valor) {
+        return valor.setScale(2).toPlainString();
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PaginaTransacoesResponse listar(Long usuarioId, ConsultaTransacoes consulta) {
         var direcao = consulta.direcao();
         var ordem = switch (consulta.ordenarPor()) {
@@ -61,7 +85,7 @@ public class TransacaoService {
             return null;
         }
         var valor = saldos.calcular(usuarioId, dataSaldo.data());
-        return new PaginaTransacoesResponse.Saldo(dataSaldo.data(), valor.setScale(2).toPlainString(), dataSaldo.atual());
+        return new PaginaTransacoesResponse.Saldo(dataSaldo.data(), decimal(valor), dataSaldo.atual());
     }
 
     public TransacaoResponse buscar(Long usuarioId, Long id) {
@@ -140,6 +164,16 @@ public class TransacaoService {
                     case VALOR -> comparar(criterios, transacao.get("valor"), filtro.operacao(), new BigDecimal(filtro.valor()));
                     case DESCRICAO -> compararTexto((HibernateCriteriaBuilder) criterios, transacao.get("descricao"), filtro);
                     case CATEGORIA -> compararTexto((HibernateCriteriaBuilder) criterios, transacao.get("categoria").get("nome"), filtro);
+                    case GRUPO_ORCAMENTARIO -> {
+                        var vinculos = consulta.subquery(Integer.class);
+                        var grupo = vinculos.from(GrupoOrcamentario.class);
+                        var categoriaDoGrupo = grupo.join("categorias");
+                        vinculos.select(criterios.literal(1)).where(
+                                criterios.equal(grupo.get("usuarioId"), usuarioId),
+                                criterios.equal(categoriaDoGrupo.get("id"), transacao.get("categoriaId")),
+                                compararTexto((HibernateCriteriaBuilder) criterios, grupo.get("nome"), filtro));
+                        yield criterios.exists(vinculos);
+                    }
                 };
                 condicoes.add(filtro.negar() ? condicao.not() : condicao);
             }

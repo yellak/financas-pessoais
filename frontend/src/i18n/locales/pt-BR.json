@@ -43,6 +43,13 @@
     "senhaOrientacao": "Use de {min} a {max} caracteres, com pelo menos uma letra maiúscula, um número e um símbolo.",
     "sair": "Sair",
     "saindo": "Saindo…",
+    "conexao": {
+      "tituloPagina": "Conexão · Finanças pessoais",
+      "conectando": "Conectando ao servidor…",
+      "tempoDeEspera": "A inicialização do servidor pode levar cerca de um minuto.",
+      "indisponivel": "Servidor indisponível",
+      "tentarNovamente": "Tentar novamente"
+    },
     "login": {
       "titulo": "Entrar na sua conta",
       "acao": "Entrar",
@@ -54,16 +61,58 @@
       "acao": "Criar conta",
       "enviando": "Criando conta…",
       "orientacao": "Já tem uma conta?",
+      "codigoConvite": "Código do convite",
+      "conviteOrientacao": "Use o código que você recebeu para este e-mail.",
       "sucesso": "Conta criada. Digite sua senha para entrar."
     },
     "erros": {
       "emailObrigatorio": "Informe seu e-mail.",
       "emailInvalido": "Informe um endereço de e-mail válido.",
+      "conviteObrigatorio": "Informe o código do convite.",
+      "conviteFormato": "Informe o código de {tamanho} caracteres que você recebeu.",
       "senhaObrigatoria": "Informe sua senha.",
       "credenciais": "E-mail ou senha inválidos.",
       "sessao": "Não foi possível confirmar sua sessão. Tente entrar novamente.",
       "sessaoExpirada": "Sua sessão expirou. Entre novamente para acessar sua conta.",
       "tentativaExpirada": "A tentativa expirou. Tente novamente."
+    }
+  },
+  "dashboard": {
+    "titulo": "Dashboard",
+    "tituloPagina": "Dashboard · Finanças pessoais",
+    "importarOfx": "Importar OFX",
+    "resumoFinanceiro": "Resumo financeiro",
+    "mesReferencia": "Mês de referência",
+    "formatoMes": "AAAA-MM",
+    "mesInvalido": "Informe um mês válido no formato AAAA-MM.",
+    "saldoEm": "Em {data}",
+    "entradasMes": "Entradas do mês",
+    "saidasMes": "Saídas do mês",
+    "resultadoMes": "Resultado do mês",
+    "calculoResultado": "Entradas menos saídas",
+    "gastosPorCategoria": "Gastos por categoria",
+    "maioresGastos": "Maiores gastos • {mes}",
+    "semGastos": "Nenhuma despesa registrada neste mês.",
+    "semMetas": "Nenhum propósito com meta definida.",
+    "progressoMeta": "{reservado} de {meta}",
+    "lancamentosPendentes": "Nenhum lançamento | 1 lançamento | {count} lançamentos",
+    "carregando": "Carregando resumo financeiro…",
+    "tentarNovamente": "Tentar novamente",
+    "orcamento": {
+      "carregando": "Carregando orçamento do mês…",
+      "semOrcamento": "Nenhum orçamento cadastrado para este mês.",
+      "semDespesas": "Nenhuma despesa prevista neste orçamento.",
+      "verTodos": "Ver todos",
+      "tituloTodos": "Orçamento de {mes}",
+      "realizado": "Gasto",
+      "previsto": "Previsto",
+      "uso": "Uso do limite",
+      "semLimite": "Previsão zerada",
+      "excedido": "Limite excedido",
+      "tipos": {
+        "CATEGORIA": "Categoria",
+        "GRUPO_ORCAMENTARIO": "Grupo orçamentário"
+      }
     }
   },
   "categorias": {
@@ -168,12 +217,23 @@
       "conjuncao": "E",
       "aplicar": "Aplicar filtros",
       "valorObrigatorio": "Preencha o valor do filtro.",
+      "buscarNome": "Digite parte do nome",
+      "listaCategorias": "Categorias disponíveis",
+      "semCategorias": "Nenhuma categoria encontrada.",
+      "categoriaInvalida": "Selecione uma categoria ou digite seu nome completo.",
+      "listaGrupos": "Grupos orçamentários disponíveis",
+      "carregandoGrupos": "Carregando grupos orçamentários…",
+      "semGrupos": "Nenhum grupo orçamentário encontrado.",
+      "falhaGrupos": "Não foi possível carregar os grupos orçamentários.",
+      "recarregarGrupos": "Tentar carregar grupos novamente",
+      "grupoInvalido": "Selecione um grupo orçamentário ou digite seu nome completo.",
       "numeroInvalido": "Informe um número com até 17 dígitos inteiros e duas casas decimais.",
       "semResultados": "Nenhuma transação atende aos filtros",
       "campos": {
         "DATA": "Data",
         "DESCRICAO": "Descrição",
         "CATEGORIA": "Categoria (nome)",
+        "GRUPO_ORCAMENTARIO": "Grupo Orçamentário",
         "VALOR": "Valor"
       },
       "operacoes": {
@@ -206,6 +266,35 @@
       "criada": "Transação cadastrada com sucesso.",
       "atualizada": "Transação atualizada com sucesso.",
       "excluida": "Transação excluída com sucesso."
+    },
+    "importacao": {
+      "titulo": "Transações a inserir",
+      "tituloPagina": "Transações a inserir · Finanças pessoais",
+      "importar": "Importar",
+      "validando": "Validando arquivo…",
+      "tamanhoArquivo": "Selecione um extrato OFX de até 1 MB.",
+      "semNovas": "O extrato não tem novas transações para inserir.",
+      "voltar": "Voltar para Transações",
+      "carregandoCategorias": "Carregando categorias…",
+      "tentarNovamente": "Tentar novamente",
+      "formatoData": "DD/MM/AAAA",
+      "abrirCalendario": "Abrir calendário",
+      "dataInvalida": "Informe uma data válida no formato {formato}.",
+      "semDescricao": "Lançamento sem descrição",
+      "recolher": "Recolher",
+      "pronta": "Pronta",
+      "pendente": "Dados pendentes",
+      "progresso": "{prontas} de {total} transações prontas",
+      "finalizar": "Finalizar",
+      "finalizando": "Inserindo transações…",
+      "inseridas": "Uma transação importada. | {count} transações importadas.",
+      "parcial": "Transações importadas: {inseridas}. Duplicatas ignoradas: {ignoradas}.",
+      "descartar": {
+        "titulo": "Descartar as transações a inserir?",
+        "aviso": "Ao voltar, você perderá os lançamentos selecionados e as alterações desta revisão.",
+        "confirmar": "Descartar e voltar",
+        "descartando": "Descartando revisão…"
+      }
     }
   },
   "capitalReservado": {
@@ -434,6 +523,56 @@
     "grupos": "Grupos orçamentários",
     "categoriaInativa": "{nome} (inativa)",
     "obrigatoria": "Selecione uma categoria ou um grupo orçamentário."
+  },
+  "distribuicao": {
+    "titulo": "Distribuição de valor",
+    "tituloPagina": "Distribuição de valor · Finanças pessoais",
+    "resumo": "Resumo da distribuição",
+    "carregando": "Carregando distribuição de valor…",
+    "tentarNovamente": "Tentar novamente",
+    "valorDistribuir": "Valor a distribuir",
+    "moeda": "R$",
+    "valorInvalido": "Informe um valor maior ou igual a zero, com até 17 dígitos inteiros e duas casas decimais.",
+    "considerarDizimo": "Considerar dízimo",
+    "dizimo": "Dízimo",
+    "dizimoPercentual": "10% do valor a distribuir",
+    "dizimoDesmarcado": "Opção desmarcada",
+    "totalGastos": "Total de gastos",
+    "restante": "Restante",
+    "restanteDescricao": "Após gastos e dízimo",
+    "totalIndisponivel": "—",
+    "gastos": "Gastos",
+    "listaVazia": "Nenhum gasto cadastrado.",
+    "gasto": {
+      "nome": "Nome",
+      "nomeInvalido": "Informe um nome válido de até {maximo} caracteres.",
+      "valor": "Valor",
+      "acoes": "Ações",
+      "novo": "Novo gasto",
+      "cadastrar": "Cadastrar gasto",
+      "editar": "Editar gasto",
+      "editarNome": "Editar {nome}",
+      "excluirNome": "Excluir {nome}"
+    },
+    "zeramento": {
+      "acao": "Zerar tudo",
+      "titulo": "Zerar tudo?",
+      "aviso": "O valor a distribuir e os valores dos gastos ficarão em {valor}. A opção de dízimo será desmarcada e a lista de gastos será mantida.",
+      "zerando": "Zerando valores…"
+    },
+    "exclusao": {
+      "titulo": "Excluir gasto",
+      "aviso": "Excluir o gasto “{nome}”? Esta ação é definitiva.",
+      "confirmar": "Confirmar exclusão",
+      "excluindo": "Excluindo gasto…"
+    },
+    "sucesso": {
+      "configuracaoSalva": "Distribuição salva.",
+      "criado": "Gasto cadastrado.",
+      "atualizado": "Gasto atualizado.",
+      "excluido": "Gasto excluído.",
+      "zerada": "Distribuição zerada. A lista de gastos foi mantida."
+    }
   },
   "previsoes": {
     "titulo": "Previsão de Gastos",

@@ -13,10 +13,14 @@ public record CriarUsuarioRequest(
         @NotBlank(message = "{usuario.senha.obrigatoria}")
         @Size(min = PoliticaSenha.TAMANHO_MINIMO, max = PoliticaSenha.TAMANHO_MAXIMO, message = "{usuario.senha.tamanho}")
         @Pattern(regexp = PoliticaSenha.FORMATO, message = "{usuario.senha.formato}")
-        String senha) {
+        String senha,
+        @NotBlank(message = "{usuario.convite.obrigatorio}")
+        @Pattern(regexp = "[A-Za-z0-9_-]{32}", message = "{usuario.convite.formato}")
+        String codigoConvite) {
 
     public CriarUsuarioRequest {
         email = email == null ? null : email.strip();
+        codigoConvite = codigoConvite == null ? null : codigoConvite.strip();
     }
 
     @Override

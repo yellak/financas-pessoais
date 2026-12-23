@@ -66,7 +66,7 @@ class CategoriaControllerTest {
     void autenticar() {
         usuario = mock(UsuarioAutenticado.class);
         when(usuario.id()).thenReturn(USUARIO_ID);
-        when(usuarios.existsById(USUARIO_ID)).thenReturn(true);
+        when(usuarios.existsByIdAndAtivoTrue(USUARIO_ID)).thenReturn(true);
     }
 
     private ResultActions requisitar(MockHttpServletRequestBuilder requisicao) throws Exception {

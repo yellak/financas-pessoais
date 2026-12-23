@@ -18,6 +18,18 @@ O Maven Wrapper baixa o Maven; a primeira execução também precisa de internet
 
 Execute os comandos Maven dentro de `backend/`. O arquivo `backend/.mvn/maven.config` seleciona automaticamente `.mvn/settings.xml`, que usa o Maven Central por HTTPS. Assim, este projeto pessoal não depende dos espelhos corporativos configurados em `~/.m2/settings.xml`; a configuração global permanece intacta.
 
+## Gerar a imagem de publicação
+
+Na raiz do repositório, gere a imagem com o Docker.
+
+```bash
+docker build -t financas-pessoais .
+```
+
+O build compila o Vue e empacota o site no JAR do Spring Boot. O container atende o site e `/api` no mesmo endereço. O Spring entrega `index.html` ao abrir diretamente as rotas do Vue. Ao adicionar uma rota web, atualize também `FrontendController`.
+
+No Render, use um **Web Service** com runtime **Docker** e o `Dockerfile` da raiz. A aplicação lê `PORT` no ambiente e usa `8080` como padrão fora do Render. Configure a conexão com o PostgreSQL em `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` e `SPRING_DATASOURCE_PASSWORD` no ambiente do serviço. Use `SERVER_SERVLET_SESSION_COOKIE_SECURE=true` para o acesso por HTTPS. A imagem é construída sem carregar o `.env`. [Docker no Render](https://render.com/docs/docker)
+
 ## Configuração local
 
 Na raiz, se ainda não houver `.env`:
@@ -35,6 +47,7 @@ Edite `.env` e substitua `DB_PASSWORD` por uma senha local. Não sobrescreva um 
 | `DB_NAME` | `financas` | Nome do banco |
 | `DB_USER` | `financas` | Usuário do banco |
 | `DB_PASSWORD` | obrigatório | Senha local, sem valor padrão no backend ou Compose |
+| `PORT` | `8080` | Porta HTTP do backend, fornecida pelo Render na publicação |
 | `LOG_FORMATO_CONSOLE` | texto | Use `logstash` para emitir logs em JSON na saída padrão do backend |
 | `LOG_NIVEL_SQL` | `INFO` | Use `DEBUG` para ver o SQL emitido pelo Hibernate |
 
@@ -57,6 +70,44 @@ Para parar os serviços preservando os dados:
 docker compose down
 ```
 
+### Gerar e testar um backup do banco
+
+Com o serviço `postgres` rodando, execute os comandos a partir da raiz do projeto.
+
+```bash
+arquivo=$(./bin/backup-banco criar) && ./bin/backup-banco testar-restauracao "$arquivo"
+```
+
+`criar` grava o backup em `~/backups/financas-pessoais` e imprime o caminho do arquivo. Para escolher outra pasta, use `./bin/backup-banco criar /caminho/dos/backups`. O `.dump` inclui o esquema e os dados do PostgreSQL e recebe o nome final depois que a exportação termina com sucesso.
+
+`testar-restauracao` aceita um backup já existente. Ele faz uma restauração completa em um container temporário do PostgreSQL 18, isolado da rede, e remove o container e seu volume ao terminar. O arquivo `.dump` é compactado e contém dados financeiros. Para armazenar uma cópia fora do servidor, criptografe o arquivo antes de transferi-lo.
+
+#### Backup de um PostgreSQL remoto
+
+No Neon, copie o host da **conexão direta**. Na tela **Connect**, desligue **Connection pooling** para ver esse host. Use PostgreSQL 18 para manter a mesma versão do ambiente local e do teste de restauração. [Exportar dados do Neon](https://neon.com/docs/guides/export-neon-postgres-compatible)
+
+Crie o arquivo `~/.pgpass` com permissão `600` e adicione uma linha com os dados da conexão. Substitua todos os valores de exemplo, incluindo `SENHA_DO_BANCO`. Escape `:` e `\` com `\` se aparecerem na senha. [Formato do arquivo de senhas do PostgreSQL](https://www.postgresql.org/docs/18/libpq-pgpass.html)
+
+```text
+ep-exemplo.neon.tech:5432:neondb:usuario_do_banco:SENHA_DO_BANCO
+```
+
+Com o Docker rodando no computador, passe os dados da conexão no terminal.
+
+```bash
+chmod 600 "$HOME/.pgpass"
+arquivo=$(PGHOST=ep-exemplo.neon.tech PGDATABASE=neondb PGUSER=usuario_do_banco \
+  ./bin/backup-banco criar --remoto)
+```
+
+O arquivo é salvo na mesma pasta padrão do backup local. Você também pode indicar outra pasta após `--remoto`. Use `PGPORT` se a porta for diferente de `5432` e `PGPASSFILE` para indicar outro arquivo de senha. O `pg_dump` roda no Docker local e verifica o certificado e o nome do servidor usando `/etc/ssl/certs/ca-certificates.crt` do seu computador. Se esse arquivo estiver em outro caminho ou o servidor usar uma CA privada, indique o arquivo de confiança em `PGSSLROOTCERT`. [TLS no PostgreSQL](https://www.postgresql.org/docs/18/libpq-ssl.html)
+
+Com o caminho retornado pela exportação, você pode testar a restauração no próprio computador.
+
+```bash
+./bin/backup-banco testar-restauracao "$arquivo"
+```
+
 ## Iniciar o backend
 
 Em um terminal a partir da raiz:
@@ -69,6 +120,22 @@ cd backend
 A API fica em `http://localhost:8080/api`. O Flyway aplica as migrations de categorias e usuários na inicialização. O Hibernate valida o schema com `ddl-auto=validate`.
 
 Ao atualizar um banco existente, a migration `V3__vincular_categorias_a_usuarios.sql` apaga as categorias antigas antes de exigir um usuário para cada categoria. As duas operações são feitas na mesma transação. As contas já cadastradas são preservadas.
+
+### Administrar convites e contas pelo servidor
+
+Gere o JAR uma vez a partir da raiz com `(cd backend && ./mvnw package)`. No servidor, execute os comandos abaixo na raiz do projeto, com o mesmo `.env` ou as mesmas variáveis de conexão usadas pelo backend. `FINANCAS_BACKEND_JAR` pode apontar para o JAR publicado no servidor.
+
+```bash
+./bin/convites criar --email pessoa@example.com
+./bin/convites listar
+./bin/convites revogar --email pessoa@example.com
+./bin/convites desativar --email pessoa@example.com
+./bin/convites alterar-email --email pessoa@example.com --novo-email outro@example.com
+```
+
+O comando `criar` mostra o código uma vez. Envie o código à pessoa por uma conversa privada, como no WhatsApp. O código vale por 24 horas, funciona apenas para o e-mail indicado e expira ao criar a conta. Gerar outro convite para o mesmo e-mail substitui o código anterior. `listar` mostra o convite mais recente por e-mail, seu estado e a validade no horário de São Paulo.
+
+`revogar` cancela um convite pendente. Para bloquear uma conta existente, use `desativar`. O bloqueio preserva os dados financeiros, impede novos logins e invalida as sessões na próxima requisição autenticada. `alterar-email` altera o endereço de login da conta e revoga um eventual convite pendente para o novo endereço. Os e-mails são comparados sem distinguir maiúsculas de minúsculas.
 
 ### Logs do backend
 
@@ -92,15 +159,21 @@ npm ci
 npm run dev
 ```
 
-Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`. A página inicial abre `/transacoes` quando há uma sessão válida e redireciona para `/login` quando é preciso entrar. Na tela de acesso, use **Criar conta** para cadastrar e-mail e senha. Depois do cadastro, digite a senha para entrar. Use **Sair** no cabeçalho para encerrar a sessão. O proxy de desenvolvimento encaminha `/api` para `http://localhost:8080`.
+Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`. A página inicial abre `/dashboard` quando há uma sessão válida e redireciona para `/login` quando é preciso entrar. Na tela de acesso, use **Criar conta** e informe o e-mail, o código do convite e a senha escolhida. Contas existentes entram com e-mail e senha. Use **Sair** no cabeçalho para encerrar a sessão. O proxy de desenvolvimento encaminha `/api` para `http://localhost:8080`.
 
-A navegação fica no botão de três pontos no canto direito do cabeçalho, com “Categorias”, “Transações”, “Previsão de Gastos”, “Orçamento Mensal”, “Grupo Orçamentário”, “Capital Reservado” e “Tema”. A opção “Tema” expande as escolhas Azul bebê, Azul bebê escuro, Verde e Chumbo e indica a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
+A navegação fica no botão de três pontos no canto direito do cabeçalho. Os links são ordenados pelo nome no idioma da interface. A opção **Tema** fica no final, em uma seção separada, e expande as escolhas Azul bebê, Azul bebê escuro, Verde e Chumbo com a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
+
+No **Dashboard**, consulte o saldo de hoje, as entradas, saídas e o resultado do mês, além das cinco categorias com maior gasto. Use o seletor para consultar outro mês. O **Capital Reservado** mostra o total atual, o progresso dos propósitos com meta e a quantidade de reservas pendentes. **Nova transação** abre o formulário de cadastro no extrato e **Importar OFX** abre a seleção de arquivo para iniciar a revisão.
+
+O **Orçamento Mensal** do Dashboard compara as despesas previstas com os gastos do extrato no mês selecionado. O painel destaca as quatro categorias ou grupos com maior uso do limite, incluindo os que já passaram dele. **Ver todos** abre a lista completa do mês.
 
 Em **Capital Reservado**, consulte o total e os saldos por local. Use **Novo propósito** para cadastrar um objetivo, com valor estimado e saldo inicial opcionais. Para movimentar o saldo de um propósito, abra **Reservar** e crie um lançamento positivo ou negativo. Para excluir um propósito, retire o saldo positivo e processe ou remova os lançamentos pendentes.
 
 Na tela **Reservar**, compare o total pendente com **Espera-se**. Use **Salvar valor esperado** para guardar o valor na conta. **Processar** pede confirmação, aplica os lançamentos aos saldos, esvazia a lista de pendências e zera **Espera-se**.
 
 Em **Previsão de Gastos**, vincule cada gasto estimado a uma categoria ou a um grupo orçamentário. **Ver totais** mostra o total geral e separa os valores por categoria e por grupo. **Zerar valores** pede confirmação e preserva os gastos e seus vínculos ao colocar os valores em zero.
+
+Em **Distribuição de valor**, informe o valor a distribuir e escolha se deseja considerar o dízimo. O resumo mostra a prévia enquanto você edita. Use **Salvar alterações** para gravar a configuração e **Novo gasto** para incluir um item na lista. **Zerar tudo** pede confirmação, zera os valores e desmarca o dízimo, mantendo os gastos cadastrados.
 
 Em **Orçamento Mensal**, use **Novo orçamento** para escolher um mês, inclusive futuro. Selecione um orçamento para ver os totais e cadastrar ou editar entradas e despesas. Para uma despesa, escolha uma categoria ou um grupo orçamentário. Em uma despesa do tipo **Parcela**, o valor e a porcentagem são calculados conforme o campo editado. Em **Lista de valores**, adicione ou remova itens e acompanhe a soma antes de salvar.
 
@@ -110,11 +183,13 @@ Em **Grupo Orçamentário**, escolha **Novo grupo**, informe o nome e marque as 
 
 A interface lista as categorias e abre janelas modais para cadastrar, editar ou visualizar os detalhes. Os formulários permitem ativar/desativar categorias e exibem os erros dentro da janela; ao salvar com sucesso, a janela fecha e a lista é atualizada. As janelas podem ser fechadas pelo botão de fechar, por Cancelar ou pela tecla Esc, e ficam bloqueadas durante o salvamento. A exclusão continua exigindo confirmação na lista. Há estados de lista vazia, carregamento, sucesso, erros de validação e falhas de conexão.
 
-Em `/transacoes`, o extrato paginado mostra os lançamentos mais recentes primeiro. Use **Nova transação** para cadastrar e as ações de cada linha para visualizar, editar ou excluir. No formulário, digite o valor e use o botão de sinal para alternar entre despesa (`-` em vermelho) e receita (`+` em verde). Novas transações começam como despesas.
+Em `/transacoes`, o extrato paginado agrupa os lançamentos por dia em cada página, do mais recente para o mais antigo. Use **Nova transação** para cadastrar e as ações de cada linha para visualizar, editar ou excluir. No formulário, digite o valor e use o botão de sinal para alternar entre despesa (`-` em vermelho) e receita (`+` em verde). Novas transações começam como despesas.
 
-No extrato, use **Adicionar filtro** para montar as condições e **Aplicar filtros** para atualizar a lista. Cada condição pode ser negada individualmente. Para voltar à lista completa, remova os filtros e aplique novamente.
+Use **Importar** para anexar um extrato bancário ou de cartão em reais. O aplicativo aceita OFX 1.x e 2.x de até 1 MB e 5.000 lançamentos. Em **Transações a inserir**, escolha a categoria de cada lançamento na lista em ordem alfabética e revise a data, a descrição e o valor. Em português do Brasil, a data usa dia, mês e ano. **Finalizar** grava o lote e atualiza o extrato. Ao escolher **Voltar para Transações**, confirme o descarte para apagar a revisão.
 
-**Saldo atual** soma o saldo inicial aos lançamentos da conta até hoje, no horário de São Paulo. Use **Editar saldo atual** no cartão para informar o total desejado. O aplicativo recalcula o saldo inicial e esse ajuste também entra nos saldos históricos. Quando os filtros deslocam a referência para outra data, **Saldo em** mostra o total acumulado nessa data e a edição fica desabilitada. Filtros de categoria, descrição e valor alteram as linhas do extrato.
+No extrato, use **Adicionar filtro** para montar as condições e **Aplicar filtros** para atualizar a lista. Ao escolher **Igual** em **Categoria (nome)** ou **Grupo Orçamentário**, digite qualquer trecho do nome para filtrar as opções, como `ado` para encontrar **Mercado**, e escolha a opção desejada. A busca ignora maiúsculas e minúsculas. O filtro de grupo inclui as transações de todas as categorias vinculadas a ele. Cada condição pode ser negada individualmente. Para voltar à lista completa, remova os filtros e aplique novamente.
+
+**Saldo atual** soma o saldo inicial aos lançamentos da conta até hoje, no horário de São Paulo. Use **Editar saldo atual** no cartão para informar o total desejado. O aplicativo recalcula o saldo inicial e esse ajuste também entra nos saldos históricos. Quando os filtros deslocam a referência para outra data, **Saldo em** mostra o total acumulado nessa data e a edição fica desabilitada. Filtros de categoria, grupo orçamentário, descrição e valor alteram as linhas do extrato.
 
 ### Rodar no Android com Capacitor
 
@@ -323,10 +398,14 @@ curl -i -X POST http://localhost:8080/api/categorias \
 | Método | Endpoint | Resposta de sucesso |
 | --- | --- | --- |
 | GET | `/api/transacoes` | `200`, extrato paginado da própria conta |
+| GET | `/api/transacoes/resumo-mensal` | `200`, saldo atual, resumo do mês e maiores gastos por categoria |
 | GET | `/api/transacoes/saldo-atual` | `200`, saldo atual da própria conta |
 | PUT | `/api/transacoes/saldo-atual` | `200`, saldo atual ajustado |
 | GET | `/api/transacoes/{id}` | `200`, transação da própria conta |
 | POST | `/api/transacoes/busca` | `200`, extrato paginado com filtros combinados |
+| POST | `/api/transacoes/importacao` | `200`, identificador da revisão e lançamentos novos |
+| POST | `/api/transacoes/importacao/{id}/finalizar` | `200`, contagens de lançamentos inseridos e duplicatas ignoradas |
+| DELETE | `/api/transacoes/importacao/{id}` | `204`, revisão descartada |
 | POST | `/api/transacoes` | `201`, transação criada e cabeçalho `Location` |
 | PUT | `/api/transacoes/{id}` | `200`, transação atualizada |
 | DELETE | `/api/transacoes/{id}` | `204`, transação excluída definitivamente |
@@ -344,6 +423,10 @@ Para criar ou atualizar uma transação, envie `data`, `categoriaId`, `descricao
 
 A data segue o formato `AAAA-MM-DD`. A categoria deve pertencer à conta da sessão. A descrição é obrigatória e tem até 500 caracteres. O valor tem até 17 dígitos inteiros e duas casas decimais. Despesas têm valor negativo e receitas têm valor positivo. O valor zero retorna `400`.
 
+Envie o OFX como `multipart/form-data`, no campo `arquivo`. A prévia devolve `{ id, transacoes }` com data, descrição e valor em texto para cada lançamento. Se todos já tiverem sido importados, o identificador é `null` e a lista é vazia. Para finalizar, envie `{ transacoes: [...] }` com os quatro campos obrigatórios de cada transação, na ordem da prévia. A resposta traz `{ inseridas, ignoradas }`.
+
+A revisão fica na sessão e a gravação do lote é atômica. O banco identifica duplicatas do mesmo usuário pelo par `conta_origem_id` e `codigo_transacao` (FITID), quando ambos estão preenchidos. Para conta bancária, a origem usa `banco;agência;conta` e deixa o trecho da agência vazio quando ela não aparece no OFX. Para cartão, a origem usa o emissor identificado pelo par `ORG` e `FID` e o identificador da conta do cartão.
+
 | Parâmetro do extrato | Comportamento |
 | --- | --- |
 | `pagina`, `tamanho` | Página iniciada em `0`, tamanho padrão `20` e máximo `100` |
@@ -354,6 +437,8 @@ O extrato retorna `itens`, `pagina`, `tamanho`, `totalElementos`, `totalPaginas`
 
 O objeto `saldo` traz `data` (data de referência), `valor` (decimal em texto, por exemplo `"125.90"`) e `atual` (indica o uso da data de hoje). O banco soma o saldo inicial a todos os lançamentos da conta até a data de referência, independentemente da página e dos filtros em outros campos. Quando as condições de data são incompatíveis, `saldo` é `null`.
 
+O resumo mensal aceita `?competencia=AAAA-MM` e usa o mês atual em São Paulo quando o parâmetro é omitido. Retorna `competencia`, `saldoAtual` com `data` e `valor`, `entradas`, `saidas`, `resultado` e até cinco itens em `gastosPorCategoria`, com `id`, `nome` e `valor`, do maior gasto para o menor. As saídas são exibidas em valores absolutos, o resultado é a diferença entre entradas e saídas do mês, e o saldo atual é calculado até hoje. Os valores monetários são textos com duas casas decimais.
+
 Para ajustar o saldo atual, envie o total desejado em `PUT /api/transacoes/saldo-atual`, com o token CSRF e um corpo como `{"valor":"-250.40"}`. O banco grava como saldo inicial a diferença entre o total informado e a soma dos lançamentos até hoje. GET e PUT devolvem `valor` em texto com duas casas decimais.
 
 Para filtrar, envie `filtros` no corpo JSON do `POST /api/transacoes/busca`. Envie também paginação e ordenação no corpo quando quiser trocar os padrões. Cada filtro recebe `campo`, `operacao`, `valor` como texto e `negar` opcional, com padrão `false`. O banco aplica todas as condições com `AND`, antes de ordenar e paginar. `negar: true` inverte somente a condição da linha.
@@ -363,6 +448,7 @@ Para filtrar, envie `filtros` no corpo JSON do `POST /api/transacoes/busca`. Env
 | `DATA` | `IGUAL`, `MAIOR`, `MENOR`, `MAIOR_OU_IGUAL`, `MENOR_OU_IGUAL` | Data no formato `AAAA-MM-DD` |
 | `VALOR` | `IGUAL`, `MAIOR`, `MENOR`, `MAIOR_OU_IGUAL`, `MENOR_OU_IGUAL` | Valor com sinal opcional e ponto como separador decimal |
 | `DESCRICAO`, `CATEGORIA` | `IGUAL`, `CONTEM` | Texto sem distinção entre maiúsculas e minúsculas. Categoria compara o nome e `CONTEM` procura um trecho literal |
+| `GRUPO_ORCAMENTARIO` | `IGUAL`, `CONTEM` | Nome do grupo, sem distinção entre maiúsculas e minúsculas. Inclui transações vinculadas a qualquer categoria dos grupos encontrados |
 
 Todas as rotas exigem sessão. POST, PUT e DELETE também exigem o token CSRF. Dados inválidos retornam `400`, sessão ausente ou expirada retorna `401` e token CSRF ausente ou inválido em sessão autenticada retorna `403`. Consultar, editar ou excluir uma transação inexistente ou de outra conta retorna `404`. Criar ou editar com uma categoria inexistente ou de outra conta também retorna `404`.
 
@@ -407,6 +493,26 @@ O zeramento dispensa corpo de requisição e preserva os itens, suas descriçõe
 
 Dados inválidos retornam `400` com os códigos `DADOS_INVALIDOS` ou `REQUISICAO_INVALIDA`. Previsões, categorias e grupos inexistentes ou de outra conta retornam `404` com `PREVISAO_GASTO_NAO_ENCONTRADA`, `CATEGORIA_NAO_ENCONTRADA` ou `GRUPO_ORCAMENTARIO_NAO_ENCONTRADO`.
 
+## API de Distribuição de valor
+
+Cada conta tem uma distribuição, com valor a distribuir, opção de considerar dízimo e uma lista de gastos. Todas as rotas exigem [sessão](#sessão-do-aplicativo), e as operações de escrita exigem o token CSRF.
+
+| Método | Endpoint | Resposta de sucesso |
+| --- | --- | --- |
+| GET | `/api/distribuicao-valor` | `200`, configuração, totais e gastos da própria conta |
+| PUT | `/api/distribuicao-valor` | `200`, configuração salva, totais e gastos |
+| POST | `/api/distribuicao-valor/gastos` | `201`, gasto criado e cabeçalho `Location` |
+| GET | `/api/distribuicao-valor/gastos/{id}` | `200`, gasto da própria conta |
+| PUT | `/api/distribuicao-valor/gastos/{id}` | `200`, gasto atualizado |
+| DELETE | `/api/distribuicao-valor/gastos/{id}` | `204`, gasto excluído |
+| POST | `/api/distribuicao-valor/zerar-tudo` | `204`, valores zerados, dízimo desmarcado e lista de gastos preservada |
+
+Para salvar a configuração, envie `{"valorDistribuir":"1800.00","considerarDizimo":true}`. Para cadastrar ou editar um gasto, envie `{"nome":"Transporte","valor":"180.00"}`. O nome aceita até 100 caracteres. Os valores de entrada são maiores ou iguais a zero e aceitam até 17 dígitos inteiros e duas casas decimais.
+
+O resumo retorna `valorDistribuir`, `considerarDizimo`, `dizimo`, `totalGastos`, `restante` e `gastos`. Cada gasto tem `id`, `nome` e `valor`, e a lista é ordenada por ID. Os valores monetários da resposta são textos decimais com duas casas. O dízimo é de 10% quando selecionado, arredondado aos centavos com meio centavo para cima. O `totalGastos` soma os gastos, e o `restante` desconta essa soma e o dízimo do valor a distribuir. O restante pode ser negativo.
+
+Antes da primeira gravação, a consulta retorna valores zerados, dízimo desmarcado e lista vazia. O zeramento dispensa corpo de requisição e atualiza o valor a distribuir, a opção de dízimo e os valores dos gastos em uma transação. Dados inválidos retornam `400`, e gastos inexistentes ou de outra conta retornam `404` com `DISTRIBUICAO_GASTO_NAO_ENCONTRADO`.
+
 ## API de Orçamento Mensal
 
 Cada conta pode cadastrar um orçamento por competência, incluindo meses futuros. A API usa `AAAA-MM` e o PostgreSQL guarda o primeiro dia do mês em uma coluna `DATE`. As rotas exigem [sessão](#sessão-do-aplicativo), e as operações de escrita também exigem o token CSRF.
@@ -414,6 +520,7 @@ Cada conta pode cadastrar um orçamento por competência, incluindo meses futuro
 | Método | Endpoint | Resposta de sucesso |
 | --- | --- | --- |
 | GET | `/api/orcamentos-mensais` | `200`, resumos do mês mais recente ao mais antigo. Aceita `?ano=2027` |
+| GET | `/api/orcamentos-mensais/acompanhamento?competencia=AAAA-MM` | `200`, gastos e limites por categoria ou grupo para o mês |
 | POST | `/api/orcamentos-mensais` | `201`, orçamento criado e cabeçalho `Location` |
 | GET | `/api/orcamentos-mensais/{id}` | `200`, orçamento com as listas de entradas e despesas |
 | DELETE | `/api/orcamentos-mensais/{id}` | `204`, orçamento e lançamentos excluídos |
@@ -422,6 +529,8 @@ Cada conta pode cadastrar um orçamento por competência, incluindo meses futuro
 | GET, PUT, DELETE | `/api/orcamentos-mensais/{id}/entradas/{itemId}` ou `/despesas/{itemId}` | `200` para consulta ou edição, `204` para exclusão |
 
 Para criar um orçamento, envie `{"competencia":"2027-01"}`. Cada resumo inclui `id`, `competencia`, `totalEntradas`, `totalDespesas` e `saldoPrevisto`. O saldo é a diferença entre os totais, e a consulta de detalhe inclui também `entradas` e `despesas`.
+
+O acompanhamento soma as despesas planejadas da mesma classificação e usa o valor absoluto das saídas registradas no extrato do mês. Cada grupo soma as categorias vinculadas a ele. Uma mesma saída pode aparecer na comparação da sua categoria e na de um grupo que a inclui. A resposta ordena os itens pelo percentual do limite utilizado. Uma classificação com previsão zerada e gasto realizado vem primeiro e é marcada como excedida. Quando não há orçamento, a API retorna `orcamentoId` como `null` e `itens` vazio.
 
 Envie também `"importarGastosPrevistos":true` para criar o orçamento e importar os gastos previstos da conta na mesma transação. Em um orçamento já cadastrado, o endpoint de importação recebe uma requisição sem corpo e retorna `quantidadeImportada` (despesas criadas) e `orcamento`. Em ambos os casos, a API soma as previsões por categoria ou grupo orçamentário e cria uma despesa `FIXO` por total, inclusive quando já existe uma despesa com a mesma classificação. Se um total ultrapassar o limite de 17 dígitos inteiros de uma despesa, a operação inteira retorna `409` com o código `ORCAMENTO_IMPORTACAO_LIMITE_EXCEDIDO`.
 
@@ -488,17 +597,13 @@ A aplicação soma o valor líquido de cada propósito ao saldo atual, remove os
 
 | Método | Endpoint | Resposta de sucesso |
 | --- | --- | --- |
-| POST | `/api/usuarios` | `201`, conta criada e cabeçalho `Location` |
-| GET | `/api/usuarios/{id}` | `200`, dados da própria conta |
-| PUT | `/api/usuarios/{id}` | `200`, dados atualizados da própria conta |
-| DELETE | `/api/usuarios/{id}` | `204`, conta e seus dados excluídos definitivamente |
-| GET | `/api/usuarios/csrf` | `200`, token CSRF para a atualização e a exclusão |
+| POST | `/api/usuarios` | `201`, conta criada por convite e cabeçalho `Location` |
 
-Envie `email` e `senha` em JSON no cadastro. Na atualização, envie `email` e inclua `senha` para trocá-la. Se a senha for omitida ou `null`, a senha atual permanece válida. Senhas novas devem ter entre 8 e 128 caracteres e incluir pelo menos uma letra maiúscula, um número e um símbolo. O e-mail é único sem distinguir maiúsculas de minúsculas, inclusive no banco. As respostas de conta contêm `id`, `email` e `criadoEm`. A senha é armazenada como hash Argon2id.
+Envie `email`, `codigoConvite` e `senha` em JSON no cadastro. O backend consome o convite na mesma transação que cria a conta. Senhas novas devem ter entre 8 e 128 caracteres e incluir pelo menos uma letra maiúscula, um número e um símbolo. O e-mail é único sem distinguir maiúsculas de minúsculas, inclusive no banco. As respostas de conta contêm `id`, `email` e `criadoEm`. A senha é armazenada como hash Argon2id.
 
-O cadastro é público. Os demais endpoints usam autenticação HTTP Basic do Spring Security, com o e-mail e a senha atuais, e só permitem acessar a própria conta. Use HTTPS fora do ambiente local. Para editar ou excluir, consulte `/api/usuarios/csrf` com as credenciais, preserve o cookie `XSRF-TOKEN` retornado e envie-o junto ao cabeçalho indicado por `headerName`, com o valor de `token` da resposta.
+A API expõe apenas o cadastro em `/api/usuarios`. Consulte a conta autenticada em `GET /api/sessao`. Para alterar o e-mail ou desativar uma conta, use os comandos administrativos. Os caminhos de `/api` fora das rotas públicas e dos grupos de recursos com regra de sessão retornam `403`. Use HTTPS fora do ambiente local.
 
-Erros usam Problem Details. Dados inválidos retornam `400`, credenciais ausentes ou inválidas retornam `401`, token CSRF ausente ou inválido retorna `403`, acesso a outro ID retorna `404` e e-mail duplicado retorna `409`.
+Erros usam Problem Details. Dados inválidos retornam `400`, convites inválidos retornam `403`, e-mail duplicado retorna `409` e excesso de tentativas retorna `429`.
 
 ## Sessão do aplicativo
 
@@ -510,6 +615,12 @@ Erros usam Problem Details. Dados inválidos retornam `400`, credenciais ausente
 | DELETE | `/api/sessao` | `204`, sessão encerrada |
 
 O `POST` recebe `email` e `senha` como `application/x-www-form-urlencoded`. Para entrar, sair ou gravar dados da conta, preserve o cookie de sessão `JSESSIONID` recebido pelo cliente e envie o `token` de `/api/sessao/csrf` no cabeçalho indicado por `headerName`. Faça uma nova consulta de CSRF após entrar. A API retorna `401` para credenciais inválidas ou consulta sem sessão válida e `403` para token CSRF ausente ou inválido nas operações de sessão.
+
+### Limites de tentativas
+
+O backend aceita até 30 tentativas de login e 10 de cadastro por IP a cada minuto, com contadores separados. A partir da quinta falha de login em uma conta, o intervalo obrigatório começa em 30 segundos e aumenta a cada nova falha até 5 minutos. Um login bem-sucedido ou 15 minutos sem novas falhas limpa o histórico dessa conta. O e-mail é comparado sem distinguir maiúsculas de minúsculas.
+
+Os bloqueios retornam `429` com o código `LIMITE_TENTATIVAS_EXCEDIDO` e o cabeçalho `Retry-After` em segundos. Os contadores ficam em memória por instância e são reiniciados com o backend. O endereço usado é o endereço remoto informado pelo servidor HTTP. Ao colocar um proxy na frente, configure a infraestrutura para reconhecer o IP do cliente apenas por meio de proxies confiáveis. Sem isso, clientes que chegam pelo mesmo proxy podem compartilhar o limite.
 
 ## Testes e builds
 
@@ -529,6 +640,8 @@ Os testes de service verificam as regras de negócio; os de controller verificam
 `TransacaoIntegrationTest` verifica gravação, isolamento entre contas, paginação, filtros e integridade dos vínculos com PostgreSQL 18 via Testcontainers.
 
 `PrevisaoGastoIntegrationTest` verifica a API de previsões de gastos, os totais por categoria, o zeramento por conta e as restrições do banco.
+
+`DistribuicaoValorIntegrationTest` verifica os cálculos, a lista de gastos, o zeramento, a concorrência no primeiro uso e o isolamento entre contas com PostgreSQL 18 via Testcontainers.
 
 `OrcamentoMensalIntegrationTest` verifica a API de orçamento mensal, os cálculos das parcelas e das listas, o isolamento entre contas e as restrições do banco.
 
@@ -550,6 +663,6 @@ npm run lint
 
 Os testes usam Vitest e Vue Test Utils com HTTP simulado. A suíte cobre o fluxo de acesso e as operações de categorias, transações, previsões de gastos, orçamentos mensais e grupos orçamentários. O build verifica TypeScript e gera arquivos em `dist/`. O script de lint existente aplica correções automáticas.
 
-O proxy Vite é uma configuração de desenvolvimento. Ao hospedar `dist/`, configure o servidor para encaminhar `/api` ao backend na mesma origem e servir `index.html` para rotas do Vue Router, incluindo `/orcamentos-mensais`, `/orcamentos-mensais/{id}` e `/grupos-orcamentarios`.
+O proxy Vite é uma configuração de desenvolvimento. Ao hospedar `dist/`, configure o servidor para encaminhar `/api` ao backend na mesma origem e servir `index.html` para rotas do Vue Router, incluindo `/distribuicao-valor`, `/orcamentos-mensais`, `/orcamentos-mensais/{id}` e `/grupos-orcamentarios`.
 
 Se aparecer `Non-resolvable parent POM` junto de `maven.logusinfo.com.br: Name or service not known`, o Maven está tentando acessar um espelho corporativo cujo domínio não foi encontrado. Confirme que o comando foi executado dentro de `backend/`, usando a configuração `.mvn/` deste projeto. No IntelliJ, caso a importação Maven ignore `maven.config`, selecione `backend/.mvn/settings.xml` como arquivo de configurações do Maven deste projeto e recarregue-o.

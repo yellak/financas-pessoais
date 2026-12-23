@@ -18,6 +18,8 @@ interface OrcamentoMensalRepository extends JpaRepository<OrcamentoMensal, Long>
 
     Optional<OrcamentoMensal> findByIdAndUsuarioId(Long id, Long usuarioId);
 
+    Optional<OrcamentoMensal> findByUsuarioIdAndCompetencia(Long usuarioId, LocalDate competencia);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from OrcamentoMensal o where o.id = :id and o.usuarioId = :usuarioId")
     Optional<OrcamentoMensal> buscarParaAlterar(Long id, Long usuarioId);

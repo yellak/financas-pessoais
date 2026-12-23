@@ -22,7 +22,17 @@ export interface PaginaTransacoes {
   saldo: { data: string; valor: string; atual: boolean } | null
 }
 
-export type CampoFiltroTransacao = 'DATA' | 'DESCRICAO' | 'CATEGORIA' | 'VALOR'
+export interface ResumoMensalTransacoes {
+  competencia: string
+  saldoAtual: { data: string; valor: string }
+  entradas: string
+  saidas: string
+  resultado: string
+  gastosPorCategoria: { id: number; nome: string; valor: string }[]
+}
+
+export type CampoFiltroTransacao =
+  'DATA' | 'DESCRICAO' | 'CATEGORIA' | 'GRUPO_ORCAMENTARIO' | 'VALOR'
 export type OperacaoFiltroTransacao =
   'IGUAL' | 'CONTEM' | 'MAIOR' | 'MENOR' | 'MAIOR_OU_IGUAL' | 'MENOR_OU_IGUAL'
 
@@ -38,6 +48,10 @@ const rotaSaldoAtual = `${rota}/saldo-atual`
 const ordemExtrato = { ordenarPor: 'DATA', direcao: 'DESC' }
 
 export const transacoesApi = {
+  resumirMes: (competencia: string) =>
+    requisitar<ResumoMensalTransacoes>('transacoes.resumoMensal', `${rota}/resumo-mensal`, {
+      parametros: { competencia },
+    }),
   async listar(pagina: number, filtros: FiltroTransacao[] = []) {
     if (!filtros.length) {
       return requisitar<PaginaTransacoes>('transacoes.listar', rota, {

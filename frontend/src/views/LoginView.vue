@@ -10,26 +10,31 @@ const rota = useRoute()
 const router = useRouter()
 const senhaMinima = 8
 const senhaMaxima = 128
+const tamanhoCodigoConvite = 32
 const cadastrando = ref(false)
 const formulario = computed(() =>
   cadastrando.value ? 'autenticacao.cadastro' : 'autenticacao.login',
 )
 const enviando = ref(false)
 const email = ref('')
+const codigoConvite = ref('')
 const senha = ref('')
 const campoEmail = ref<HTMLInputElement>()
+const campoConvite = ref<HTMLInputElement>()
 const campoSenha = ref<HTMLInputElement>()
 const erroEmail = ref('')
+const erroConvite = ref('')
 const erroSenha = ref('')
-const erro = ref(rota.query.sessao === 'indisponivel' ? t('autenticacao.erros.sessao') : '')
-if (rota.query.sessao === 'expirada') erro.value = t('autenticacao.erros.sessaoExpirada')
+const erro = ref(rota.query.sessao === 'expirada' ? t('autenticacao.erros.sessaoExpirada') : '')
 const contaCriada = ref(false)
 
 function alterarModo() {
   cadastrando.value = !cadastrando.value
+  codigoConvite.value = ''
   senha.value = ''
   erro.value = ''
   erroEmail.value = ''
+  erroConvite.value = ''
   erroSenha.value = ''
   contaCriada.value = false
   campoEmail.value?.focus()
@@ -37,11 +42,23 @@ function alterarModo() {
 
 function validarFormulario() {
   erroEmail.value = ''
+  erroConvite.value = ''
   erroSenha.value = ''
   if (!email.value) {
     erroEmail.value = t('autenticacao.erros.emailObrigatorio')
   } else if (cadastrando.value && campoEmail.value?.validity.typeMismatch) {
     erroEmail.value = t('autenticacao.erros.emailInvalido')
+  }
+
+  if (cadastrando.value) {
+    if (!codigoConvite.value) {
+      erroConvite.value = t('autenticacao.erros.conviteObrigatorio')
+    } else if (
+      codigoConvite.value.length !== tamanhoCodigoConvite ||
+      /[^A-Za-z0-9_-]/.test(codigoConvite.value)
+    ) {
+      erroConvite.value = t('autenticacao.erros.conviteFormato', { tamanho: tamanhoCodigoConvite })
+    }
   }
 
   if (!senha.value || (cadastrando.value && !senha.value.trim())) {
@@ -61,8 +78,9 @@ function validarFormulario() {
   }
 
   if (erroEmail.value) campoEmail.value?.focus()
+  else if (erroConvite.value) campoConvite.value?.focus()
   else if (erroSenha.value) campoSenha.value?.focus()
-  return !erroEmail.value && !erroSenha.value
+  return !erroEmail.value && !erroConvite.value && !erroSenha.value
 }
 
 async function enviar() {
@@ -75,8 +93,12 @@ async function enviar() {
   try {
     const credenciais = { email: email.value, senha: senha.value }
     if (cadastrando.value) {
-      const usuario = await sessaoApi.cadastrar(credenciais)
+      const usuario = await sessaoApi.cadastrar({
+        ...credenciais,
+        codigoConvite: codigoConvite.value,
+      })
       email.value = usuario.email
+      codigoConvite.value = ''
       senha.value = ''
       cadastrando.value = false
       contaCriada.value = true
@@ -89,7 +111,7 @@ async function enviar() {
   } catch (falha) {
     if (falha instanceof ErroApi && falha.status === 401) {
       erro.value = t('autenticacao.erros.credenciais')
-    } else if (falha instanceof ErroApi && falha.status === 403) {
+    } else if (!cadastrando.value && falha instanceof ErroApi && falha.status === 403) {
       erro.value = t('autenticacao.erros.tentativaExpirada')
     } else {
       erro.value = falha instanceof Error ? falha.message : t('erros.inesperado')
@@ -136,6 +158,31 @@ async function enviar() {
           />
           <p v-if="erroEmail" id="erro-email-acesso" class="erro-campo" role="alert">
             {{ erroEmail }}
+          </p>
+        </div>
+
+        <div v-if="cadastrando" class="field">
+          <label for="convite-acesso">{{ t('autenticacao.cadastro.codigoConvite') }}</label>
+          <input
+            id="convite-acesso"
+            ref="campoConvite"
+            v-model.trim="codigoConvite"
+            name="codigoConvite"
+            type="text"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            required
+            :disabled="enviando"
+            :aria-invalid="Boolean(erroConvite)"
+            :aria-describedby="erroConvite ? 'erro-convite-acesso' : 'orientacao-convite-acesso'"
+            @input="erroConvite = ''"
+          />
+          <p v-if="erroConvite" id="erro-convite-acesso" class="erro-campo" role="alert">
+            {{ erroConvite }}
+          </p>
+          <p v-else id="orientacao-convite-acesso" class="orientacao-campo">
+            {{ t('autenticacao.cadastro.conviteOrientacao') }}
           </p>
         </div>
 
