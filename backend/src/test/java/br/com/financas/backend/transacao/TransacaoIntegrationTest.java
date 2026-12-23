@@ -29,6 +29,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -124,37 +125,39 @@ class TransacaoIntegrationTest {
     }
 
     @Test
-    void resumeMesPorContaComRankingDeDespesasESaldoDeHoje() throws Exception {
+    void resumeMesPorContaComRankingDeGastosLiquidosESaldoDeHoje() throws Exception {
         Conta ana = entrar("ana@example.com");
         Conta bia = entrar("bia@example.com");
         long mercado = categoria(ana, "Mercado");
         long trabalho = categoria(ana, "Trabalho");
         criar(ana, mercado, "2024-02-01", "Compra", "-30.50");
         criar(ana, mercado, "2024-02-29", "Compra", "-20.00");
-        criar(ana, mercado, "2024-02-29", "Reembolso", "10.00");
+        criar(ana, mercado, "2024-02-29", "Reembolso", "48.50");
         criar(ana, trabalho, "2024-02-01", "Salário", "100.00");
         for (int i = 1; i <= 5; i++) {
             criar(ana, categoria(ana, "Categoria " + i), "2024-02-01", "Compra", "-" + i);
         }
         criar(ana, mercado, "2024-01-31", "Mês anterior", "-10.00");
         criar(ana, mercado, "2024-03-01", "Mês posterior", "-15.00");
+        criar(ana, mercado, "2024-04-01", "Compra", "-10.00");
+        criar(ana, mercado, "2024-04-02", "Reembolso integral", "10.00");
+        criar(ana, trabalho, "2024-04-01", "Salário", "3.00");
         criar(bia, categoria(bia, "Mercado"), "2024-02-01", "Outra conta", "-500.00");
 
         requisitar(get(RESUMO_MENSAL).param("competencia", "2024-02"), ana).andExpect(status().isOk())
                 .andExpect(jsonPath("$.competencia").value("2024-02"))
-                .andExpect(jsonPath("$.entradas").value("110.00"))
+                .andExpect(jsonPath("$.entradas").value("148.50"))
                 .andExpect(jsonPath("$.saidas").value("65.50"))
-                .andExpect(jsonPath("$.resultado").value("44.50"))
-                .andExpect(jsonPath("$.gastosPorCategoria.length()").value(5))
-                .andExpect(jsonPath("$.gastosPorCategoria[0].nome").value("Mercado"))
-                .andExpect(jsonPath("$.gastosPorCategoria[0].valor").value("50.50"))
-                .andExpect(jsonPath("$.gastosPorCategoria[4].nome").value("Categoria 2"))
+                .andExpect(jsonPath("$.resultado").value("83.00"))
+                .andExpect(jsonPath("$.gastosPorCategoria[*].nome",
+                        contains("Categoria 5", "Categoria 4", "Categoria 3", "Mercado", "Categoria 2")))
+                .andExpect(jsonPath("$.gastosPorCategoria[3].valor").value("2.00"))
                 .andExpect(jsonPath("$.saldoAtual.data").value(DataSaldo.hoje().toString()))
-                .andExpect(jsonPath("$.saldoAtual.valor").value("19.50"));
+                .andExpect(jsonPath("$.saldoAtual.valor").value("61.00"));
         requisitar(get(RESUMO_MENSAL).param("competencia", "2024-04"), ana).andExpect(status().isOk())
-                .andExpect(jsonPath("$.resultado").value("0.00"))
+                .andExpect(jsonPath("$.resultado").value("3.00"))
                 .andExpect(jsonPath("$.gastosPorCategoria").isEmpty())
-                .andExpect(jsonPath("$.saldoAtual.valor").value("19.50"));
+                .andExpect(jsonPath("$.saldoAtual.valor").value("61.00"));
     }
 
     @Test

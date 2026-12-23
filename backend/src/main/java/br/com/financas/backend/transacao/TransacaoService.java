@@ -52,9 +52,9 @@ public class TransacaoService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         var saidas = totais.stream().map(TransacaoRepository.TotaisPorCategoria::getSaidas)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        var gastos = totais.stream().filter(total -> total.getSaidas().signum() > 0).limit(5)
+        var gastos = totais.stream().filter(total -> total.getGastoLiquido().signum() > 0).limit(5)
                 .map(total -> new ResumoMensalTransacoesResponse.GastoCategoria(total.getCategoriaId(),
-                        total.getCategoriaNome(), decimal(total.getSaidas())))
+                        total.getCategoriaNome(), decimal(total.getGastoLiquido())))
                 .toList();
         var saldo = new ResumoMensalTransacoesResponse.SaldoAtual(hoje, decimal(saldos.calcular(usuarioId, hoje)));
         return new ResumoMensalTransacoesResponse(mes.toString(), saldo, decimal(entradas), decimal(saidas),

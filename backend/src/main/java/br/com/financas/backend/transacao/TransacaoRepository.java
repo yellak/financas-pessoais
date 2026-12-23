@@ -22,11 +22,12 @@ public interface TransacaoRepository extends JpaRepository<Transacao, Long>, Jpa
     @Query("""
             select c.id as categoriaId, c.nome as categoriaNome,
                    sum(case when t.valor > 0 then t.valor else 0 end) as entradas,
-                   sum(case when t.valor < 0 then -t.valor else 0 end) as saidas
+                   sum(case when t.valor < 0 then -t.valor else 0 end) as saidas,
+                   sum(-t.valor) as gastoLiquido
             from Transacao t join t.categoria c
             where t.usuarioId = :usuarioId and t.data >= :inicio and t.data < :fim
             group by c.id, c.nome
-            order by saidas desc, c.id asc
+            order by gastoLiquido desc, c.id asc
             """)
     List<TotaisPorCategoria> somarPorCategoriaNoPeriodo(Long usuarioId, LocalDate inicio, LocalDate fim);
 
@@ -38,6 +39,8 @@ public interface TransacaoRepository extends JpaRepository<Transacao, Long>, Jpa
         BigDecimal getEntradas();
 
         BigDecimal getSaidas();
+
+        BigDecimal getGastoLiquido();
     }
 
     @Query(value = """

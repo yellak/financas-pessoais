@@ -76,13 +76,13 @@ class OrcamentoMensalIntegrationTest {
     }
 
     @Test
-    void acompanhaLimitesSomandoPrevisoesEGastosDoMesPorCategoriaEGrupo() throws Exception {
+    void acompanhaLimitesComGastosLiquidosDoMesPorCategoriaEGrupo() throws Exception {
         var ana = entrar("ana@example.com");
         var bia = entrar("bia@example.com");
         long mercado = categoria(ana, "Mercado");
         long energia = categoria(ana, "Energia");
         long semLimite = categoria(ana, "Imprevistos");
-        long semGasto = categoria(ana, "Transporte");
+        long transporte = categoria(ana, "Transporte");
         long grupo = grupo(ana);
         jdbc.update("""
                 INSERT INTO grupo_orcamentario_categorias (usuario_id, grupo_id, categoria_id)
@@ -99,11 +99,14 @@ class OrcamentoMensalIntegrationTest {
                 .andExpect(status().isCreated());
         requisitar(post(DESPESAS, id), ana, despesa(semLimite, "FIXO", "\"valorInformado\":\"0.00\""))
                 .andExpect(status().isCreated());
-        requisitar(post(DESPESAS, id), ana, despesa(semGasto, "FIXO", "\"valorInformado\":\"10.00\""))
+        requisitar(post(DESPESAS, id), ana, despesa(transporte, "FIXO", "\"valorInformado\":\"10.00\""))
                 .andExpect(status().isCreated());
         lancarTransacao(ana, mercado, "2024-02-01", "-120.00");
         lancarTransacao(ana, energia, "2024-02-29", "-100.00");
         lancarTransacao(ana, mercado, "2024-02-29", "50.00");
+        lancarTransacao(ana, energia, "2024-02-29", "150.00");
+        lancarTransacao(ana, transporte, "2024-02-29", "-10.00");
+        lancarTransacao(ana, transporte, "2024-02-29", "15.00");
         lancarTransacao(ana, semLimite, "2024-02-29", "-10.00");
         lancarTransacao(ana, mercado, "2024-01-31", "-500.00");
         lancarTransacao(ana, mercado, "2024-03-01", "-500.00");
@@ -118,16 +121,19 @@ class OrcamentoMensalIntegrationTest {
                 .andExpect(jsonPath("$.itens[0].classificacao.nome").value("Imprevistos"))
                 .andExpect(jsonPath("$.itens[0].percentualUtilizado").value(nullValue()))
                 .andExpect(jsonPath("$.itens[0].excedido").value(true))
-                .andExpect(jsonPath("$.itens[1].classificacao.tipo").value("GRUPO_ORCAMENTARIO"))
-                .andExpect(jsonPath("$.itens[1].classificacao.nome").value("Essenciais"))
-                .andExpect(jsonPath("$.itens[1].previsto").value("200.00"))
-                .andExpect(jsonPath("$.itens[1].realizado").value("220.00"))
-                .andExpect(jsonPath("$.itens[1].percentualUtilizado").value("110.00"))
-                .andExpect(jsonPath("$.itens[2].classificacao.nome").value("Mercado"))
-                .andExpect(jsonPath("$.itens[2].previsto").value("150.00"))
-                .andExpect(jsonPath("$.itens[2].realizado").value("120.00"))
-                .andExpect(jsonPath("$.itens[2].percentualUtilizado").value("80.00"))
-                .andExpect(jsonPath("$.itens[3].realizado").value("0.00"));
+                .andExpect(jsonPath("$.itens[1].classificacao.nome").value("Mercado"))
+                .andExpect(jsonPath("$.itens[1].previsto").value("150.00"))
+                .andExpect(jsonPath("$.itens[1].realizado").value("70.00"))
+                .andExpect(jsonPath("$.itens[1].percentualUtilizado").value("46.67"))
+                .andExpect(jsonPath("$.itens[2].classificacao.tipo").value("GRUPO_ORCAMENTARIO"))
+                .andExpect(jsonPath("$.itens[2].classificacao.nome").value("Essenciais"))
+                .andExpect(jsonPath("$.itens[2].previsto").value("200.00"))
+                .andExpect(jsonPath("$.itens[2].realizado").value("20.00"))
+                .andExpect(jsonPath("$.itens[2].percentualUtilizado").value("10.00"))
+                .andExpect(jsonPath("$.itens[2].excedido").value(false))
+                .andExpect(jsonPath("$.itens[3].classificacao.nome").value("Transporte"))
+                .andExpect(jsonPath("$.itens[3].realizado").value("0.00"))
+                .andExpect(jsonPath("$.itens[3].percentualUtilizado").value("0.00"));
         requisitar(get(ACOMPANHAMENTO).param("competencia", "2024-02"), bia).andExpect(status().isOk())
                 .andExpect(jsonPath("$.orcamentoId").value(nullValue())).andExpect(jsonPath("$.itens").isEmpty());
         requisitar(get(ACOMPANHAMENTO).param("competencia", "2024-03"), ana).andExpect(status().isOk())

@@ -107,20 +107,24 @@ public class OrcamentoMensalService {
         var totalEntradas = entradas.somar(usuarioId, orcamentoId);
         var previstos = itensPlanejados.stream().collect(Collectors.toMap(OrcamentoMensalService::classificar,
                 despesa -> despesa.calcularValor(totalEntradas), BigDecimal::add));
-        var realizadosPorCategoria = transacoes.somarPorCategoriaNoPeriodo(usuarioId, inicio, mes.plusMonths(1).atDay(1))
-                .stream().collect(Collectors.toMap(TransacaoRepository.TotaisPorCategoria::getCategoriaId,
-                        TransacaoRepository.TotaisPorCategoria::getSaidas));
+        var gastosLiquidosPorCategoria = transacoes
+                .somarPorCategoriaNoPeriodo(usuarioId, inicio, mes.plusMonths(1).atDay(1)).stream()
+                .collect(Collectors.toMap(TransacaoRepository.TotaisPorCategoria::getCategoriaId,
+                        TransacaoRepository.TotaisPorCategoria::getGastoLiquido));
         var gruposPlanejados = previstos.keySet().stream().filter(item -> item.tipo() == Tipo.GRUPO_ORCAMENTARIO)
                 .map(Classificacao::id).toList();
-        var realizadosPorGrupo = gruposPlanejados.isEmpty() ? Map.<Long, BigDecimal>of()
+        var gastosLiquidosPorGrupo = gruposPlanejados.isEmpty() ? Map.<Long, BigDecimal>of()
                 : grupos.buscarVinculos(usuarioId, gruposPlanejados).stream().collect(Collectors.toMap(
                         GrupoOrcamentarioRepository.VinculoCategoria::getGrupoId,
-                        vinculo -> realizadosPorCategoria.getOrDefault(vinculo.getCategoriaId(), ZERO), BigDecimal::add));
+                        vinculo -> gastosLiquidosPorCategoria.getOrDefault(vinculo.getCategoriaId(), ZERO),
+                        BigDecimal::add));
 
         var itens = previstos.entrySet().stream().map(item -> {
             var classificacao = item.getKey();
-            var realizados = classificacao.tipo() == Tipo.CATEGORIA ? realizadosPorCategoria : realizadosPorGrupo;
-            return new Consumo(classificacao, item.getValue(), realizados.getOrDefault(classificacao.id(), ZERO));
+            var gastosLiquidos = classificacao.tipo() == Tipo.CATEGORIA
+                    ? gastosLiquidosPorCategoria : gastosLiquidosPorGrupo;
+            var realizado = gastosLiquidos.getOrDefault(classificacao.id(), ZERO).max(ZERO);
+            return new Consumo(classificacao, item.getValue(), realizado);
         }).sorted(Consumo.ORDEM).map(Consumo::paraResposta).toList();
         return new AcompanhamentoOrcamentoResponse(competencia, orcamentoId, itens);
     }
