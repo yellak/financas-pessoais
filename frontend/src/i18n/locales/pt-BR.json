@@ -285,7 +285,6 @@
       "abrirCalendario": "Abrir calendário",
       "dataInvalida": "Informe uma data válida no formato {formato}.",
       "semDescricao": "Lançamento sem descrição",
-      "recolher": "Recolher",
       "remover": "Remover",
       "removerLancamento": "Remover lançamento {descricao}",
       "semRestantes": "Nenhuma transação para inserir.",

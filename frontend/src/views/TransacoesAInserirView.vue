@@ -226,7 +226,8 @@ async function finalizar() {
   await router.replace({ name: 'transacoes' })
 }
 
-async function abrirEdicao(indice: number) {
+async function alternarEdicao(indice: number) {
+  if (operacao.value) return
   if (itemAberto.value === indice) {
     itemAberto.value = null
     return
@@ -298,61 +299,59 @@ onMounted(async () => {
           :class="{ aberto: itemAberto === item.indiceOriginal }"
         >
           <div class="lancamento">
-            <div class="resumo">
-              <h2>{{ item.descricao.trim() || t('transacoes.importacao.semDescricao') }}</h2>
-              <p>
-                <time v-if="dataValida(item.data)" :datetime="item.data">
-                  {{ formatarData(item.data) }}
-                </time>
-                <span v-if="categoriasPorId.has(item.categoriaId)">{{
-                  categoriasPorId.get(item.categoriaId)
-                }}</span>
-              </p>
-            </div>
-            <strong
-              v-if="valorNormalizado(item)"
-              class="valor"
-              :class="{ negativo: !item.receita }"
+            <button
+              type="button"
+              class="alternar-edicao"
+              :aria-controls="`ofx-edicao-${item.indiceOriginal}`"
+              :aria-expanded="itemAberto === item.indiceOriginal"
+              :disabled="operacao !== null"
+              @click="alternarEdicao(item.indiceOriginal)"
             >
-              {{ formatarReais(valorNormalizado(item)!, formatoValor) }}
-            </strong>
-            <span class="estado" :class="{ pendente: !dados[indice] }">
-              {{
-                t(dados[indice] ? 'transacoes.importacao.pronta' : 'transacoes.importacao.pendente')
-              }}
-            </span>
-            <div class="row-actions acoes">
-              <button
-                type="button"
-                class="text-button"
-                :aria-controls="`ofx-edicao-${item.indiceOriginal}`"
-                :aria-expanded="itemAberto === item.indiceOriginal"
-                :disabled="operacao !== null"
-                @click="abrirEdicao(item.indiceOriginal)"
+              <span class="resumo">
+                <strong class="resumo-titulo">
+                  {{ item.descricao.trim() || t('transacoes.importacao.semDescricao') }}
+                </strong>
+                <span class="resumo-detalhes">
+                  <time v-if="dataValida(item.data)" :datetime="item.data">
+                    {{ formatarData(item.data) }}
+                  </time>
+                  <span v-if="categoriasPorId.has(item.categoriaId)">{{
+                    categoriasPorId.get(item.categoriaId)
+                  }}</span>
+                </span>
+              </span>
+              <strong
+                v-if="valorNormalizado(item)"
+                class="valor"
+                :class="{ negativo: !item.receita }"
               >
+                {{ formatarReais(valorNormalizado(item)!, formatoValor) }}
+              </strong>
+              <span class="estado" :class="{ pendente: !dados[indice] }">
                 {{
                   t(
-                    itemAberto === item.indiceOriginal
-                      ? 'transacoes.importacao.recolher'
-                      : 'comum.editar',
+                    dados[indice]
+                      ? 'transacoes.importacao.pronta'
+                      : 'transacoes.importacao.pendente',
                   )
                 }}
-              </button>
-              <button
-                :id="`ofx-remover-${item.indiceOriginal}`"
-                type="button"
-                class="text-button danger-text"
-                :aria-label="
-                  t('transacoes.importacao.removerLancamento', {
-                    descricao: item.descricao.trim() || t('transacoes.importacao.semDescricao'),
-                  })
-                "
-                :disabled="operacao !== null"
-                @click="removerItem(indice)"
-              >
-                {{ t('transacoes.importacao.remover') }}
-              </button>
-            </div>
+              </span>
+              <span class="indicador-edicao" aria-hidden="true"></span>
+            </button>
+            <button
+              :id="`ofx-remover-${item.indiceOriginal}`"
+              type="button"
+              class="text-button danger-text remover"
+              :aria-label="
+                t('transacoes.importacao.removerLancamento', {
+                  descricao: item.descricao.trim() || t('transacoes.importacao.semDescricao'),
+                })
+              "
+              :disabled="operacao !== null"
+              @click="removerItem(indice)"
+            >
+              {{ t('transacoes.importacao.remover') }}
+            </button>
           </div>
 
           <fieldset
@@ -562,17 +561,42 @@ onMounted(async () => {
 }
 .lancamento {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding-inline-end: 24px;
+}
+.alternar-edicao {
+  display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto auto;
-  grid-template-areas: 'resumo valor estado acoes';
+  grid-template-areas: 'resumo valor estado indicador';
   align-items: center;
   column-gap: 16px;
-  padding: 12px 24px;
+  min-height: 68px;
+  min-width: 0;
+  padding: 12px 12px 12px 24px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+}
+@media (hover: hover) {
+  .page[aria-busy='false'] .lancamento:hover {
+    background: var(--cor-superficie-hover);
+  }
+}
+.alternar-edicao:focus-visible {
+  outline-offset: -3px;
 }
 .resumo {
   grid-area: resumo;
   overflow-wrap: anywhere;
 }
-.resumo p {
+.resumo-titulo {
+  display: block;
+  font-size: 17px;
+  letter-spacing: -0.3px;
+}
+.resumo-detalhes {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
@@ -602,9 +626,22 @@ onMounted(async () => {
   color: var(--cor-texto-erro);
   background: var(--cor-fundo-erro);
 }
-.acoes {
-  grid-area: acoes;
-  justify-content: flex-end;
+.indicador-edicao {
+  grid-area: indicador;
+  justify-self: end;
+  width: 9px;
+  height: 9px;
+  margin-inline: 3px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  color: var(--cor-link);
+  transform: translateY(-2px) rotate(45deg);
+}
+.alternar-edicao[aria-expanded='true'] .indicador-edicao {
+  transform: translateY(2px) rotate(225deg);
+}
+.remover {
+  min-height: 44px;
 }
 .edicao {
   display: grid;
@@ -695,9 +732,17 @@ onMounted(async () => {
 
 @media (max-width: 760px) {
   .lancamento {
-    grid-template-columns: minmax(0, 1fr) minmax(95px, auto);
-    grid-template-areas: 'resumo valor' 'estado acoes';
+    padding-inline-end: 16px;
+  }
+  .alternar-edicao {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'resumo valor' 'estado indicador';
     gap: 6px 10px;
+    padding-inline: 16px 8px;
+  }
+  .remover {
+    align-self: end;
+    margin-bottom: 4px;
   }
   .valor {
     text-align: right;
@@ -709,7 +754,6 @@ onMounted(async () => {
   .categoria {
     grid-column: 1 / -1;
   }
-  .lancamento,
   .edicao,
   .revisao-rodape,
   .confirmacao {

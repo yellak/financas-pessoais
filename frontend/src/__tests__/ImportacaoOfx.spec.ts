@@ -131,6 +131,31 @@ it('abre a revisão ao selecionar um extrato no dashboard', async () => {
   expect(pagina.get('h1').text()).toBe('Transações a inserir')
 })
 
+it('abre e recolhe a edição ao clicar no resumo do lançamento', async () => {
+  const { pagina } = await abrirRevisao()
+  const resumo = pagina.get('button[aria-controls="ofx-edicao-0"]')
+  const indicador = resumo.get('.indicador-edicao')
+  expect(resumo.attributes('aria-expanded')).toBe('true')
+  expect(indicador.attributes('aria-hidden')).toBe('true')
+  expect(resumo.text()).not.toMatch(/Editar|Recolher/)
+
+  await resumo.get('.resumo-titulo').trigger('click')
+  expect(resumo.attributes('aria-expanded')).toBe('false')
+  expect(pagina.find('#ofx-edicao-0').exists()).toBe(false)
+
+  await resumo.get('.valor').trigger('click')
+  expect(resumo.attributes('aria-expanded')).toBe('true')
+  expect(document.activeElement).toBe(pagina.get('select').element)
+
+  await pagina.get('textarea').setValue('Padaria revisada')
+  await pagina.get('textarea').trigger('click')
+  expect(resumo.attributes('aria-expanded')).toBe('true')
+
+  await indicador.trigger('click')
+  await resumo.get('time').trigger('click')
+  expect(pagina.get<HTMLTextAreaElement>('textarea').element.value).toBe('Padaria revisada')
+})
+
 it('envia o OFX, permite editar os dados e finaliza depois de informar a categoria', async () => {
   const { pagina, router } = await abrirRevisao()
   const envio = requisitar.mock.calls.find(([url]) => url === importacao)?.[1]
