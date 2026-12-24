@@ -19,6 +19,6 @@ public class OrcamentoNaoEncontradoException extends RuntimeException {
     }
 
     public enum Recurso {
-        ORCAMENTO, ENTRADA, DESPESA
+        ORCAMENTO, ENTRADA, DESPESA, CLASSIFICACAO
     }
 }

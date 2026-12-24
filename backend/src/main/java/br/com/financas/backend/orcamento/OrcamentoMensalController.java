@@ -43,6 +43,13 @@ public class OrcamentoMensalController {
         return service.acompanhar(usuario.id(), filtro.competencia());
     }
 
+    @GetMapping("/{orcamentoId}/acompanhamento/{tipo}/{classificacaoId}/transacoes")
+    public List<TransacaoAcompanhamentoResponse> listarTransacoes(
+            @AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable Long orcamentoId,
+            @PathVariable AcompanhamentoOrcamentoResponse.Tipo tipo, @PathVariable Long classificacaoId) {
+        return service.listarTransacoes(usuario.id(), orcamentoId, tipo, classificacaoId);
+    }
+
     @GetMapping("/{orcamentoId}")
     public OrcamentoMensalResponse buscar(@AuthenticationPrincipal UsuarioAutenticado usuario,
             @PathVariable Long orcamentoId) {

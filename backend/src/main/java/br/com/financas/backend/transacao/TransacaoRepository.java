@@ -31,6 +31,27 @@ public interface TransacaoRepository extends JpaRepository<Transacao, Long>, Jpa
             """)
     List<TotaisPorCategoria> somarPorCategoriaNoPeriodo(Long usuarioId, LocalDate inicio, LocalDate fim);
 
+    @Query("""
+            select t.id as id, t.data as data, t.descricao as descricao, c.nome as categoriaNome, t.valor as valor
+            from Transacao t join t.categoria c
+            where t.usuarioId = :usuarioId and t.data >= :inicio and t.data < :fim and c.id in :categorias
+            order by t.data desc, t.id desc
+            """)
+    List<TransacaoCategorizada> listarPorCategoriasNoPeriodo(Long usuarioId, LocalDate inicio, LocalDate fim,
+            Collection<Long> categorias);
+
+    interface TransacaoCategorizada {
+        Long getId();
+
+        LocalDate getData();
+
+        String getDescricao();
+
+        String getCategoriaNome();
+
+        BigDecimal getValor();
+    }
+
     interface TotaisPorCategoria {
         Long getCategoriaId();
 

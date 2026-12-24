@@ -40,6 +40,26 @@ async function montar(
           ),
         )
       }
+      if (rota === '/api/orcamentos-mensais/7/acompanhamento/GRUPO_ORCAMENTARIO/1/transacoes') {
+        return Promise.resolve(
+          Response.json([
+            {
+              id: 1,
+              data: '2026-11-12',
+              descricao: 'Reembolso',
+              categoriaNome: 'Mercado',
+              valor: '10.50',
+            },
+            {
+              id: 2,
+              data: '2026-11-09',
+              descricao: 'Compra',
+              categoriaNome: 'Mercado',
+              valor: '-120.50',
+            },
+          ]),
+        )
+      }
       if (rota.startsWith('/api/transacoes/resumo-mensal?')) {
         return Promise.resolve(
           Response.json({
@@ -256,6 +276,33 @@ describe('App', () => {
     expect(janela.findAll('.acompanhamento-lista li strong').map((item) => item.text())).toEqual(
       nomes,
     )
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith('/transacoes'))).toBe(
+      false,
+    )
+    const primeiro = janela.get('button[aria-expanded="false"]')
+    await primeiro.trigger('click')
+    expect(primeiro.attributes('aria-expanded')).toBe('true')
+    const detalhes = janela.get('.transacoes-orcamento')
+    expect(detalhes.text()).toContain('Carregando transações')
+    await flushPromises()
+    expect(detalhes.get('time').text()).toBe('12/11/2026')
+    expect(detalhes.findAll('li strong').map((item) => item.text())).toEqual([
+      'Reembolso',
+      'Compra',
+    ])
+    expect(detalhes.findAll('.valor').map((item) => item.text().replace(/\s/g, ''))).toEqual([
+      '+R$10,50',
+      '-R$120,50',
+    ])
+    expect(detalhes.find('button').exists()).toBe(false)
+    const segundo = janela.get('button[aria-expanded="false"]')
+    await segundo.trigger('click')
+    await flushPromises()
+    expect(primeiro.attributes('aria-expanded')).toBe('false')
+    expect(segundo.attributes('aria-expanded')).toBe('true')
+    expect(janela.get('.transacoes-orcamento').text()).toContain('Nenhuma transação neste mês')
+    await segundo.trigger('click')
+    expect(janela.find('.transacoes-orcamento').exists()).toBe(false)
     await janela.get('[aria-label="Fechar janela"]').trigger('click')
 
     await mes.setValue('2026-12')

@@ -85,7 +85,10 @@ watch(
             @fechar="todosAbertos = false"
           >
             <div class="corpo-orcamento">
-              <ListaAcompanhamentoOrcamento :itens="acompanhamento.itens" />
+              <ListaAcompanhamentoOrcamento
+                :itens="acompanhamento.itens"
+                :orcamento-id="acompanhamento.orcamentoId"
+              />
             </div>
           </AppModal>
         </template>

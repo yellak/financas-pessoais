@@ -154,6 +154,8 @@ public class ApiExceptionHandler {
                     "orcamento.entrada.naoEncontrada", locale, id);
             case DESPESA -> problema(HttpStatus.NOT_FOUND, "ORCAMENTO_DESPESA_NAO_ENCONTRADA",
                     "orcamento.despesa.naoEncontrada", locale, id);
+            case CLASSIFICACAO -> problema(HttpStatus.NOT_FOUND, "ORCAMENTO_CLASSIFICACAO_NAO_ENCONTRADA",
+                    "orcamento.classificacao.naoEncontrada", locale);
         };
     }
 

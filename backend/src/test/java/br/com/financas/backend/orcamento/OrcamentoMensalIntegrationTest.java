@@ -25,6 +25,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
@@ -43,6 +44,8 @@ class OrcamentoMensalIntegrationTest {
     private static final String LISTA = "/api/orcamentos-mensais";
     private static final String ACOMPANHAMENTO = LISTA + "/acompanhamento";
     private static final String ORCAMENTO = LISTA + "/{orcamentoId}";
+    private static final String TRANSACOES_ACOMPANHAMENTO =
+            ORCAMENTO + "/acompanhamento/{tipo}/{classificacaoId}/transacoes";
     private static final String ENTRADAS = ORCAMENTO + "/entradas";
     private static final String DESPESAS = ORCAMENTO + "/despesas";
     private static final String ENTRADA = ENTRADAS + "/{id}";
@@ -138,6 +141,28 @@ class OrcamentoMensalIntegrationTest {
                 .andExpect(jsonPath("$.orcamentoId").value(nullValue())).andExpect(jsonPath("$.itens").isEmpty());
         requisitar(get(ACOMPANHAMENTO).param("competencia", "2024-03"), ana).andExpect(status().isOk())
                 .andExpect(jsonPath("$.orcamentoId").value(nullValue())).andExpect(jsonPath("$.itens").isEmpty());
+
+        mvc.perform(get(TRANSACOES_ACOMPANHAMENTO, id, "CATEGORIA", mercado))
+                .andExpect(status().isUnauthorized());
+        requisitar(get(TRANSACOES_ACOMPANHAMENTO, id, "CATEGORIA", mercado), bia)
+                .andExpect(status().isNotFound());
+        requisitar(get(TRANSACOES_ACOMPANHAMENTO, id, "CATEGORIA", energia), ana)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("ORCAMENTO_CLASSIFICACAO_NAO_ENCONTRADA"));
+        requisitar(get(TRANSACOES_ACOMPANHAMENTO, id, "CATEGORIA", mercado), ana)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].valor", contains("50.00", "-120.00")))
+                .andExpect(jsonPath("$[*].data", contains("2024-02-29", "2024-02-01")))
+                .andExpect(jsonPath("$[*].categoriaNome", contains("Mercado", "Mercado")))
+                .andExpect(jsonPath("$[0].descricao").exists())
+                .andExpect(jsonPath("$[0].id").isNumber());
+        requisitar(get(TRANSACOES_ACOMPANHAMENTO, id, "GRUPO_ORCAMENTARIO", grupo), ana)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].valor", contains("150.00", "50.00", "-100.00", "-120.00")))
+                .andExpect(jsonPath("$[*].categoriaNome", contains("Energia", "Mercado", "Energia", "Mercado")));
+        requisitar(get(TRANSACOES_ACOMPANHAMENTO, id, "CATEGORIA", transporte), ana)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].valor", contains("15.00", "-10.00")));
     }
 
     @Test

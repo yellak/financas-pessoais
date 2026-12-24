@@ -113,6 +113,11 @@
       "uso": "Uso do limite",
       "semLimite": "Previsão zerada",
       "excedido": "Limite excedido",
+      "transacoes": {
+        "titulo": "Transações incluídas",
+        "carregando": "Carregando transações…",
+        "vazio": "Nenhuma transação neste mês para este item."
+      },
       "tipos": {
         "CATEGORIA": "Categoria",
         "GRUPO_ORCAMENTARIO": "Grupo orçamentário"
