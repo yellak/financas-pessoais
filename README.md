@@ -26,7 +26,7 @@ Na raiz do repositório, gere a imagem com o Docker.
 docker build -t financas-pessoais .
 ```
 
-O build compila o Vue e empacota o site no JAR do Spring Boot. O container atende o site e `/api` no mesmo endereço. O Spring entrega `index.html` ao abrir diretamente as rotas do Vue. Ao adicionar uma rota web, atualize também `FrontendController`.
+O build compila o Vue e empacota o site no JAR do Spring Boot. O container atende o site e `/api` no mesmo endereço. O Spring entrega `index.html` com `Cache-Control: no-store` ao abrir diretamente as rotas do Vue, para que o navegador carregue a versão vigente após uma publicação. Ao adicionar uma rota web, atualize também `FrontendController`.
 
 No Render, use um **Web Service** com runtime **Docker** e o `Dockerfile` da raiz. A aplicação lê `PORT` no ambiente e usa `8080` como padrão fora do Render. Configure a conexão com o PostgreSQL em `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` e `SPRING_DATASOURCE_PASSWORD` no ambiente do serviço. Use `SERVER_SERVLET_SESSION_COOKIE_SECURE=true` para o acesso por HTTPS. A imagem é construída sem carregar o `.env`. [Docker no Render](https://render.com/docs/docker)
 
