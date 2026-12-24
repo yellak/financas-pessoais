@@ -20,6 +20,7 @@ export interface PaginaTransacoes {
   totalElementos: number
   totalPaginas: number
   saldo: { data: string; valor: string; atual: boolean } | null
+  variacaoSaldo: { inicio: string; fim: string; valor: string } | null
 }
 
 export interface ResumoMensalTransacoes {

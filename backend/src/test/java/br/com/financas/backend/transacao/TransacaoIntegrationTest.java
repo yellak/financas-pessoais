@@ -188,7 +188,10 @@ class TransacaoIntegrationTest {
                 ]}
                 """)
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(2))
-                .andExpect(jsonPath("$.itens[0].id").value(inicio));
+                .andExpect(jsonPath("$.itens[0].id").value(inicio))
+                .andExpect(jsonPath("$.variacaoSaldo.inicio").value("2026-11-04"))
+                .andExpect(jsonPath("$.variacaoSaldo.fim").value("2026-11-05"))
+                .andExpect(jsonPath("$.variacaoSaldo.valor").value("-60.00"));
         buscar(ana, """
                 {"filtros":[
                   {"campo":"DESCRICAO","operacao":"CONTEM","valor":" 10%_"},
@@ -213,7 +216,8 @@ class TransacaoIntegrationTest {
                   {"campo":"DESCRICAO","operacao":"CONTEM","valor":"10%_","negar":true}
                 ]}
                 """).andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(1))
-                .andExpect(jsonPath("$.itens[0].id").value(fim));
+                .andExpect(jsonPath("$.itens[0].id").value(fim))
+                .andExpect(jsonPath("$.variacaoSaldo").isEmpty());
     }
 
     @Test
@@ -227,7 +231,7 @@ class TransacaoIntegrationTest {
         criarGrupo(ana, "Diversos", mercado, transporte);
         criarGrupo(ana, "Diversos extras", mercado);
         criarGrupo(bia, "Diversos", mercadoBia);
-        criar(bia, mercadoBia, "2020-12-05", "Outra conta", "-500");
+        criar(bia, mercadoBia, "2020-12-04", "Outra conta", "-500");
         long compra = criar(ana, mercado, "2020-12-04", "Compra", "-50");
         long corrida = criar(ana, transporte, "2020-12-03", "Corrida", "-20");
         long salario = criar(ana, trabalho, "2020-12-02", "Salário", "100");
@@ -239,7 +243,8 @@ class TransacaoIntegrationTest {
                 ]}
                 """).andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(2))
                 .andExpect(jsonPath("$.itens[0].id").value(corrida))
-                .andExpect(jsonPath("$.saldo.valor").value("30.00"));
+                .andExpect(jsonPath("$.saldo.valor").value("30.00"))
+                .andExpect(jsonPath("$.variacaoSaldo").isEmpty());
         buscar(ana, """
                 {"filtros":[{"campo":"GRUPO_ORCAMENTARIO","operacao":"CONTEM","valor":"VERS"}]}
                 """).andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(2))
@@ -249,6 +254,20 @@ class TransacaoIntegrationTest {
                 {"filtros":[{"campo":"GRUPO_ORCAMENTARIO","operacao":"IGUAL","valor":"Diversos","negar":true}]}
                 """).andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(1))
                 .andExpect(jsonPath("$.itens[0].id").value(salario));
+
+        criar(ana, mercado, "2020-12-04", "Reembolso", "80.50");
+        buscar(ana, """
+                {"pagina":1,"tamanho":1,"filtros":[
+                  {"campo":"DATA","operacao":"MENOR","valor":"2020-12-02","negar":true},
+                  {"campo":"DATA","operacao":"MENOR","valor":"2020-12-05"},
+                  {"campo":"DATA","operacao":"IGUAL","valor":"2020-12-03","negar":true},
+                  {"campo":"GRUPO_ORCAMENTARIO","operacao":"CONTEM","valor":"VERS"}
+                ]}
+                """).andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(2))
+                .andExpect(jsonPath("$.itens[0].id").value(compra))
+                .andExpect(jsonPath("$.variacaoSaldo.inicio").value("2020-12-02"))
+                .andExpect(jsonPath("$.variacaoSaldo.fim").value("2020-12-04"))
+                .andExpect(jsonPath("$.variacaoSaldo.valor").value("30.50"));
     }
 
     @Test
@@ -282,7 +301,8 @@ class TransacaoIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(1))
                 .andExpect(jsonPath("$.saldo.atual").value(false))
                 .andExpect(jsonPath("$.saldo.data").value(fim.toString()))
-                .andExpect(jsonPath("$.saldo.valor").value("75.35"));
+                .andExpect(jsonPath("$.saldo.valor").value("75.35"))
+                .andExpect(jsonPath("$.variacaoSaldo.valor").value("-25.15"));
         buscar(ana, """
                 {"filtros":[
                   {"campo":"DATA","operacao":"MAIOR_OU_IGUAL","valor":"%s","negar":true},
@@ -294,12 +314,21 @@ class TransacaoIntegrationTest {
                 {"filtros":[{"campo":"DATA","operacao":"MAIOR","valor":"%s"}]}
                 """.formatted(hoje))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.saldo.atual").value(true))
-                .andExpect(jsonPath("$.saldo.valor").value("-24.90"));
+                .andExpect(jsonPath("$.saldo.valor").value("-24.90"))
+                .andExpect(jsonPath("$.variacaoSaldo").isEmpty());
+        buscar(ana, """
+                {"filtros":[{"campo":"DATA","operacao":"IGUAL","valor":"%s"}]}
+                """.formatted(fim))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(0))
+                .andExpect(jsonPath("$.variacaoSaldo.valor").value("0.00"));
         buscar(ana, """
                 {"filtros":[{"campo":"DATA","operacao":"IGUAL","valor":"%s"}]}
                 """.formatted(hoje))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.saldo.atual").value(true))
-                .andExpect(jsonPath("$.saldo.valor").value("-24.90"));
+                .andExpect(jsonPath("$.saldo.valor").value("-24.90"))
+                .andExpect(jsonPath("$.variacaoSaldo.inicio").value(hoje.toString()))
+                .andExpect(jsonPath("$.variacaoSaldo.fim").value(hoje.toString()))
+                .andExpect(jsonPath("$.variacaoSaldo.valor").value("-100.25"));
         buscar(ana, """
                 {"filtros":[
                   {"campo":"DATA","operacao":"IGUAL","valor":"%s"},
@@ -307,7 +336,8 @@ class TransacaoIntegrationTest {
                 ]}
                 """.formatted(hoje, hoje))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.saldo").hasJsonPath())
-                .andExpect(jsonPath("$.saldo").isEmpty());
+                .andExpect(jsonPath("$.saldo").isEmpty())
+                .andExpect(jsonPath("$.variacaoSaldo").isEmpty());
     }
 
     @Test

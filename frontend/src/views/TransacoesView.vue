@@ -15,6 +15,7 @@ import {
   type PaginaTransacoes,
   type Transacao,
 } from '../services/transacoes'
+import { formatarReais } from '../valores'
 
 type ModoModal = 'criar' | 'editar' | 'visualizar'
 const sinaisDoValor = /[+＋−－-]/gu
@@ -77,20 +78,37 @@ const formatoValor = computed(
       signDisplay: 'always',
     }),
 )
+const formatoSaldo = computed(
+  () => new Intl.NumberFormat(locale.value, { style: 'currency', currency: 'BRL' }),
+)
 const saldo = computed(() => {
   const dados = extrato.value?.saldo
   if (!dados) return null
 
-  const [inteiro = '0', centavos = '00'] = dados.valor.split('.')
-  const reais = BigInt(inteiro)
+  return {
+    ...dados,
+    formatado: formatarReais(dados.valor, formatoSaldo.value),
+    negativo: dados.valor.startsWith('-'),
+    zero: dados.valor === '0.00',
+  }
+})
+const variacaoSaldo = computed(() => {
+  const dados = extrato.value?.variacaoSaldo
+  if (!dados) return null
+
+  const zero = dados.valor === '0.00'
   const negativo = dados.valor.startsWith('-')
-  const base = negativo && reais === 0n ? -0 : reais
-  const formatado = formatoValor.value
-    .formatToParts(base)
-    .filter((parte) => parte.type !== 'plusSign')
-    .map((parte) => (parte.type === 'fraction' ? centavos : parte.value))
-    .join('')
-  return { ...dados, formatado, negativo, zero: reais === 0n && centavos === '00' }
+  const inicio = formatarData(dados.inicio)
+  const fim = formatarData(dados.fim)
+  return {
+    negativo,
+    zero,
+    formatado: formatarReais(dados.valor, zero ? formatoSaldo.value : formatoValor.value),
+    periodo:
+      dados.inicio === dados.fim
+        ? t('transacoes.variacaoSaldo.dia', { data: inicio })
+        : t('transacoes.variacaoSaldo.periodo', { inicio, fim }),
+  }
 })
 const podeEditarSaldo = computed(() => !ocupado.value && saldo.value?.atual === true)
 
@@ -339,42 +357,59 @@ onMounted(async () => {
     <div v-if="erro" class="notice error" role="alert">{{ erro }}</div>
     <div v-if="sucesso" class="notice success" role="status">{{ sucesso }}</div>
 
-    <section
-      v-if="extrato?.saldo !== undefined && !falhaCarregamento"
-      class="panel balance-panel"
-      aria-labelledby="titulo-saldo"
-      :aria-busy="carregando"
-    >
-      <div class="balance-summary" aria-live="polite">
-        <h2 id="titulo-saldo" ref="tituloSaldo" tabindex="-1">
-          {{
-            !saldo
-              ? t('transacoes.saldo.titulo')
-              : saldo.atual
-                ? t('transacoes.saldo.atual')
-                : t('transacoes.saldo.emData', { data: formatarData(saldo.data) })
-          }}
-        </h2>
-        <strong
-          v-if="saldo"
-          class="balance-value"
-          :class="{ negative: saldo.negativo, positive: !saldo.negativo && !saldo.zero }"
+    <div v-if="extrato?.saldo !== undefined && !falhaCarregamento" class="balance-panels">
+      <section class="panel balance-panel" aria-labelledby="titulo-saldo" :aria-busy="carregando">
+        <div class="balance-summary" aria-live="polite">
+          <h2 id="titulo-saldo" ref="tituloSaldo" tabindex="-1">
+            {{
+              !saldo
+                ? t('transacoes.saldo.titulo')
+                : saldo.atual
+                  ? t('transacoes.saldo.atual')
+                  : t('transacoes.saldo.emData', { data: formatarData(saldo.data) })
+            }}
+          </h2>
+          <strong
+            v-if="saldo"
+            class="balance-value"
+            :class="{ negative: saldo.negativo, positive: !saldo.negativo && !saldo.zero }"
+          >
+            {{ saldo.formatado }}
+          </strong>
+          <p v-else class="balance-note">{{ t('transacoes.saldo.semData') }}</p>
+        </div>
+        <button
+          class="button secondary"
+          :class="{ 'balance-edit-unavailable': !saldo?.atual }"
+          type="button"
+          :disabled="!podeEditarSaldo"
+          :title="saldo?.atual ? undefined : t('transacoes.saldo.edicaoSomenteAtual')"
+          @click="abrirEditorSaldo"
         >
-          {{ saldo.formatado }}
-        </strong>
-        <p v-else class="balance-unavailable">{{ t('transacoes.saldo.semData') }}</p>
-      </div>
-      <button
-        class="button secondary"
-        :class="{ 'balance-edit-unavailable': !saldo?.atual }"
-        type="button"
-        :disabled="!podeEditarSaldo"
-        :title="saldo?.atual ? undefined : t('transacoes.saldo.edicaoSomenteAtual')"
-        @click="abrirEditorSaldo"
+          {{ t('transacoes.saldo.editar') }}
+        </button>
+      </section>
+      <section
+        v-if="variacaoSaldo"
+        class="panel balance-panel"
+        aria-labelledby="titulo-variacao-saldo"
+        :aria-busy="carregando"
       >
-        {{ t('transacoes.saldo.editar') }}
-      </button>
-    </section>
+        <div class="balance-summary" aria-live="polite">
+          <h2 id="titulo-variacao-saldo">{{ t('transacoes.variacaoSaldo.titulo') }}</h2>
+          <strong
+            class="balance-value"
+            :class="{
+              negative: variacaoSaldo.negativo,
+              positive: !variacaoSaldo.negativo && !variacaoSaldo.zero,
+            }"
+          >
+            {{ variacaoSaldo.formatado }}
+          </strong>
+          <p class="balance-note">{{ variacaoSaldo.periodo }}</p>
+        </div>
+      </section>
+    </div>
 
     <EditarSaldo
       v-if="editandoSaldo"
@@ -715,13 +750,19 @@ onMounted(async () => {
   flex-wrap: wrap;
   gap: 8px;
 }
+.balance-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
 .balance-panel {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 20px;
-  margin-bottom: 16px;
+  min-width: 0;
   padding: 16px 24px;
 }
 .balance-summary {
@@ -740,7 +781,7 @@ onMounted(async () => {
 .balance-value.positive {
   color: var(--cor-valor-positivo);
 }
-.balance-unavailable {
+.balance-note {
   margin: 0;
   color: var(--cor-texto-secundario);
   font-size: 13px;

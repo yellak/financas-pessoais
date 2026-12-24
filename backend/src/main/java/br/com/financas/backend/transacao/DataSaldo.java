@@ -5,7 +5,7 @@ import java.time.ZoneId;
 import java.util.HashSet;
 import java.util.List;
 
-record DataSaldo(LocalDate data, boolean atual) {
+record DataSaldo(LocalDate data, boolean atual, LocalDate inicioPeriodo) {
 
     private static final ZoneId FUSO_EXTRATO = ZoneId.of("America/Sao_Paulo");
 
@@ -55,12 +55,16 @@ record DataSaldo(LocalDate data, boolean atual) {
 
         LocalDate hoje = hoje();
         if (fim.equals(LocalDate.MAX)) {
-            return new DataSaldo(hoje, true);
+            return new DataSaldo(hoje, true, null);
+        }
+        while (diasExcluidos.contains(inicio)) {
+            inicio = inicio.plusDays(1);
         }
         while (diasExcluidos.contains(fim)) {
             fim = fim.minusDays(1);
         }
-        return fim.isBefore(inicio) ? null : new DataSaldo(fim, fim.equals(hoje));
+        return fim.isBefore(inicio) ? null
+                : new DataSaldo(fim, fim.equals(hoje), LocalDate.MIN.equals(inicio) ? null : inicio);
     }
 
     private static LocalDate anterior(LocalDate a, LocalDate b) {

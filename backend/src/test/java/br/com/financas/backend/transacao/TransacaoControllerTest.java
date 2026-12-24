@@ -102,7 +102,7 @@ class TransacaoControllerTest {
     void aplicaPaginacaoPadraoEValidaParametros() throws Exception {
         var padrao = new ConsultaTransacoes(null, null, null, null, null);
         when(service.listar(USUARIO_ID, padrao)).thenReturn(new PaginaTransacoesResponse(List.of(), 0, 20, 0, 0,
-                new PaginaTransacoesResponse.Saldo(LocalDate.of(2026, 11, 30), "0.00", true)));
+                new PaginaTransacoesResponse.Saldo(LocalDate.of(2026, 11, 30), "0.00", true), null));
         mvc.perform(get(EXTRATO).with(user(usuario)).param("usuarioId", "99"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pagina").value(0))

@@ -202,6 +202,8 @@ No extrato, use **Adicionar filtro** para montar as condições e **Aplicar filt
 
 **Saldo atual** soma o saldo inicial aos lançamentos da conta até hoje, no horário de São Paulo. Use **Editar saldo atual** no cartão para informar o total desejado. O aplicativo recalcula o saldo inicial e esse ajuste também entra nos saldos históricos. Quando os filtros deslocam a referência para outra data, **Saldo em** mostra o total acumulado nessa data e a edição fica desabilitada. Filtros de categoria, grupo orçamentário, descrição e valor alteram as linhas do extrato.
 
+Ao aplicar filtros que definem um início e um fim, ou uma data específica, o cartão **Variação de saldo no período** mostra as entradas menos as saídas que atendem a todos os filtros, considerando todas as páginas do extrato.
+
 ### Rodar no Android com Capacitor
 
 O app roda em Android 7.0 (API 24) ou superior. No Linux, você pode preparar o SDK com a Android CLI e gerar o APK de debug pelo terminal com um JDK 21, sem instalar o Android Studio. Os comandos usam caminhos locais e dispensam a configuração de `PATH`, `JAVA_HOME` e `ANDROID_HOME`.
@@ -444,9 +446,11 @@ A revisão fica na sessão e a gravação do lote é atômica. O banco identific
 | `ordenarPor` | `DATA` (padrão), `CATEGORIA`, `DESCRICAO` ou `VALOR`. Categoria usa o nome cadastrado. Nome e descrição são ordenados sem distinguir maiúsculas de minúsculas |
 | `direcao` | `ASC` para crescente ou `DESC` para decrescente. O padrão é `DESC` para data e `ASC` para os demais campos |
 
-O extrato retorna `itens`, `pagina`, `tamanho`, `totalElementos`, `totalPaginas` e `saldo`. Empates no campo de ordenação são resolvidos pelo ID da transação, na mesma direção.
+O extrato retorna `itens`, `pagina`, `tamanho`, `totalElementos`, `totalPaginas`, `saldo` e `variacaoSaldo`. Empates no campo de ordenação são resolvidos pelo ID da transação, na mesma direção.
 
 O objeto `saldo` traz `data` (data de referência), `valor` (decimal em texto, por exemplo `"125.90"`) e `atual` (indica o uso da data de hoje). O banco soma o saldo inicial a todos os lançamentos da conta até a data de referência, independentemente da página e dos filtros em outros campos. Quando as condições de data são incompatíveis, `saldo` é `null`.
+
+Quando os filtros de data delimitam um período válido, `variacaoSaldo` traz `inicio` e `fim` com o primeiro e o último dia admitidos, e `valor` com a soma de todas as transações que atendem aos filtros. O valor é um decimal em texto com duas casas, inclusive `"0.00"` para um período sem lançamentos correspondentes. Nos demais casos, `variacaoSaldo` é `null`.
 
 O resumo mensal aceita `?competencia=AAAA-MM` e usa o mês atual em São Paulo quando o parâmetro é omitido. Retorna `competencia`, `saldoAtual` com `data` e `valor`, `entradas`, `saidas`, `resultado` e até cinco itens em `gastosPorCategoria`, com `id`, `nome` e `valor`, do maior gasto líquido para o menor. Cada item de `gastosPorCategoria` abate as entradas das saídas da própria categoria e aparece quando o gasto líquido é maior que zero. As saídas são exibidas em valores absolutos, o resultado é a diferença entre entradas e saídas do mês, e o saldo atual é calculado até hoje. Os valores monetários são textos com duas casas decimais.
 
