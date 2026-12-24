@@ -12,7 +12,8 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
-public interface TransacaoRepository extends JpaRepository<Transacao, Long>, JpaSpecificationExecutor<Transacao> {
+public interface TransacaoRepository extends JpaRepository<Transacao, Long>, JpaSpecificationExecutor<Transacao>,
+        TransacaoRepositorySomas {
 
     Optional<Transacao> findByIdAndUsuarioId(Long id, Long usuarioId);
 
@@ -22,13 +23,35 @@ public interface TransacaoRepository extends JpaRepository<Transacao, Long>, Jpa
     @Query("""
             select c.id as categoriaId, c.nome as categoriaNome,
                    sum(case when t.valor > 0 then t.valor else 0 end) as entradas,
-                   sum(case when t.valor < 0 then -t.valor else 0 end) as saidas
+                   sum(case when t.valor < 0 then -t.valor else 0 end) as saidas,
+                   sum(-t.valor) as gastoLiquido
             from Transacao t join t.categoria c
             where t.usuarioId = :usuarioId and t.data >= :inicio and t.data < :fim
             group by c.id, c.nome
-            order by saidas desc, c.id asc
+            order by gastoLiquido desc, c.id asc
             """)
     List<TotaisPorCategoria> somarPorCategoriaNoPeriodo(Long usuarioId, LocalDate inicio, LocalDate fim);
+
+    @Query("""
+            select t.id as id, t.data as data, t.descricao as descricao, c.nome as categoriaNome, t.valor as valor
+            from Transacao t join t.categoria c
+            where t.usuarioId = :usuarioId and t.data >= :inicio and t.data < :fim and c.id in :categorias
+            order by t.data desc, t.id desc
+            """)
+    List<TransacaoCategorizada> listarPorCategoriasNoPeriodo(Long usuarioId, LocalDate inicio, LocalDate fim,
+            Collection<Long> categorias);
+
+    interface TransacaoCategorizada {
+        Long getId();
+
+        LocalDate getData();
+
+        String getDescricao();
+
+        String getCategoriaNome();
+
+        BigDecimal getValor();
+    }
 
     interface TotaisPorCategoria {
         Long getCategoriaId();
@@ -38,6 +61,8 @@ public interface TransacaoRepository extends JpaRepository<Transacao, Long>, Jpa
         BigDecimal getEntradas();
 
         BigDecimal getSaidas();
+
+        BigDecimal getGastoLiquido();
     }
 
     @Query(value = """

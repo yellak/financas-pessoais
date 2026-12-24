@@ -2,6 +2,82 @@
 set -euo pipefail
 
 raiz=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+configuracao=${XDG_CONFIG_HOME:-$HOME/.config}/financas-pessoais/convites-remoto
+
+validar_dados() {
+  if [[ ! $1 =~ ^[[:alnum:]][[:alnum:].-]*(:[0-9]{1,5})?$ || ! $2 =~ ^[[:alnum:]_.%~-]+$ ]]; then
+    printf 'Informe o host (com porta opcional) e o nome do banco. Use apenas os valores desses campos.\n' >&2
+    return 2
+  fi
+
+  if [[ -z $3 || -z $4 ]]; then
+    printf 'Informe o usuário e a senha do banco.\n' >&2
+    return 2
+  fi
+}
+
+configurar_remoto() (
+  IFS= read -rp 'Host do banco: ' host
+  IFS= read -rp 'Nome do banco: ' banco
+  IFS= read -rp 'Usuário do banco: ' usuario
+  IFS= read -rsp 'Senha do banco: ' senha
+  printf '\n'
+  validar_dados "$host" "$banco" "$usuario" "$senha"
+
+  umask 077
+  mkdir -p -- "${configuracao%/*}"
+  temporario=$(mktemp -- "$configuracao.XXXXXXXX")
+  trap 'rm -f -- "$temporario"' EXIT
+  printf '%s\n' "$host" "$banco" "$usuario" "$senha" > "$temporario"
+  mv -fT -- "$temporario" "$configuracao"
+  printf 'Conexão remota salva em %s.\n' "$configuracao"
+)
+
+carregar_remoto() {
+  if [[ ! -f $configuracao || ! -r $configuracao || ! -O $configuracao ]] ||
+    [[ $(stat -c '%a' -- "$configuracao") != 600 ]]; then
+    printf 'Execute ./bin/convites configurar-remoto. O arquivo deve pertencer ao usuário atual e ter permissão 600.\n' >&2
+    return 2
+  fi
+
+  local -a dados
+  mapfile -t dados < "$configuracao"
+  if (( ${#dados[@]} != 4 )); then
+    printf 'Configuração remota incompleta. Execute ./bin/convites configurar-remoto.\n' >&2
+    return 2
+  fi
+  validar_dados "${dados[@]}"
+
+  export SPRING_DATASOURCE_URL="jdbc:postgresql://${dados[0]}/${dados[1]}?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory"
+  export SPRING_DATASOURCE_USERNAME="${dados[2]}"
+  export SPRING_DATASOURCE_PASSWORD="${dados[3]}"
+  export SPRING_FLYWAY_ENABLED=false
+}
+
+if [[ ${1:-} == configurar-remoto ]]; then
+  if (( $# != 1 )); then
+    printf 'Uso: ./bin/convites configurar-remoto\n' >&2
+    exit 2
+  fi
+  configurar_remoto
+  exit
+fi
+
+remoto=false
+if [[ ${1:-} == --remoto ]]; then
+  remoto=true
+  shift
+fi
+
+if [[ ${1:-} == --help ]]; then
+  printf '%s\n' 'Banco remoto' \
+    '  ./bin/convites configurar-remoto' \
+    '  ./bin/convites --remoto criar --email pessoa@example.com' \
+    '  ./bin/convites --remoto listar'
+elif [[ $remoto == true ]]; then
+  carregar_remoto
+fi
+
 cd -- "$raiz"
 jar=${FINANCAS_BACKEND_JAR:-backend/target/backend-0.0.1-SNAPSHOT.jar}
 if [[ ! -f "$jar" ]]; then

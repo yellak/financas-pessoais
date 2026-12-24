@@ -29,6 +29,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -124,37 +125,39 @@ class TransacaoIntegrationTest {
     }
 
     @Test
-    void resumeMesPorContaComRankingDeDespesasESaldoDeHoje() throws Exception {
+    void resumeMesPorContaComRankingDeGastosLiquidosESaldoDeHoje() throws Exception {
         Conta ana = entrar("ana@example.com");
         Conta bia = entrar("bia@example.com");
         long mercado = categoria(ana, "Mercado");
         long trabalho = categoria(ana, "Trabalho");
         criar(ana, mercado, "2024-02-01", "Compra", "-30.50");
         criar(ana, mercado, "2024-02-29", "Compra", "-20.00");
-        criar(ana, mercado, "2024-02-29", "Reembolso", "10.00");
+        criar(ana, mercado, "2024-02-29", "Reembolso", "48.50");
         criar(ana, trabalho, "2024-02-01", "Salário", "100.00");
         for (int i = 1; i <= 5; i++) {
             criar(ana, categoria(ana, "Categoria " + i), "2024-02-01", "Compra", "-" + i);
         }
         criar(ana, mercado, "2024-01-31", "Mês anterior", "-10.00");
         criar(ana, mercado, "2024-03-01", "Mês posterior", "-15.00");
+        criar(ana, mercado, "2024-04-01", "Compra", "-10.00");
+        criar(ana, mercado, "2024-04-02", "Reembolso integral", "10.00");
+        criar(ana, trabalho, "2024-04-01", "Salário", "3.00");
         criar(bia, categoria(bia, "Mercado"), "2024-02-01", "Outra conta", "-500.00");
 
         requisitar(get(RESUMO_MENSAL).param("competencia", "2024-02"), ana).andExpect(status().isOk())
                 .andExpect(jsonPath("$.competencia").value("2024-02"))
-                .andExpect(jsonPath("$.entradas").value("110.00"))
+                .andExpect(jsonPath("$.entradas").value("148.50"))
                 .andExpect(jsonPath("$.saidas").value("65.50"))
-                .andExpect(jsonPath("$.resultado").value("44.50"))
-                .andExpect(jsonPath("$.gastosPorCategoria.length()").value(5))
-                .andExpect(jsonPath("$.gastosPorCategoria[0].nome").value("Mercado"))
-                .andExpect(jsonPath("$.gastosPorCategoria[0].valor").value("50.50"))
-                .andExpect(jsonPath("$.gastosPorCategoria[4].nome").value("Categoria 2"))
+                .andExpect(jsonPath("$.resultado").value("83.00"))
+                .andExpect(jsonPath("$.gastosPorCategoria[*].nome",
+                        contains("Categoria 5", "Categoria 4", "Categoria 3", "Mercado", "Categoria 2")))
+                .andExpect(jsonPath("$.gastosPorCategoria[3].valor").value("2.00"))
                 .andExpect(jsonPath("$.saldoAtual.data").value(DataSaldo.hoje().toString()))
-                .andExpect(jsonPath("$.saldoAtual.valor").value("19.50"));
+                .andExpect(jsonPath("$.saldoAtual.valor").value("61.00"));
         requisitar(get(RESUMO_MENSAL).param("competencia", "2024-04"), ana).andExpect(status().isOk())
-                .andExpect(jsonPath("$.resultado").value("0.00"))
+                .andExpect(jsonPath("$.resultado").value("3.00"))
                 .andExpect(jsonPath("$.gastosPorCategoria").isEmpty())
-                .andExpect(jsonPath("$.saldoAtual.valor").value("19.50"));
+                .andExpect(jsonPath("$.saldoAtual.valor").value("61.00"));
     }
 
     @Test
@@ -185,7 +188,10 @@ class TransacaoIntegrationTest {
                 ]}
                 """)
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(2))
-                .andExpect(jsonPath("$.itens[0].id").value(inicio));
+                .andExpect(jsonPath("$.itens[0].id").value(inicio))
+                .andExpect(jsonPath("$.variacaoSaldo.inicio").value("2026-11-04"))
+                .andExpect(jsonPath("$.variacaoSaldo.fim").value("2026-11-05"))
+                .andExpect(jsonPath("$.variacaoSaldo.valor").value("-60.00"));
         buscar(ana, """
                 {"filtros":[
                   {"campo":"DESCRICAO","operacao":"CONTEM","valor":" 10%_"},
@@ -210,7 +216,8 @@ class TransacaoIntegrationTest {
                   {"campo":"DESCRICAO","operacao":"CONTEM","valor":"10%_","negar":true}
                 ]}
                 """).andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(1))
-                .andExpect(jsonPath("$.itens[0].id").value(fim));
+                .andExpect(jsonPath("$.itens[0].id").value(fim))
+                .andExpect(jsonPath("$.variacaoSaldo").isEmpty());
     }
 
     @Test
@@ -224,7 +231,7 @@ class TransacaoIntegrationTest {
         criarGrupo(ana, "Diversos", mercado, transporte);
         criarGrupo(ana, "Diversos extras", mercado);
         criarGrupo(bia, "Diversos", mercadoBia);
-        criar(bia, mercadoBia, "2020-12-05", "Outra conta", "-500");
+        criar(bia, mercadoBia, "2020-12-04", "Outra conta", "-500");
         long compra = criar(ana, mercado, "2020-12-04", "Compra", "-50");
         long corrida = criar(ana, transporte, "2020-12-03", "Corrida", "-20");
         long salario = criar(ana, trabalho, "2020-12-02", "Salário", "100");
@@ -236,7 +243,8 @@ class TransacaoIntegrationTest {
                 ]}
                 """).andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(2))
                 .andExpect(jsonPath("$.itens[0].id").value(corrida))
-                .andExpect(jsonPath("$.saldo.valor").value("30.00"));
+                .andExpect(jsonPath("$.saldo.valor").value("30.00"))
+                .andExpect(jsonPath("$.variacaoSaldo").isEmpty());
         buscar(ana, """
                 {"filtros":[{"campo":"GRUPO_ORCAMENTARIO","operacao":"CONTEM","valor":"VERS"}]}
                 """).andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(2))
@@ -246,6 +254,20 @@ class TransacaoIntegrationTest {
                 {"filtros":[{"campo":"GRUPO_ORCAMENTARIO","operacao":"IGUAL","valor":"Diversos","negar":true}]}
                 """).andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(1))
                 .andExpect(jsonPath("$.itens[0].id").value(salario));
+
+        criar(ana, mercado, "2020-12-04", "Reembolso", "80.50");
+        buscar(ana, """
+                {"pagina":1,"tamanho":1,"filtros":[
+                  {"campo":"DATA","operacao":"MENOR","valor":"2020-12-02","negar":true},
+                  {"campo":"DATA","operacao":"MENOR","valor":"2020-12-05"},
+                  {"campo":"DATA","operacao":"IGUAL","valor":"2020-12-03","negar":true},
+                  {"campo":"GRUPO_ORCAMENTARIO","operacao":"CONTEM","valor":"VERS"}
+                ]}
+                """).andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(2))
+                .andExpect(jsonPath("$.itens[0].id").value(compra))
+                .andExpect(jsonPath("$.variacaoSaldo.inicio").value("2020-12-02"))
+                .andExpect(jsonPath("$.variacaoSaldo.fim").value("2020-12-04"))
+                .andExpect(jsonPath("$.variacaoSaldo.valor").value("30.50"));
     }
 
     @Test
@@ -279,7 +301,8 @@ class TransacaoIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(1))
                 .andExpect(jsonPath("$.saldo.atual").value(false))
                 .andExpect(jsonPath("$.saldo.data").value(fim.toString()))
-                .andExpect(jsonPath("$.saldo.valor").value("75.35"));
+                .andExpect(jsonPath("$.saldo.valor").value("75.35"))
+                .andExpect(jsonPath("$.variacaoSaldo.valor").value("-25.15"));
         buscar(ana, """
                 {"filtros":[
                   {"campo":"DATA","operacao":"MAIOR_OU_IGUAL","valor":"%s","negar":true},
@@ -291,12 +314,21 @@ class TransacaoIntegrationTest {
                 {"filtros":[{"campo":"DATA","operacao":"MAIOR","valor":"%s"}]}
                 """.formatted(hoje))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.saldo.atual").value(true))
-                .andExpect(jsonPath("$.saldo.valor").value("-24.90"));
+                .andExpect(jsonPath("$.saldo.valor").value("-24.90"))
+                .andExpect(jsonPath("$.variacaoSaldo").isEmpty());
+        buscar(ana, """
+                {"filtros":[{"campo":"DATA","operacao":"IGUAL","valor":"%s"}]}
+                """.formatted(fim))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(0))
+                .andExpect(jsonPath("$.variacaoSaldo.valor").value("0.00"));
         buscar(ana, """
                 {"filtros":[{"campo":"DATA","operacao":"IGUAL","valor":"%s"}]}
                 """.formatted(hoje))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.saldo.atual").value(true))
-                .andExpect(jsonPath("$.saldo.valor").value("-24.90"));
+                .andExpect(jsonPath("$.saldo.valor").value("-24.90"))
+                .andExpect(jsonPath("$.variacaoSaldo.inicio").value(hoje.toString()))
+                .andExpect(jsonPath("$.variacaoSaldo.fim").value(hoje.toString()))
+                .andExpect(jsonPath("$.variacaoSaldo.valor").value("-100.25"));
         buscar(ana, """
                 {"filtros":[
                   {"campo":"DATA","operacao":"IGUAL","valor":"%s"},
@@ -304,7 +336,8 @@ class TransacaoIntegrationTest {
                 ]}
                 """.formatted(hoje, hoje))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.saldo").hasJsonPath())
-                .andExpect(jsonPath("$.saldo").isEmpty());
+                .andExpect(jsonPath("$.saldo").isEmpty())
+                .andExpect(jsonPath("$.variacaoSaldo").isEmpty());
     }
 
     @Test
@@ -450,6 +483,46 @@ class TransacaoIntegrationTest {
     }
 
     @Test
+    void finalizaSomenteOsLancamentosMantidosPreservandoAIdentificacaoDoOfx() throws Exception {
+        Conta ana = entrar("ana@example.com");
+        long categoria = categoria(ana, "Alimentação");
+        String arquivo = ofxLegado("001", "0123", "004567-8", "<FITID>000425", 1)
+                .replace("</BANKTRANLIST>", """
+                        <STMTTRN>
+                        <TRNTYPE>DEBIT
+                        <DTPOSTED>20261110231500[-3:BRT]
+                        <TRNAMT>-35.00
+                        <FITID>000426
+                        <NAME>Mercado
+                        </STMTTRN>
+                        </BANKTRANLIST>
+                        """);
+        Charset charset = Charset.forName("windows-1252");
+        String id = JsonPath.read(anexar(ana, arquivo, charset).andExpect(status().isOk())
+                .andExpect(jsonPath("$.transacoes.length()").value(2))
+                .andExpect(jsonPath("$.transacoes[1].descricao").value("Mercado"))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        String dados = json(categoria, "2026-11-10", "Mercado revisado", "-35");
+        String corpo = "{\"transacoes\":[%s],\"indicesRemovidos\":%s}";
+
+        finalizar(ana, id, dados).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("OFX_LOTE_INCOMPLETO"));
+        enviarFinalizacao(ana, id, corpo.formatted(dados, "[0,0]")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("OFX_REMOCOES_INVALIDAS"));
+        enviarFinalizacao(ana, id, corpo.formatted(dados, "[2]")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("OFX_REMOCOES_INVALIDAS"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM transacoes", Long.class)).isZero();
+
+        enviarFinalizacao(ana, id, corpo.formatted(dados, "[0]")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.inseridas").value(1)).andExpect(jsonPath("$.ignoradas").value(0));
+        assertThat(jdbc.queryForMap("SELECT codigo_transacao, descricao FROM transacoes"))
+                .containsEntry("codigo_transacao", "000426").containsEntry("descricao", "Mercado revisado");
+        anexar(ana, arquivo, charset).andExpect(status().isOk())
+                .andExpect(jsonPath("$.transacoes.length()").value(1))
+                .andExpect(jsonPath("$.transacoes[0].descricao").value("Padaria Açúcar"));
+    }
+
+    @Test
     void descartaOfxXmlSemGravarEPermiteRepetirAFinalizacaoSemFitid() throws Exception {
         Conta ana = entrar("ana@example.com");
         long categoria = categoria(ana, "Alimentação");
@@ -542,8 +615,11 @@ class TransacaoIntegrationTest {
     }
 
     private ResultActions finalizar(Conta conta, String id, String dados) throws Exception {
-        return requisitar(post(IMPORTACAO + "/{id}/finalizar", id).contentType(APPLICATION_JSON)
-                .content("{\"transacoes\":[" + dados + "]}"), conta);
+        return enviarFinalizacao(conta, id, "{\"transacoes\":[" + dados + "]}");
+    }
+
+    private ResultActions enviarFinalizacao(Conta conta, String id, String corpo) throws Exception {
+        return requisitar(post(IMPORTACAO + "/{id}/finalizar", id).contentType(APPLICATION_JSON).content(corpo), conta);
     }
 
     private List<Long> ordenar(Conta conta, String campo, String direcao) throws Exception {

@@ -37,6 +37,7 @@ function respostaPagina(
   pagina = 0,
   totalPaginas = 1,
   saldo: PaginaTransacoes['saldo'] = { data: '2026-11-30', valor: '1374.10', atual: true },
+  variacaoSaldo: PaginaTransacoes['variacaoSaldo'] = null,
 ) {
   return Response.json({
     itens,
@@ -45,6 +46,7 @@ function respostaPagina(
     totalElementos: itens.length,
     totalPaginas,
     saldo,
+    variacaoSaldo,
   })
 }
 
@@ -329,13 +331,24 @@ describe('Transações', () => {
         })
       }
       if (rota === '/api/transacoes/busca') {
-        return respostaPagina([], 0, 0, { data: '2026-11-28', valor: '-0.05', atual: false })
+        return respostaPagina(
+          [],
+          0,
+          0,
+          { data: '2026-11-28', valor: '-0.05', atual: false },
+          {
+            inicio: '2026-11-28',
+            fim: '2026-11-28',
+            valor: '0.00',
+          },
+        )
       }
       return responderPadrao(rota, opcoes)
     })
     const pagina = await montar()
 
     expect(pagina.get('#titulo-saldo').text()).toBe('Saldo atual')
+    expect(pagina.find('#titulo-variacao-saldo').exists()).toBe(false)
     expect(pagina.get<HTMLButtonElement>('.balance-panel button').element.disabled).toBe(false)
     expect(pagina.get('.balance-value.positive').text()).toMatch(
       /^R\$\s*99\.999\.999\.999\.999\.999,91$/,
@@ -349,6 +362,10 @@ describe('Transações', () => {
 
     expect(pagina.get('#titulo-saldo').text()).toBe('Saldo em 28/11/2026')
     expect(pagina.get('.balance-value.negative').text()).toMatch(/^-R\$\s*0,05$/)
+    const variacao = pagina.get('[aria-labelledby="titulo-variacao-saldo"]')
+    expect(variacao.get('h2').text()).toBe('Variação de saldo no período')
+    expect(variacao.get('.balance-value').text()).toMatch(/^R\$\s*0,00$/)
+    expect(variacao.get('.balance-note').text()).toBe('Em 28/11/2026')
     const editar = pagina.get<HTMLButtonElement>('.balance-panel button')
     expect(editar.element.disabled).toBe(true)
     await editar.trigger('click')
@@ -359,6 +376,47 @@ describe('Transações', () => {
     await filtros.trigger('submit')
     await flushPromises()
     expect(pagina.get<HTMLButtonElement>('.balance-panel button').element.disabled).toBe(false)
+    expect(pagina.find('#titulo-variacao-saldo').exists()).toBe(false)
+  })
+
+  it('usa a variação do período da API mesmo quando o extrato mostra apenas uma página', async () => {
+    const responderPadrao = requisitar.getMockImplementation()!
+    requisitar.mockImplementation(async (rota, opcoes) => {
+      if (rota !== '/api/transacoes/busca') return responderPadrao(rota, opcoes)
+      const { pagina, filtros } = JSON.parse(String(opcoes?.body))
+      return respostaPagina(
+        pagina === 0 ? [compra] : [receita],
+        pagina,
+        2,
+        undefined,
+        filtros.length === 2 ? { inicio: '2026-11-29', fim: '2026-11-30', valor: '1374.10' } : null,
+      )
+    })
+    const pagina = await montar()
+    const filtros = pagina.get('form.filters')
+    const adicionar = filtros.get('button[type="button"]')
+    await adicionar.trigger('click')
+    const primeiro = filtros.get('[aria-label="Filtro 1"]')
+    await primeiro.findAll('select')[1]!.setValue('MAIOR')
+    await primeiro.get('input[type="date"]').setValue('2026-11-28')
+    await filtros.trigger('submit')
+    await flushPromises()
+    expect(pagina.find('#titulo-variacao-saldo').exists()).toBe(false)
+
+    await adicionar.trigger('click')
+    const segundo = filtros.get('[aria-label="Filtro 2"]')
+    await segundo.findAll('select')[1]!.setValue('MENOR_OU_IGUAL')
+    await segundo.get('input[type="date"]').setValue('2026-11-30')
+    await filtros.trigger('submit')
+    await flushPromises()
+    const variacao = pagina.get('[aria-labelledby="titulo-variacao-saldo"]')
+    expect(variacao.get('.balance-note').text()).toBe('De 29/11/2026 a 30/11/2026')
+    expect(variacao.get('.balance-value.positive').text()).toMatch(/^\+R\$\s*1\.374,10$/)
+
+    await pagina.get('nav button:last-child').trigger('click')
+    await flushPromises()
+    expect(pagina.get('.transaction-item h4').text()).toBe(receita.descricao)
+    expect(variacao.get('.balance-value.positive').text()).toMatch(/^\+R\$\s*1\.374,10$/)
   })
 
   it('edita o saldo atual com centavos exatos e mantém filtros que não mudam a data de referência', async () => {

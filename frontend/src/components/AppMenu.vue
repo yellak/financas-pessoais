@@ -16,7 +16,6 @@ const temasId = useId()
 const opcoesTema = ref<HTMLFieldSetElement | null>(null)
 
 const destinos = [
-  { para: '/dashboard', chave: 'dashboard.titulo' },
   { para: '/categorias', chave: 'categorias.titulo' },
   { para: '/transacoes', chave: 'transacoes.titulo' },
   { para: '/previsoes-gastos', chave: 'previsoes.titulo' },
@@ -109,6 +108,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', fecharAoClicar
       :aria-label="t('menu.navegacao')"
     >
       <ul>
+        <li class="app-menu-dashboard">
+          <RouterLink to="/dashboard" class="app-menu-link" @click="fechar(true)">
+            {{ t('dashboard.titulo') }}
+          </RouterLink>
+        </li>
         <li v-for="link in links" :key="link.chave">
           <RouterLink
             :to="link.para"
@@ -242,6 +246,12 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', fecharAoClicar
 .app-menu-link.router-link-active {
   background: var(--cor-superficie-hover);
   box-shadow: inset 0 0 0 1px var(--cor-borda-botao-secundario);
+}
+
+.app-menu-dashboard {
+  margin-bottom: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--cor-divisor);
 }
 
 .app-menu-theme {

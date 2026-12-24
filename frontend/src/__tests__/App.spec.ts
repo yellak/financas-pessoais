@@ -40,6 +40,26 @@ async function montar(
           ),
         )
       }
+      if (rota === '/api/orcamentos-mensais/7/acompanhamento/GRUPO_ORCAMENTARIO/1/transacoes') {
+        return Promise.resolve(
+          Response.json([
+            {
+              id: 1,
+              data: '2026-11-12',
+              descricao: 'Reembolso',
+              categoriaNome: 'Mercado',
+              valor: '10.50',
+            },
+            {
+              id: 2,
+              data: '2026-11-09',
+              descricao: 'Compra',
+              categoriaNome: 'Mercado',
+              valor: '-120.50',
+            },
+          ]),
+        )
+      }
       if (rota.startsWith('/api/transacoes/resumo-mensal?')) {
         return Promise.resolve(
           Response.json({
@@ -256,6 +276,33 @@ describe('App', () => {
     expect(janela.findAll('.acompanhamento-lista li strong').map((item) => item.text())).toEqual(
       nomes,
     )
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith('/transacoes'))).toBe(
+      false,
+    )
+    const primeiro = janela.get('button[aria-expanded="false"]')
+    await primeiro.trigger('click')
+    expect(primeiro.attributes('aria-expanded')).toBe('true')
+    const detalhes = janela.get('.transacoes-orcamento')
+    expect(detalhes.text()).toContain('Carregando transações')
+    await flushPromises()
+    expect(detalhes.get('time').text()).toBe('12/11/2026')
+    expect(detalhes.findAll('li strong').map((item) => item.text())).toEqual([
+      'Reembolso',
+      'Compra',
+    ])
+    expect(detalhes.findAll('.valor').map((item) => item.text().replace(/\s/g, ''))).toEqual([
+      '+R$10,50',
+      '-R$120,50',
+    ])
+    expect(detalhes.find('button').exists()).toBe(false)
+    const segundo = janela.get('button[aria-expanded="false"]')
+    await segundo.trigger('click')
+    await flushPromises()
+    expect(primeiro.attributes('aria-expanded')).toBe('false')
+    expect(segundo.attributes('aria-expanded')).toBe('true')
+    expect(janela.get('.transacoes-orcamento').text()).toContain('Nenhuma transação neste mês')
+    await segundo.trigger('click')
+    expect(janela.find('.transacoes-orcamento').exists()).toBe(false)
     await janela.get('[aria-label="Fechar janela"]').trigger('click')
 
     await mes.setValue('2026-12')
@@ -311,15 +358,15 @@ describe('App', () => {
     expect(importar.element).toBe(document.activeElement)
   })
 
-  it('lista as telas em ordem alfabética antes da opção Tema e expande as escolhas', async () => {
+  it('separa Dashboard no topo, ordena as demais telas e expande as escolhas de Tema', async () => {
     const pagina = await montar()
     await pagina.get('[aria-label="Menu principal"]').trigger('click')
 
     const opcoes = pagina.findAll('nav > ul > li').map((item) => item.get('a, button').text())
     expect(opcoes).toEqual([
+      'Dashboard',
       'Capital Reservado',
       'Categorias',
-      'Dashboard',
       'Distribuição de valor',
       'Grupo Orçamentário',
       'Orçamento Mensal',
@@ -327,6 +374,8 @@ describe('App', () => {
       'Transações',
       'Tema',
     ])
+    expect(pagina.get('nav > ul > li:first-child').classes()).toContain('app-menu-dashboard')
+    expect(pagina.get('nav > ul > li:last-child').classes()).toContain('app-menu-theme')
     expect(pagina.find('fieldset').exists()).toBe(false)
     const tema = pagina.get('nav button')
     await tema.trigger('click')
@@ -357,8 +406,9 @@ describe('App', () => {
         'pt-BR': portugues,
         'sv-SE': {
           ...portugues,
-          dashboard: { ...portugues.dashboard, titulo: 'Årsöversikt' },
+          dashboard: { ...portugues.dashboard, titulo: 'Översikt' },
           categorias: { ...portugues.categorias, titulo: 'Zoner' },
+          previsoes: { ...portugues.previsoes, titulo: 'Årsöversikt' },
         },
       },
     })
@@ -367,6 +417,7 @@ describe('App', () => {
     tradutor.global.locale.value = 'sv-SE'
     await flushPromises()
 
+    expect(pagina.get('nav a').text()).toBe('Översikt')
     expect(
       pagina
         .findAll('nav a')

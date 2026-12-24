@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import static br.com.financas.backend.orcamento.OrcamentoNaoEncontradoException.Recurso.CLASSIFICACAO;
 import static br.com.financas.backend.orcamento.OrcamentoNaoEncontradoException.Recurso.DESPESA;
 import static br.com.financas.backend.orcamento.OrcamentoNaoEncontradoException.Recurso.ENTRADA;
 import static br.com.financas.backend.orcamento.OrcamentoNaoEncontradoException.Recurso.ORCAMENTO;
@@ -85,9 +86,7 @@ public class OrcamentoMensalService {
     }
 
     public OrcamentoMensalResponse buscar(Long usuarioId, Long id) {
-        var orcamento = orcamentos.findByIdAndUsuarioId(id, usuarioId)
-                .orElseThrow(() -> new OrcamentoNaoEncontradoException(ORCAMENTO, id));
-        return detalhar(usuarioId, orcamento);
+        return detalhar(usuarioId, encontrarOrcamento(usuarioId, id));
     }
 
     public AcompanhamentoOrcamentoResponse acompanhar(Long usuarioId, String competencia) {
@@ -107,22 +106,48 @@ public class OrcamentoMensalService {
         var totalEntradas = entradas.somar(usuarioId, orcamentoId);
         var previstos = itensPlanejados.stream().collect(Collectors.toMap(OrcamentoMensalService::classificar,
                 despesa -> despesa.calcularValor(totalEntradas), BigDecimal::add));
-        var realizadosPorCategoria = transacoes.somarPorCategoriaNoPeriodo(usuarioId, inicio, mes.plusMonths(1).atDay(1))
-                .stream().collect(Collectors.toMap(TransacaoRepository.TotaisPorCategoria::getCategoriaId,
-                        TransacaoRepository.TotaisPorCategoria::getSaidas));
+        var gastosLiquidosPorCategoria = transacoes
+                .somarPorCategoriaNoPeriodo(usuarioId, inicio, mes.plusMonths(1).atDay(1)).stream()
+                .collect(Collectors.toMap(TransacaoRepository.TotaisPorCategoria::getCategoriaId,
+                        TransacaoRepository.TotaisPorCategoria::getGastoLiquido));
         var gruposPlanejados = previstos.keySet().stream().filter(item -> item.tipo() == Tipo.GRUPO_ORCAMENTARIO)
                 .map(Classificacao::id).toList();
-        var realizadosPorGrupo = gruposPlanejados.isEmpty() ? Map.<Long, BigDecimal>of()
+        var gastosLiquidosPorGrupo = gruposPlanejados.isEmpty() ? Map.<Long, BigDecimal>of()
                 : grupos.buscarVinculos(usuarioId, gruposPlanejados).stream().collect(Collectors.toMap(
                         GrupoOrcamentarioRepository.VinculoCategoria::getGrupoId,
-                        vinculo -> realizadosPorCategoria.getOrDefault(vinculo.getCategoriaId(), ZERO), BigDecimal::add));
+                        vinculo -> gastosLiquidosPorCategoria.getOrDefault(vinculo.getCategoriaId(), ZERO),
+                        BigDecimal::add));
 
         var itens = previstos.entrySet().stream().map(item -> {
             var classificacao = item.getKey();
-            var realizados = classificacao.tipo() == Tipo.CATEGORIA ? realizadosPorCategoria : realizadosPorGrupo;
-            return new Consumo(classificacao, item.getValue(), realizados.getOrDefault(classificacao.id(), ZERO));
+            var gastosLiquidos = classificacao.tipo() == Tipo.CATEGORIA
+                    ? gastosLiquidosPorCategoria : gastosLiquidosPorGrupo;
+            var realizado = gastosLiquidos.getOrDefault(classificacao.id(), ZERO).max(ZERO);
+            return new Consumo(classificacao, item.getValue(), realizado);
         }).sorted(Consumo.ORDEM).map(Consumo::paraResposta).toList();
         return new AcompanhamentoOrcamentoResponse(competencia, orcamentoId, itens);
+    }
+
+    public List<TransacaoAcompanhamentoResponse> listarTransacoes(Long usuarioId, Long orcamentoId, Tipo tipo,
+            Long classificacaoId) {
+        var mes = encontrarOrcamento(usuarioId, orcamentoId).getCompetencia();
+        boolean constaNoOrcamento = switch (tipo) {
+            case CATEGORIA ->
+                despesas.existsByUsuarioIdAndOrcamentoIdAndCategoria_Id(usuarioId, orcamentoId, classificacaoId);
+            case GRUPO_ORCAMENTARIO ->
+                despesas.existsByUsuarioIdAndOrcamentoIdAndGrupoOrcamentario_Id(usuarioId, orcamentoId, classificacaoId);
+        };
+        if (!constaNoOrcamento) {
+            throw new OrcamentoNaoEncontradoException(CLASSIFICACAO, classificacaoId);
+        }
+        var categoriasIncluidas = tipo == Tipo.CATEGORIA ? List.of(classificacaoId)
+                : grupos.buscarVinculos(usuarioId, List.of(classificacaoId)).stream()
+                        .map(GrupoOrcamentarioRepository.VinculoCategoria::getCategoriaId).toList();
+        if (categoriasIncluidas.isEmpty()) {
+            return List.of();
+        }
+        return transacoes.listarPorCategoriasNoPeriodo(usuarioId, mes.atDay(1), mes.plusMonths(1).atDay(1),
+                categoriasIncluidas).stream().map(TransacaoAcompanhamentoResponse::de).toList();
     }
 
     private static Classificacao classificar(OrcamentoDespesa despesa) {
@@ -255,6 +280,11 @@ public class OrcamentoMensalService {
 
     private OrcamentoMensal bloquearOrcamento(Long usuarioId, Long id) {
         return orcamentos.buscarParaAlterar(id, usuarioId)
+                .orElseThrow(() -> new OrcamentoNaoEncontradoException(ORCAMENTO, id));
+    }
+
+    private OrcamentoMensal encontrarOrcamento(Long usuarioId, Long id) {
+        return orcamentos.findByIdAndUsuarioId(id, usuarioId)
                 .orElseThrow(() -> new OrcamentoNaoEncontradoException(ORCAMENTO, id));
     }
 

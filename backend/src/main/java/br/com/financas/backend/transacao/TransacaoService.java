@@ -52,9 +52,9 @@ public class TransacaoService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         var saidas = totais.stream().map(TransacaoRepository.TotaisPorCategoria::getSaidas)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        var gastos = totais.stream().filter(total -> total.getSaidas().signum() > 0).limit(5)
+        var gastos = totais.stream().filter(total -> total.getGastoLiquido().signum() > 0).limit(5)
                 .map(total -> new ResumoMensalTransacoesResponse.GastoCategoria(total.getCategoriaId(),
-                        total.getCategoriaNome(), decimal(total.getSaidas())))
+                        total.getCategoriaNome(), decimal(total.getGastoLiquido())))
                 .toList();
         var saldo = new ResumoMensalTransacoesResponse.SaldoAtual(hoje, decimal(saldos.calcular(usuarioId, hoje)));
         return new ResumoMensalTransacoesResponse(mes.toString(), saldo, decimal(entradas), decimal(saidas),
@@ -75,12 +75,16 @@ public class TransacaoService {
             case VALOR -> new Sort.Order(direcao, "valor");
         };
         var pagina = PageRequest.of(consulta.pagina(), consulta.tamanho(), Sort.by(ordem, new Sort.Order(direcao, "id")));
-        var resultado = repository.findAll(filtrar(usuarioId, consulta.filtros()), pagina);
-        return PaginaTransacoesResponse.de(resultado, calcularSaldo(usuarioId, consulta.filtros()));
+        var filtro = filtrar(usuarioId, consulta.filtros());
+        var resultado = repository.findAll(filtro, pagina);
+        var dataSaldo = DataSaldo.dosFiltros(consulta.filtros());
+        var variacao = dataSaldo == null || dataSaldo.inicioPeriodo() == null ? null
+                : new PaginaTransacoesResponse.VariacaoSaldo(dataSaldo.inicioPeriodo(), dataSaldo.data(),
+                        decimal(repository.somarFiltradas(filtro)));
+        return PaginaTransacoesResponse.de(resultado, calcularSaldo(usuarioId, dataSaldo), variacao);
     }
 
-    private PaginaTransacoesResponse.Saldo calcularSaldo(Long usuarioId, List<FiltroTransacao> filtros) {
-        var dataSaldo = DataSaldo.dosFiltros(filtros);
+    private PaginaTransacoesResponse.Saldo calcularSaldo(Long usuarioId, DataSaldo dataSaldo) {
         if (dataSaldo == null) {
             return null;
         }

@@ -2,8 +2,10 @@ package br.com.financas.backend.transacao;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import br.com.financas.backend.transacao.ArquivoOfx.Lancamento;
 import br.com.financas.backend.transacao.ImportacaoOfxException.Motivo;
@@ -11,6 +13,7 @@ import br.com.financas.backend.usuario.UsuarioAutenticado;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -61,10 +64,8 @@ public class ImportacaoOfxController {
         synchronized (lote) {
             if (lote.resultado != null) return lote.resultado;
             if (lote.lancamentos.isEmpty()) throw new ImportacaoOfxException(Motivo.REVISAO_INDISPONIVEL);
-            if (lote.lancamentos.size() != request.transacoes().size()) {
-                throw new ImportacaoOfxException(Motivo.LOTE_INCOMPLETO);
-            }
-            lote.resultado = service.inserir(usuario.id(), request.transacoes(), lote.lancamentos);
+            var lancamentosMantidos = request.selecionarLancamentos(lote.lancamentos);
+            lote.resultado = service.inserir(usuario.id(), request.transacoes(), lancamentosMantidos);
             lote.lancamentos = List.of();
             return lote.resultado;
         }
@@ -89,7 +90,27 @@ public class ImportacaoOfxController {
     public record Finalizacao(
             @NotNull(message = "{transacao.importacao.loteObrigatorio}")
             @Size(min = 1, max = ArquivoOfx.MAX_LANCAMENTOS, message = "{transacao.importacao.loteTamanho}")
-            List<@NotNull(message = "{transacao.importacao.loteObrigatorio}") @Valid TransacaoRequest> transacoes) {
+            List<@NotNull(message = "{transacao.importacao.loteObrigatorio}") @Valid TransacaoRequest> transacoes,
+            @Size(max = ArquivoOfx.MAX_LANCAMENTOS, message = "{transacao.importacao.remocoesInvalidas.detalhe}")
+            List<@NotNull(message = "{transacao.importacao.remocoesInvalidas.detalhe}")
+                    @PositiveOrZero(message = "{transacao.importacao.remocoesInvalidas.detalhe}")
+                    Integer> indicesRemovidos) {
+
+        public Finalizacao {
+            if (indicesRemovidos == null) indicesRemovidos = List.of();
+        }
+
+        private List<Lancamento> selecionarLancamentos(List<Lancamento> originais) {
+            var removidos = new HashSet<>(indicesRemovidos);
+            if (removidos.size() != indicesRemovidos.size() || removidos.stream().anyMatch(i -> i >= originais.size())) {
+                throw new ImportacaoOfxException(Motivo.REMOCOES_INVALIDAS);
+            }
+            if (originais.size() - removidos.size() != transacoes.size()) {
+                throw new ImportacaoOfxException(Motivo.LOTE_INCOMPLETO);
+            }
+            return IntStream.range(0, originais.size()).filter(i -> !removidos.contains(i))
+                    .mapToObj(originais::get).toList();
+        }
     }
 
     public record Revisao(UUID id, List<TransacaoPendente> transacoes) {

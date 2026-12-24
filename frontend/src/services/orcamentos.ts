@@ -34,6 +34,14 @@ export interface AcompanhamentoOrcamento {
   itens: ConsumoOrcamento[]
 }
 
+export interface TransacaoAcompanhamento {
+  id: number
+  data: string
+  descricao: string
+  categoriaNome: string
+  valor: string
+}
+
 interface ImportacaoPrevisoes {
   quantidadeImportada: number
   orcamento: OrcamentoMensal
@@ -124,6 +132,11 @@ export const orcamentosApi = {
     requisitar<AcompanhamentoOrcamento>('orcamentos.acompanhar', `${rota}/acompanhamento`, {
       parametros: { competencia },
     }),
+  listarTransacoes: (orcamentoId: number, classificacao: ConsumoOrcamento['classificacao']) =>
+    requisitar<TransacaoAcompanhamento[]>(
+      'orcamentos.listarTransacoes',
+      `${rota}/${orcamentoId}/acompanhamento/${classificacao.tipo}/${classificacao.id}/transacoes`,
+    ),
   listar: (ano?: number) =>
     requisitar<OrcamentoMensalResumo[]>('orcamentos.listar', rota, {
       parametros: ano === undefined ? undefined : { ano: String(ano) },

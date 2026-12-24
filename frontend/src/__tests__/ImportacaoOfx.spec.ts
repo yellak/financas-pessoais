@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { RouterView, createMemoryHistory, createRouter } from 'vue-router'
 import { revisaoOfx, resultadoImportacaoOfx } from '../importacaoOfx'
 import { i18n } from '../i18n'
+import type { TransacaoPendenteOfx } from '../services/importacaoOfx'
 import DashboardView from '../views/DashboardView.vue'
 import TransacoesAInserirView from '../views/TransacoesAInserirView.vue'
 import TransacoesView from '../views/TransacoesView.vue'
@@ -11,6 +12,7 @@ const importacao = '/api/transacoes/importacao'
 const requisitar = vi.fn<typeof fetch>()
 const mostrarCalendario = vi.fn<() => void>()
 let wrapper: VueWrapper | undefined
+let transacoesDoExtrato: TransacaoPendenteOfx[]
 
 beforeAll(() => {
   Object.defineProperty(HTMLInputElement.prototype, 'showPicker', {
@@ -34,6 +36,7 @@ beforeAll(() => {
 })
 
 beforeEach(() => {
+  transacoesDoExtrato = [{ data: '2026-12-10', descricao: 'Padaria', valor: '-25.00' }]
   requisitar.mockReset()
   requisitar.mockImplementation(async (url, opcoes) => {
     if (url === '/api/sessao/csrf') {
@@ -69,7 +72,7 @@ beforeEach(() => {
     if (url === importacao) {
       return Response.json({
         id: 'lote-teste',
-        transacoes: [{ data: '2026-12-10', descricao: 'Padaria', valor: '-25.00' }],
+        transacoes: transacoesDoExtrato,
       })
     }
     if (url === `${importacao}/lote-teste/finalizar`) {
@@ -128,6 +131,31 @@ it('abre a revisão ao selecionar um extrato no dashboard', async () => {
   expect(pagina.get('h1').text()).toBe('Transações a inserir')
 })
 
+it('abre e recolhe a edição ao clicar no resumo do lançamento', async () => {
+  const { pagina } = await abrirRevisao()
+  const resumo = pagina.get('button[aria-controls="ofx-edicao-0"]')
+  const indicador = resumo.get('.indicador-edicao')
+  expect(resumo.attributes('aria-expanded')).toBe('true')
+  expect(indicador.attributes('aria-hidden')).toBe('true')
+  expect(resumo.text()).not.toMatch(/Editar|Recolher/)
+
+  await resumo.get('.resumo-titulo').trigger('click')
+  expect(resumo.attributes('aria-expanded')).toBe('false')
+  expect(pagina.find('#ofx-edicao-0').exists()).toBe(false)
+
+  await resumo.get('.valor').trigger('click')
+  expect(resumo.attributes('aria-expanded')).toBe('true')
+  expect(document.activeElement).toBe(pagina.get('select').element)
+
+  await pagina.get('textarea').setValue('Padaria revisada')
+  await pagina.get('textarea').trigger('click')
+  expect(resumo.attributes('aria-expanded')).toBe('true')
+
+  await indicador.trigger('click')
+  await resumo.get('time').trigger('click')
+  expect(pagina.get<HTMLTextAreaElement>('textarea').element.value).toBe('Padaria revisada')
+})
+
 it('envia o OFX, permite editar os dados e finaliza depois de informar a categoria', async () => {
   const { pagina, router } = await abrirRevisao()
   const envio = requisitar.mock.calls.find(([url]) => url === importacao)?.[1]
@@ -183,6 +211,44 @@ it('envia o OFX, permite editar os dados e finaliza depois de informar a categor
   expect(router.currentRoute.value.name).toBe('transacoes')
   expect(pagina.text()).toContain('Uma transação importada.')
   expect(pagina.find('dialog').exists()).toBe(false)
+})
+
+it('remove uma transação pendente e mantém os dados revisados das restantes', async () => {
+  transacoesDoExtrato.push({ data: '2026-12-11', descricao: 'Mercado', valor: '-50.00' })
+  const { pagina, router } = await abrirRevisao()
+  await pagina.get('[aria-controls="ofx-edicao-1"]').trigger('click')
+  await pagina.get('select').setValue(7)
+  await pagina.get('textarea').setValue('Mercado revisado')
+
+  await pagina.get('[aria-label="Remover lançamento Padaria"]').trigger('click')
+  expect(pagina.findAll('.revisao-lista > li')).toHaveLength(1)
+  expect(pagina.get<HTMLTextAreaElement>('textarea').element.value).toBe('Mercado revisado')
+  expect(document.activeElement).toBe(pagina.get('#ofx-remover-1').element)
+  expect(pagina.get('.revisao-rodape [role="status"]').text()).toBe('1 de 1 transações prontas')
+  expect(pagina.get<HTMLButtonElement>('button[type=submit]').element.disabled).toBe(false)
+
+  await pagina.get('form').trigger('submit')
+  await flushPromises()
+  const gravacao = requisitar.mock.calls.find(
+    ([url]) => url === `${importacao}/lote-teste/finalizar`,
+  )?.[1]
+  expect(JSON.parse(String(gravacao?.body))).toEqual({
+    transacoes: [
+      { data: '2026-12-11', categoriaId: 7, descricao: 'Mercado revisado', valor: '-50.00' },
+    ],
+    indicesRemovidos: [0],
+  })
+  expect(router.currentRoute.value.name).toBe('transacoes')
+})
+
+it('mostra a revisão vazia ao remover a última transação', async () => {
+  const { pagina } = await abrirRevisao()
+
+  await pagina.get('[aria-label="Remover lançamento Padaria"]').trigger('click')
+
+  expect(pagina.get('[role="status"]').text()).toBe('Nenhuma transação para inserir.')
+  expect(pagina.find('button[type=submit]').exists()).toBe(false)
+  expect(pagina.get('a.voltar').text()).toContain('Voltar para Transações')
 })
 
 it('mantém os dados ao cancelar a volta e limpa a revisão ao confirmar', async () => {

@@ -121,9 +121,9 @@ A API fica em `http://localhost:8080/api`. O Flyway aplica as migrations de cate
 
 Ao atualizar um banco existente, a migration `V3__vincular_categorias_a_usuarios.sql` apaga as categorias antigas antes de exigir um usuário para cada categoria. As duas operações são feitas na mesma transação. As contas já cadastradas são preservadas.
 
-### Administrar convites e contas pelo servidor
+### Administrar convites e contas
 
-Gere o JAR uma vez a partir da raiz com `(cd backend && ./mvnw package)`. No servidor, execute os comandos abaixo na raiz do projeto, com o mesmo `.env` ou as mesmas variáveis de conexão usadas pelo backend. `FINANCAS_BACKEND_JAR` pode apontar para o JAR publicado no servidor.
+Gere o JAR uma vez a partir da raiz com `(cd backend && ./mvnw package)`. Execute os comandos abaixo na raiz do projeto. Eles usam as variáveis de conexão do terminal ou o `.env` usado pelo backend. `FINANCAS_BACKEND_JAR` pode apontar para outro JAR do projeto.
 
 ```bash
 ./bin/convites criar --email pessoa@example.com
@@ -136,6 +136,17 @@ Gere o JAR uma vez a partir da raiz com `(cd backend && ./mvnw package)`. No ser
 O comando `criar` mostra o código uma vez. Envie o código à pessoa por uma conversa privada, como no WhatsApp. O código vale por 24 horas, funciona apenas para o e-mail indicado e expira ao criar a conta. Gerar outro convite para o mesmo e-mail substitui o código anterior. `listar` mostra o convite mais recente por e-mail, seu estado e a validade no horário de São Paulo.
 
 `revogar` cancela um convite pendente. Para bloquear uma conta existente, use `desativar`. O bloqueio preserva os dados financeiros, impede novos logins e invalida as sessões na próxima requisição autenticada. `alterar-email` altera o endereço de login da conta e revoga um eventual convite pendente para o novo endereço. Os e-mails são comparados sem distinguir maiúsculas de minúsculas.
+
+#### Gerar convites do Neon pelo computador
+
+Para configurar a conexão uma vez, rode `./bin/convites configurar-remoto`. Informe o host da conexão direta do Neon, o nome do banco, o usuário e a senha. O comando guarda os dados em `~/.config/financas-pessoais/convites-remoto`, ou sob `$XDG_CONFIG_HOME` se estiver definido. O arquivo fica fora do `.env` local e tem permissão `600`. Para trocar as credenciais, rode o mesmo comando novamente. [Dados de conexão do Neon](https://neon.com/docs/connect/connect-from-any-app#get-a-connection-string-from-the-neon-console)
+
+```bash
+./bin/convites --remoto criar --email pessoa@example.com
+./bin/convites --remoto listar
+```
+
+O parâmetro `--remoto` também funciona com `revogar`, `desativar` e `alterar-email`. Ele usa TLS com verificação de certificado e hostname. As migrations do banco remoto são aplicadas pelo backend no deploy, antes de usar os comandos administrativos. [TLS no driver PostgreSQL](https://jdbc.postgresql.org/documentation/ssl/)
 
 ### Logs do backend
 
@@ -161,11 +172,11 @@ npm run dev
 
 Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`. A página inicial abre `/dashboard` quando há uma sessão válida e redireciona para `/login` quando é preciso entrar. Na tela de acesso, use **Criar conta** e informe o e-mail, o código do convite e a senha escolhida. Contas existentes entram com e-mail e senha. Use **Sair** no cabeçalho para encerrar a sessão. O proxy de desenvolvimento encaminha `/api` para `http://localhost:8080`.
 
-A navegação fica no botão de três pontos no canto direito do cabeçalho. Os links são ordenados pelo nome no idioma da interface. A opção **Tema** fica no final, em uma seção separada, e expande as escolhas Azul bebê, Azul bebê escuro, Verde e Chumbo com a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
+A navegação fica no botão de três pontos no canto direito do cabeçalho. O **Dashboard** fica separado no topo, e os demais links são ordenados pelo nome no idioma da interface. A opção **Tema** fica no final, em uma seção separada, e expande as escolhas Azul bebê, Azul bebê escuro, Verde e Chumbo com a seleção atual. A troca é aplicada imediatamente e salva neste navegador. O menu fecha ao seguir um link, clicar fora, sair dele pelo teclado ou pressionar Esc.
 
-No **Dashboard**, consulte o saldo de hoje, as entradas, saídas e o resultado do mês, além das cinco categorias com maior gasto. Use o seletor para consultar outro mês. O **Capital Reservado** mostra o total atual, o progresso dos propósitos com meta e a quantidade de reservas pendentes. **Nova transação** abre o formulário de cadastro no extrato e **Importar OFX** abre a seleção de arquivo para iniciar a revisão.
+No **Dashboard**, consulte o saldo de hoje, as entradas, saídas e o resultado do mês, além das cinco categorias com maior gasto líquido. Use o seletor para consultar outro mês. O **Capital Reservado** mostra o total atual, o progresso dos propósitos com meta e a quantidade de reservas pendentes. **Nova transação** abre o formulário de cadastro no extrato e **Importar OFX** abre a seleção de arquivo para iniciar a revisão.
 
-O **Orçamento Mensal** do Dashboard compara as despesas previstas com os gastos do extrato no mês selecionado. O painel destaca as quatro categorias ou grupos com maior uso do limite, incluindo os que já passaram dele. **Ver todos** abre a lista completa do mês.
+O **Orçamento Mensal** do Dashboard compara as despesas previstas com os gastos líquidos do mês selecionado. As entradas abatem as saídas da mesma categoria ou do mesmo grupo orçamentário. O painel destaca as quatro categorias ou grupos com maior uso do limite, incluindo os que já passaram dele. **Ver todos** abre a lista completa do mês.
 
 Em **Capital Reservado**, consulte o total e os saldos por local. Use **Novo propósito** para cadastrar um objetivo, com valor estimado e saldo inicial opcionais. Para movimentar o saldo de um propósito, abra **Reservar** e crie um lançamento positivo ou negativo. Para excluir um propósito, retire o saldo positivo e processe ou remova os lançamentos pendentes.
 
@@ -185,11 +196,13 @@ A interface lista as categorias e abre janelas modais para cadastrar, editar ou 
 
 Em `/transacoes`, o extrato paginado agrupa os lançamentos por dia em cada página, do mais recente para o mais antigo. Use **Nova transação** para cadastrar e as ações de cada linha para visualizar, editar ou excluir. No formulário, digite o valor e use o botão de sinal para alternar entre despesa (`-` em vermelho) e receita (`+` em verde). Novas transações começam como despesas.
 
-Use **Importar** para anexar um extrato bancário ou de cartão em reais. O aplicativo aceita OFX 1.x e 2.x de até 1 MB e 5.000 lançamentos. Em **Transações a inserir**, escolha a categoria de cada lançamento na lista em ordem alfabética e revise a data, a descrição e o valor. Em português do Brasil, a data usa dia, mês e ano. **Finalizar** grava o lote e atualiza o extrato. Ao escolher **Voltar para Transações**, confirme o descarte para apagar a revisão.
+Use **Importar** para anexar um extrato bancário ou de cartão em reais. O aplicativo aceita OFX 1.x e 2.x de até 1 MB e 5.000 lançamentos. Em **Transações a inserir**, escolha a categoria de cada lançamento na lista em ordem alfabética e revise a data, a descrição e o valor. Em português do Brasil, a data usa dia, mês e ano. Use **Remover** para tirar um lançamento da revisão. **Finalizar** grava os lançamentos restantes e atualiza o extrato. Ao escolher **Voltar para Transações**, confirme o descarte para apagar a revisão.
 
 No extrato, use **Adicionar filtro** para montar as condições e **Aplicar filtros** para atualizar a lista. Ao escolher **Igual** em **Categoria (nome)** ou **Grupo Orçamentário**, digite qualquer trecho do nome para filtrar as opções, como `ado` para encontrar **Mercado**, e escolha a opção desejada. A busca ignora maiúsculas e minúsculas. O filtro de grupo inclui as transações de todas as categorias vinculadas a ele. Cada condição pode ser negada individualmente. Para voltar à lista completa, remova os filtros e aplique novamente.
 
 **Saldo atual** soma o saldo inicial aos lançamentos da conta até hoje, no horário de São Paulo. Use **Editar saldo atual** no cartão para informar o total desejado. O aplicativo recalcula o saldo inicial e esse ajuste também entra nos saldos históricos. Quando os filtros deslocam a referência para outra data, **Saldo em** mostra o total acumulado nessa data e a edição fica desabilitada. Filtros de categoria, grupo orçamentário, descrição e valor alteram as linhas do extrato.
+
+Ao aplicar filtros que definem um início e um fim, ou uma data específica, o cartão **Variação de saldo no período** mostra as entradas menos as saídas que atendem a todos os filtros, considerando todas as páginas do extrato.
 
 ### Rodar no Android com Capacitor
 
@@ -423,7 +436,7 @@ Para criar ou atualizar uma transação, envie `data`, `categoriaId`, `descricao
 
 A data segue o formato `AAAA-MM-DD`. A categoria deve pertencer à conta da sessão. A descrição é obrigatória e tem até 500 caracteres. O valor tem até 17 dígitos inteiros e duas casas decimais. Despesas têm valor negativo e receitas têm valor positivo. O valor zero retorna `400`.
 
-Envie o OFX como `multipart/form-data`, no campo `arquivo`. A prévia devolve `{ id, transacoes }` com data, descrição e valor em texto para cada lançamento. Se todos já tiverem sido importados, o identificador é `null` e a lista é vazia. Para finalizar, envie `{ transacoes: [...] }` com os quatro campos obrigatórios de cada transação, na ordem da prévia. A resposta traz `{ inseridas, ignoradas }`.
+Envie o OFX como `multipart/form-data`, no campo `arquivo`. A prévia devolve `{ id, transacoes }` com data, descrição e valor em texto para cada lançamento. Se todos já tiverem sido importados, o identificador é `null` e a lista é vazia. Para finalizar, envie `{ transacoes: [...] }` com os quatro campos obrigatórios de cada transação mantida, na ordem da prévia. Se algum lançamento foi removido, envie também `indicesRemovidos`, com suas posições originais na prévia, a partir de `0`. A resposta traz `{ inseridas, ignoradas }`, e `ignoradas` conta as duplicatas encontradas ao gravar.
 
 A revisão fica na sessão e a gravação do lote é atômica. O banco identifica duplicatas do mesmo usuário pelo par `conta_origem_id` e `codigo_transacao` (FITID), quando ambos estão preenchidos. Para conta bancária, a origem usa `banco;agência;conta` e deixa o trecho da agência vazio quando ela não aparece no OFX. Para cartão, a origem usa o emissor identificado pelo par `ORG` e `FID` e o identificador da conta do cartão.
 
@@ -433,11 +446,13 @@ A revisão fica na sessão e a gravação do lote é atômica. O banco identific
 | `ordenarPor` | `DATA` (padrão), `CATEGORIA`, `DESCRICAO` ou `VALOR`. Categoria usa o nome cadastrado. Nome e descrição são ordenados sem distinguir maiúsculas de minúsculas |
 | `direcao` | `ASC` para crescente ou `DESC` para decrescente. O padrão é `DESC` para data e `ASC` para os demais campos |
 
-O extrato retorna `itens`, `pagina`, `tamanho`, `totalElementos`, `totalPaginas` e `saldo`. Empates no campo de ordenação são resolvidos pelo ID da transação, na mesma direção.
+O extrato retorna `itens`, `pagina`, `tamanho`, `totalElementos`, `totalPaginas`, `saldo` e `variacaoSaldo`. Empates no campo de ordenação são resolvidos pelo ID da transação, na mesma direção.
 
 O objeto `saldo` traz `data` (data de referência), `valor` (decimal em texto, por exemplo `"125.90"`) e `atual` (indica o uso da data de hoje). O banco soma o saldo inicial a todos os lançamentos da conta até a data de referência, independentemente da página e dos filtros em outros campos. Quando as condições de data são incompatíveis, `saldo` é `null`.
 
-O resumo mensal aceita `?competencia=AAAA-MM` e usa o mês atual em São Paulo quando o parâmetro é omitido. Retorna `competencia`, `saldoAtual` com `data` e `valor`, `entradas`, `saidas`, `resultado` e até cinco itens em `gastosPorCategoria`, com `id`, `nome` e `valor`, do maior gasto para o menor. As saídas são exibidas em valores absolutos, o resultado é a diferença entre entradas e saídas do mês, e o saldo atual é calculado até hoje. Os valores monetários são textos com duas casas decimais.
+Quando os filtros de data delimitam um período válido, `variacaoSaldo` traz `inicio` e `fim` com o primeiro e o último dia admitidos, e `valor` com a soma de todas as transações que atendem aos filtros. O valor é um decimal em texto com duas casas, inclusive `"0.00"` para um período sem lançamentos correspondentes. Nos demais casos, `variacaoSaldo` é `null`.
+
+O resumo mensal aceita `?competencia=AAAA-MM` e usa o mês atual em São Paulo quando o parâmetro é omitido. Retorna `competencia`, `saldoAtual` com `data` e `valor`, `entradas`, `saidas`, `resultado` e até cinco itens em `gastosPorCategoria`, com `id`, `nome` e `valor`, do maior gasto líquido para o menor. Cada item de `gastosPorCategoria` abate as entradas das saídas da própria categoria e aparece quando o gasto líquido é maior que zero. As saídas são exibidas em valores absolutos, o resultado é a diferença entre entradas e saídas do mês, e o saldo atual é calculado até hoje. Os valores monetários são textos com duas casas decimais.
 
 Para ajustar o saldo atual, envie o total desejado em `PUT /api/transacoes/saldo-atual`, com o token CSRF e um corpo como `{"valor":"-250.40"}`. O banco grava como saldo inicial a diferença entre o total informado e a soma dos lançamentos até hoje. GET e PUT devolvem `valor` em texto com duas casas decimais.
 
@@ -530,7 +545,7 @@ Cada conta pode cadastrar um orçamento por competência, incluindo meses futuro
 
 Para criar um orçamento, envie `{"competencia":"2027-01"}`. Cada resumo inclui `id`, `competencia`, `totalEntradas`, `totalDespesas` e `saldoPrevisto`. O saldo é a diferença entre os totais, e a consulta de detalhe inclui também `entradas` e `despesas`.
 
-O acompanhamento soma as despesas planejadas da mesma classificação e usa o valor absoluto das saídas registradas no extrato do mês. Cada grupo soma as categorias vinculadas a ele. Uma mesma saída pode aparecer na comparação da sua categoria e na de um grupo que a inclui. A resposta ordena os itens pelo percentual do limite utilizado. Uma classificação com previsão zerada e gasto realizado vem primeiro e é marcada como excedida. Quando não há orçamento, a API retorna `orcamentoId` como `null` e `itens` vazio.
+O acompanhamento soma as despesas planejadas da mesma classificação. Para calcular o gasto realizado, abate as entradas das saídas no extrato do mês. Cada grupo considera as movimentações de todas as suas categorias antes de calcular a diferença. Se as entradas cobrirem as saídas, o gasto realizado é zero. Uma mesma movimentação pode aparecer na comparação da sua categoria e na de um grupo que a inclui. A resposta ordena os itens pelo percentual do limite utilizado. Uma classificação com previsão zerada e gasto realizado vem primeiro e é marcada como excedida. Quando não há orçamento, a API retorna `orcamentoId` como `null` e `itens` vazio.
 
 Envie também `"importarGastosPrevistos":true` para criar o orçamento e importar os gastos previstos da conta na mesma transação. Em um orçamento já cadastrado, o endpoint de importação recebe uma requisição sem corpo e retorna `quantidadeImportada` (despesas criadas) e `orcamento`. Em ambos os casos, a API soma as previsões por categoria ou grupo orçamentário e cria uma despesa `FIXO` por total, inclusive quando já existe uma despesa com a mesma classificação. Se um total ultrapassar o limite de 17 dígitos inteiros de uma despesa, a operação inteira retorna `409` com o código `ORCAMENTO_IMPORTACAO_LIMITE_EXCEDIDO`.
 

@@ -19,6 +19,10 @@ interface OrcamentoDespesaRepository extends JpaRepository<OrcamentoDespesa, Lon
     @EntityGraph(attributePaths = {"categoria", "grupoOrcamentario"})
     Optional<OrcamentoDespesa> findByUsuarioIdAndOrcamentoIdAndId(Long usuarioId, Long orcamentoId, Long id);
 
+    boolean existsByUsuarioIdAndOrcamentoIdAndCategoria_Id(Long usuarioId, Long orcamentoId, Long categoriaId);
+
+    boolean existsByUsuarioIdAndOrcamentoIdAndGrupoOrcamentario_Id(Long usuarioId, Long orcamentoId, Long grupoId);
+
     @Modifying
     @Query(value = """
             INSERT INTO orcamento_despesas

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import AppMenu from './components/AppMenu.vue'
 import { useI18n } from 'vue-i18n'
@@ -13,15 +13,22 @@ const router = useRouter()
 const saindo = ref(false)
 const erroAoSair = ref('')
 
+watch(router.currentRoute, () => {
+  erroAoSair.value = ''
+})
+
 async function sair() {
   if (saindo.value) return
+  const rotaDaTentativa = router.currentRoute.value
   saindo.value = true
   erroAoSair.value = ''
   try {
     await sessaoApi.sair()
     await router.replace({ name: 'login' })
   } catch (falha) {
-    erroAoSair.value = falha instanceof Error ? falha.message : t('erros.inesperado')
+    if (router.currentRoute.value === rotaDaTentativa) {
+      erroAoSair.value = falha instanceof Error ? falha.message : t('erros.inesperado')
+    }
   } finally {
     saindo.value = false
   }

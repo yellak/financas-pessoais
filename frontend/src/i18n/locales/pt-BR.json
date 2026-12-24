@@ -47,6 +47,10 @@
       "tituloPagina": "Conexão · Finanças pessoais",
       "conectando": "Conectando ao servidor…",
       "tempoDeEspera": "A inicialização do servidor pode levar cerca de um minuto.",
+      "renderIniciando": "Inicializando o servidor…",
+      "renderEspera": "O Render está iniciando o servidor. O app vai continuar assim que ele responder.",
+      "temporariamenteIndisponivel": "Servidor temporariamente indisponível",
+      "aguardandoServidor": "O app vai continuar assim que o servidor voltar a responder.",
       "indisponivel": "Servidor indisponível",
       "tentarNovamente": "Tentar novamente"
     },
@@ -91,8 +95,8 @@
     "resultadoMes": "Resultado do mês",
     "calculoResultado": "Entradas menos saídas",
     "gastosPorCategoria": "Gastos por categoria",
-    "maioresGastos": "Maiores gastos • {mes}",
-    "semGastos": "Nenhuma despesa registrada neste mês.",
+    "maioresGastos": "Maiores gastos líquidos • {mes}",
+    "semGastos": "Nenhum gasto líquido neste mês.",
     "semMetas": "Nenhum propósito com meta definida.",
     "progressoMeta": "{reservado} de {meta}",
     "lancamentosPendentes": "Nenhum lançamento | 1 lançamento | {count} lançamentos",
@@ -104,11 +108,16 @@
       "semDespesas": "Nenhuma despesa prevista neste orçamento.",
       "verTodos": "Ver todos",
       "tituloTodos": "Orçamento de {mes}",
-      "realizado": "Gasto",
+      "realizado": "Gasto líquido",
       "previsto": "Previsto",
       "uso": "Uso do limite",
       "semLimite": "Previsão zerada",
       "excedido": "Limite excedido",
+      "transacoes": {
+        "titulo": "Transações incluídas",
+        "carregando": "Carregando transações…",
+        "vazio": "Nenhuma transação neste mês para este item."
+      },
       "tipos": {
         "CATEGORIA": "Categoria",
         "GRUPO_ORCAMENTARIO": "Grupo orçamentário"
@@ -181,6 +190,11 @@
       "tentarNovamente": "Tentar novamente",
       "valorInvalido": "Informe um valor com até 37 dígitos inteiros e duas casas decimais.",
       "sucesso": "Saldo atual atualizado."
+    },
+    "variacaoSaldo": {
+      "titulo": "Variação de saldo no período",
+      "dia": "Em {data}",
+      "periodo": "De {inicio} a {fim}"
     },
     "carregando": "Carregando transações…",
     "carregandoDetalhes": "Carregando transação…",
@@ -281,7 +295,9 @@
       "abrirCalendario": "Abrir calendário",
       "dataInvalida": "Informe uma data válida no formato {formato}.",
       "semDescricao": "Lançamento sem descrição",
-      "recolher": "Recolher",
+      "remover": "Remover",
+      "removerLancamento": "Remover lançamento {descricao}",
+      "semRestantes": "Nenhuma transação para inserir.",
       "pronta": "Pronta",
       "pendente": "Dados pendentes",
       "progresso": "{prontas} de {total} transações prontas",

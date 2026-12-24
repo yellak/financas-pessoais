@@ -32,14 +32,17 @@ export const importacaoOfxApi = {
       body,
     })
   },
-  async finalizar(id: string, transacoes: AjusteOfx[]) {
+  async finalizar(id: string, transacoes: AjusteOfx[], indicesRemovidos: number[] = []) {
     return requisitar<ResultadoImportacaoOfx>(
       'importacaoOfx.finalizar',
       `${rota}/${id}/finalizar`,
       {
         method: 'POST',
         headers: await cabecalhoCsrf(),
-        body: JSON.stringify({ transacoes }),
+        body: JSON.stringify({
+          transacoes,
+          indicesRemovidos: indicesRemovidos.length ? indicesRemovidos : undefined,
+        }),
       },
     )
   },
